@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.EmulatorCloudTest" tests="6" failures="0" errors="0" skipped="0" time="21.917" timestamp="2026-10-06T18:51:44" hostname="localhost">
+  <properties>
+    <property name="device" value="OffGridSOS_API33(AVD) - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="authRoomOutboxWorkerAndServerReceiptsCompleteCrud" classname="com.sosapppro.EmulatorCloudTest" time="4.469" />
+  <testcase name="threeNodeStoreForwardDuplicateAndCancelPropagation" classname="com.sosapppro.OfflineFlowTest" time="0.224" />
+  <testcase name="staleCloudAckCannotEraseNewEditAndCloudBindingPreservesLocalId" classname="com.sosapppro.OfflineFlowTest" time="0.141" />
+  <testcase name="profileAndSosSoftDeleteRemainQueuedUntilAck" classname="com.sosapppro.OfflineFlowTest" time="0.204" />
+  <testcase name="localIdentityAndPendingSosSurviveProcessDatabaseReopen" classname="com.sosapppro.OfflineFlowTest" time="0.111" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="13.987" />
+</testsuite>

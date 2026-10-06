@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function common(d, uid, deviceId) {
+      return d.ownerUid == uid && d.localUuid == deviceId
+        && deviceId.matches('[0-9a-f-]{36}')
+        && d.nodeId is string && d.nodeId.matches('[0-9a-f]{64}')
+        && d.revision is int && d.revision > 0 && d.revision <= 1000000
+        && d.createdAt is int && d.createdAt > 0
+        && d.updatedAt is int && d.updatedAt >= d.createdAt
+        && d.deleted is bool && d.serverUpdatedAt == request.time;
+    }
+    function advance(d, old) {
+      return d.ownerUid == old.ownerUid && d.localUuid == old.localUuid
+        && d.nodeId == old.nodeId && d.createdAt == old.createdAt
+        && d.revision > old.revision && d.updatedAt >= old.updatedAt;
+    }
+    function profile(d, uid, deviceId) {
+      return d.keys().hasOnly(['localUuid','ownerUid','nodeId','displayName','rescuer','deleted','revision','createdAt','updatedAt','serverUpdatedAt'])
+        && common(d, uid, deviceId)
+        && d.displayName is string && d.displayName.size() <= 40
+        && d.rescuer is bool
+        && ((!d.deleted && d.displayName.size() > 0) || (d.deleted && d.displayName == '' && !d.rescuer));
+    }
+    match /users/{uid}/devices/{deviceId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && profile(request.resource.data, uid, deviceId);
+      allow update: if owner(uid) && profile(request.resource.data, uid, deviceId)
+        && advance(request.resource.data, resource.data);
+      allow delete: if false;
+      match /messages/{messageId} {
+        function message(d) {
+          return d.keys().hasOnly(['id','localUuid','ownerUid','nodeId','payload','revision','active','deleted','createdAt','updatedAt','serverUpdatedAt'])
+            && common(d, uid, deviceId)
+            && d.id == messageId && messageId.matches('[0-9a-f-]{36}')
+            && d.active is bool && (!d.deleted || !d.active)
+            && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 12000
+            && get(/databases/$(database)/documents/users/$(uid)/devices/$(deviceId)).data.nodeId == d.nodeId;
+        }
+        allow read: if owner(uid);
+        allow create: if owner(uid) && message(request.resource.data);
+        allow update: if owner(uid) && message(request.resource.data)
+          && advance(request.resource.data, resource.data)
+          && (!resource.data.deleted || request.resource.data.deleted)
+          && (!request.resource.data.active || resource.data.active);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "SOSAppPro",
+        "supportEmail": "gts.greater1009@gmail.com"
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "edition": "standard",
+    "location": "asia-southeast1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

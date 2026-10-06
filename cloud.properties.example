@@ -1,0 +1,10 @@
+# Generated from Firebase Android SDK config by scripts/setup-firebase.ps1.
+# Manual alternative: copy to cloud.properties (gitignored) and fill all values.
+# Never put service account keys here or in the Android app.
+projectId=sosapp-8a3ef
+appId=
+apiKey=
+# Web OAuth client (client_type=3), NOT the Android OAuth client.
+googleClientId=
+# Android Emulator: 10.0.2.2. Physical phone with adb reverse: 127.0.0.1
+emulatorHost=10.0.2.2

@@ -1,0 +1,91 @@
+# SOSAppPro — Android offline-first prototype
+
+แอป Android Kotlin + Jetpack Compose สำหรับบันทึกและส่งต่อ SOS โดยใช้ Room เป็นแหล่งข้อมูลหลัก ตั้งค่าโปรเจกต์จริง **SOSApp (`sosapp-8a3ef`)** พร้อม Google Sign-In และ Firestore Standard ที่สิงคโปร์แล้ว; ขั้นตอนทดสอบด้วยบัญชี Google อยู่ใน [คู่มือเชื่อม Firebase จริง](docs/FIREBASE_SETUP_TH.md)
+
+## สิ่งที่ทำงานในรอบนี้
+
+1. **โปรไฟล์ + Auth:** เปิดครั้งแรกสร้าง Local UUID และกุญแจอุปกรณ์ใน Android Keystore; อ่าน/แก้ไข/ลบชื่อและสถานะ/กู้โปรไฟล์ใน Room; ผูก Firebase UID โดย Local UUID ไม่เปลี่ยน; สมัคร/เข้าสู่ระบบ Email สำหรับ Emulator; โค้ด Google Sign-In แยกใน cloud flavor
+2. **SOS CRUD:** สร้าง อ่าน แก้ไข ปิดคำขอ และซ่อนประวัติแบบ tombstone; GPS ไม่ต้องใช้อินเทอร์เน็ต; บันทึกได้เมื่อไม่มีพิกัด; Nearby Connections ส่งต่อข้อความ SOS ที่ลงลายเซ็นและรับ ACK หลังปลายทาง commit Room
+3. **คิวซิงก์:** Outbox ใน transaction เดียวกับข้อมูล; WorkManager ส่งโปรไฟล์และ SOS ของตนเองไป Firestore; แสดง Pending / Sent / Synced ตามหลักฐาน; retry เมื่อเครือข่ายล้มเหลวและแยกข้อผิดพลาดที่ต้องแก้ไข
+
+UI 4 แท็บ: ภาพรวม, SOS, คิวข้อมูล, โปรไฟล์ ใช้พื้นหลังอ่อน การ์ดขาว ตัวอักษรกรมท่า ปุ่มหลักสีน้ำเงิน และ SOS สีแดง พร้อมข้อความสถานะไม่ใช้สีอย่างเดียว
+
+## เริ่มใช้งานบนเครื่องนี้ (PowerShell)
+
+Repository เก็บ source code, เอกสาร และผลทดสอบ ส่วน APK, `local.properties`, `cloud.properties`, `app/google-services.json` และ signing keys ไม่อยู่ใน Git หลัง clone ให้ตั้งค่า Android SDK ของเครื่องและใช้ [คู่มือ Firebase](docs/FIREBASE_SETUP_TH.md) เพื่อดึง config และสร้าง APK ใหม่
+
+ต้องมี JDK 21, Android SDK 36, Node.js 22 หรือ 24 และอุปกรณ์ Android 8 ขึ้นไปที่มี Google Play services
+
+```powershell
+npm ci
+# Terminal 1 — เปิด Auth 9099, Firestore 8080, Emulator UI 4000
+.\scripts\start-emulators.ps1
+
+# Terminal 2 — เปิด Android Emulator ก่อน
+.\gradlew.ps1 :app:assembleEmulatorDebug :app:installEmulatorDebug
+```
+
+ไฟล์ `local.properties` ให้ Android Studio สร้าง SDK path ของเครื่องนั้นเอง ตัวอย่าง Windows: `sdk.dir=C\:/Users/NAME/AppData/Local/Android/Sdk`
+
+สคริปต์ PowerShell รองรับพาธโปรเจ็กต์ที่มีภาษาไทย โดยวาง build output ที่ `%LOCALAPPDATA%/SOSAppPro/build/app` และสำเนา Firebase Emulator config ที่ `%LOCALAPPDATA%/SOSAppPro/firebase-emulator` ไม่เปลี่ยน source code ต้นฉบับ หลังแก้ rules ต้องเริ่มสคริปต์ emulator ใหม่
+
+ถ้า checkout อยู่พาธภาษาอังกฤษ สามารถใช้ `gradlew.bat` หรือ `./gradlew` และ `npm run emulators` ได้ตามปกติ
+
+### เลือกรุ่นแอป
+
+| Flavor | การใช้งาน |
+|---|---|
+| `emulatorDebug` | Auth/Firestore บนคอมพิวเตอร์ผ่าน `10.0.2.2`; อีเมล/รหัสผ่านทดสอบเท่านั้น |
+| `offlineDebug` | Room + P2P; ไม่สร้าง Firebase client |
+| `cloudDebug` | Google Sign-In + Firestore จริง; ใช้ `scripts/setup-firebase.ps1` ดึง config ของ `sosapp-8a3ef` และตรวจครบก่อน build |
+
+Android Emulator: หน้าโปรไฟล์ → ใส่อีเมลทดสอบและรหัสผ่านอย่างน้อย 6 ตัว → สร้างบัญชี → บันทึกโปรไฟล์/SOS → ดูผลที่ `http://127.0.0.1:4000` ถ้า server ปิดอยู่ ข้อมูลยังอยู่ใน Room
+
+Cleartext อนุญาตเฉพาะ emulator flavor และผูกบริการบน localhost จึงไม่มีบริการ Cloud ที่คิดค่าใช้จ่าย ข้อมูล Emulator เป็นข้อมูลทดสอบและไม่ export อัตโนมัติเมื่อหยุดบริการ
+
+## ทดสอบ
+
+```powershell
+# ให้ Firebase Emulator ทำงานอยู่ก่อน; tests ล้างเฉพาะข้อมูล demo project
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+npm run test:rules
+
+# เปิด Android Emulator แล้วรัน; Cloud test ใช้บัญชีจำลองใน demo project
+.\gradlew.ps1 :app:testEmulatorDebugUnitTest :app:connectedEmulatorDebugAndroidTest :app:lintEmulatorDebug
+```
+
+`tests/firestore.rules.test.mjs` ตรวจ owner access, schema/size, injection, immutable identity, revision และ tombstone; `OfflineFlowTest` ตรวจ Room reopen, revision race และส่งต่อจำลอง 3 nodes; `EmulatorCloudTest` ตรวจ Auth → Room → Worker → Firestore server; `UiFlowTest` กรอกฟอร์มจริงและตรวจ Room/outbox
+
+ดูผลการตรวจจริงและขั้นตอนทดสอบโทรศัพท์ใน [docs/TESTING_TH.md](docs/TESTING_TH.md) และ schema/ข้อแก้ไขจากข้อเสนอใน [docs/IMPLEMENTATION_TH.md](docs/IMPLEMENTATION_TH.md)
+
+## โครงสร้าง
+
+```text
+app/src/main/java/com/sosapppro/
+  MainActivity.kt           Compose screens, permissions, UI actions
+  SOSApplication.kt         dependency graph
+  data/                     Room, repository, device keys, GPS
+  domain/                   signed SOS protocol, validation, merge policy
+  relay/                    Nearby transport + foreground service
+  cloud/                    Firebase Auth, Firestore, WorkManager
+app/src/test/               protocol tests (JVM)
+app/src/androidTest/        Room, UI, Firebase integration tests
+app/schemas/               exported Room schema version 1
+firestore.rules            owner-scoped document rules
+tests/                     Firestore Rules Emulator tests
+scripts/                   Windows Emulator launcher
+docs/                      design, implementation, test matrix
+output/                    existing presentation + APK/screenshots from this implementation
+```
+
+## ขอบเขตที่ยังไม่เสร็จ
+
+- ยังไม่ทดสอบวิทยุ P2P บนโทรศัพท์จริงอย่างน้อย 2 เครื่อง; การจำลอง 3 nodes ไม่ใช่หลักฐาน multi-hop ผ่านวิทยุ ต้องใช้ 3 เครื่องและแยก A–C ออกจากกันเพื่อยืนยัน
+- แชตส่วนตัว, รูป/วิดีโอ, แผนที่ออฟไลน์ และการประกาศสถานะผู้ช่วยเหลือสีน้ำเงินไปยังเครื่องอื่นยังอยู่รอบถัดไป; สถานะผู้ช่วยเหลือในรอบนี้เป็นข้อมูลโปรไฟล์ที่ผู้ใช้ระบุเอง
+- ซิงก์ Cloud เฉพาะข้อมูลที่อุปกรณ์นี้เป็นเจ้าของ; SOS ที่รับมาเก็บและส่งต่อ P2P แต่ไม่ส่งขึ้น Cloud ในนามต้นทาง ยังไม่มี public rescue inbox/gateway upload หรือ cloud restore ข้ามเครื่อง
+- ตั้งค่า Google OAuth และ Firebase จริงแล้ว แต่ยังต้องยืนยันการลงชื่อเข้าใช้และซิงก์ด้วยบัญชี Google บนอุปกรณ์; ยังไม่มี Phone Auth
+- การลบเป็น soft delete ไม่ใช่การลบข้อมูลส่วนบุคคลถาวรหรือการลบบัญชี Firebase; tombstone และประวัติ payload ยังอยู่ ต้องออกแบบ data erasure และ key recovery ก่อน production
+- ข้อความมีลายเซ็นป้องกันการแก้ไขและมี Nearby link encryption แต่ **ไม่ใช่ end-to-end encryption**: relay อ่าน SOS/พิกัดได้ และลายเซ็นไม่ยืนยันว่าผู้ส่งเป็นเจ้าหน้าที่
+- Nearby ไม่ได้สร้าง multi-hop ให้อัตโนมัติ; แอปเป็นผู้จัดการ relay, TTL และ duplicate suppression; ระยะ 50 เมตรเป็นตัวอย่าง ไม่ใช่ระยะรับประกัน
+
+รุ่นนี้เป็นต้นแบบสำหรับพัฒนาและทดสอบ ยังไม่ผ่านการรับรองความพร้อมใช้ในเหตุฉุกเฉินจริง
