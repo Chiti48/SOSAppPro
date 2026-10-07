@@ -14,23 +14,43 @@ import org.junit.runner.RunWith
 class UiFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     @Test fun profileFormWritesRoomAndSosQueuesWithoutCloudSignIn() {
+        compose.activityRule.scenario.onActivity { it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("โปรไฟล์", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val graph = (compose.activity.application as SOSApplication).graph
         graph.cloud.signOut()
-        compose.onNodeWithText("โปรไฟล์").performClick()
+        runBlocking { graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) } }
+        compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("ชื่อที่แสดง").performTextReplacement("UI Offline User")
         val save = compose.onAllNodesWithText("บันทึกโปรไฟล์")
         if (save.fetchSemanticsNodes().isNotEmpty()) save[0].performScrollTo().performClick()
         else compose.onNodeWithText("สร้างโปรไฟล์อีกครั้ง").performScrollTo().performClick()
         compose.waitUntil(10_000) { runBlocking { graph.repository.dao.user()?.displayName == "UI Offline User" } }
-        compose.onNodeWithText("SOS", substring = false).performClick()
-        compose.onNodeWithText("ต้องการความช่วยเหลือเรื่องใด").performTextReplacement("UI emergency")
-        compose.onNode(isToggleable()).performClick()
-        compose.waitUntil(10_000) { runBlocking { graph.repository.dao.activeSos() != null } }
+        compose.onNodeWithTag("nav-1").performClick()
+        compose.onNodeWithTag("save-sos").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("UI emergency")
+        compose.onNodeWithTag("nav-2").performClick()
+        compose.onNodeWithTag("nav-1").performClick()
+        compose.onNodeWithTag("sos-message").assertTextContains("UI emergency")
+        compose.onNodeWithTag("save-sos").performScrollTo().assertIsEnabled().performClick()
+        try {
+            compose.waitUntil(10_000) { runBlocking { graph.repository.dao.activeSos() != null } }
+        } catch (failure: Throwable) {
+            compose.onRoot().printToLog("SOS_UI_FAILURE")
+            throw failure
+        }
         val message = runBlocking { graph.repository.dao.activeSos()!! }
         assertEquals("UI emergency", message.signed().body.text)
         assertEquals(0L, message.peerAckRevision)
         assertEquals(0L, message.cloudAckRevision)
         assertNotNull(runBlocking { graph.repository.dao.outbox("MESSAGE:${message.id}") })
+        compose.onNodeWithTag("close-sos").performScrollTo().performClick()
+        compose.onNodeWithText("กลับ").performClick()
+        assertNotNull(runBlocking { graph.repository.dao.activeSos() })
+        compose.onNodeWithTag("close-sos").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-action").performClick()
+        compose.waitUntil(10_000) { runBlocking { graph.repository.dao.activeSos() == null } }
+        val closed = runBlocking { graph.repository.dao.message(message.id)!! }
+        assertFalse(closed.active)
+        assertTrue(closed.revision > message.revision)
     }
 }

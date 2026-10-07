@@ -1,1 +1,11 @@
-<resources><style name="Theme.SOSAppPro" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:windowLightStatusBar">true</item><item name="android:colorAccent">#265DBE</item></style></resources>
+<resources>
+    <style name="Base.Theme.SOSAppPro" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F3F6F8</item>
+        <item name="android:navigationBarColor">#142D40</item>
+        <item name="android:windowBackground">#F3F6F8</item>
+        <item name="android:colorAccent">#087F79</item>
+    </style>
+    <style name="Theme.SOSAppPro" parent="Base.Theme.SOSAppPro" />
+</resources>

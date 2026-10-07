@@ -1,6 +1,8 @@
 # แผนและผลทดสอบ
 
-สภาพแวดล้อม: Windows 11, JDK 21, Android SDK 36, Android Emulator `OffGridSOS_API33` (Android 13/API 33), Firebase Auth/Firestore Emulator project `demo-sosapppro` ไม่มีมือถือจริงเชื่อมต่อ
+สภาพแวดล้อมรอบทดสอบฐานเดิม: Windows 11, JDK 21, Android SDK 36, Android Emulator `OffGridSOS_API33` (Android 13/API 33), Firebase Auth/Firestore Emulator project `demo-sosapppro`
+
+รอบ UX/UI วันที่ 7 ตุลาคม 2026 ทดสอบบน vivo V2050 จริง (Android 13) ด้วย package แยก `.emulator`: UI 3 tests และ unit 5 tests ผ่าน ดู [ผลตรวจและภาพหน้าจอรุ่น 0.2.0](UX_UI_REDESIGN_TH.md#ผลตรวจรุ่น-020) รอบนี้ไม่ได้ทดสอบวิทยุระหว่างหลายเครื่องหรือ Firebase end-to-end ซ้ำ
 
 ## การทดสอบอัตโนมัติ
 
