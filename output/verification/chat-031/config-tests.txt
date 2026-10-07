@@ -1,0 +1,15 @@
+✔ imports the matching Android app and chooses Web OAuth, not Android OAuth (3.7102ms)
+✔ accepts Web OAuth in the services section and deduplicates repeated IDs (0.4137ms)
+✔ rejects the wrong project or package (0.768ms)
+✔ rejects missing or ambiguous Web OAuth instead of creating unusable config (0.2888ms)
+✔ rejects mismatched project numbers and malformed app IDs (0.4093ms)
+✔ rejects empty API keys and property injection (0.3836ms)
+✔ imports optional Storage bucket and rejects invalid bucket injection (0.3498ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 165.7145

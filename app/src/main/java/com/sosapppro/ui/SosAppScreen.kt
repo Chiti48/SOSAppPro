@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -50,15 +51,18 @@ data class SosActions(
     user: UserEntity?, messages: List<MessageEntity>, outbox: List<OutboxEntity>,
     peers: List<Peer>, running: Boolean, signedIn: Boolean, busy: Boolean,
     fix: Fix?, locating: Boolean, snackbar: SnackbarHostState, actions: SosActions,
+    unreadChats: Int = 0, chatContent: @Composable () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val focusManager = LocalFocusManager.current
-    val scrolls = remember { List(4) { ScrollState(0) } }
+    val scrolls = remember { List(5) { ScrollState(0) } }
+    val savedTabs = rememberSaveableStateHolder()
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val active = messages.firstOrNull { it.mine && it.active && !it.deleted }
     var draft by rememberSaveable(active?.id) { mutableStateOf(active?.signed()?.body?.text.orEmpty()) }
     val tabs = listOf("ภาพรวม" to Icons.Outlined.Home, "SOS" to Icons.Outlined.WarningAmber,
-        "คิวข้อมูล" to Icons.Outlined.CloudUpload, "โปรไฟล์" to Icons.Outlined.PersonOutline)
+        "คิวข้อมูล" to Icons.Outlined.CloudUpload, "โปรไฟล์" to Icons.Outlined.PersonOutline,
+        "แชต" to Icons.Outlined.ChatBubbleOutline)
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
@@ -74,7 +78,9 @@ data class SosActions(
                                 snackbar.currentSnackbarData?.dismiss()
                                 tab = index
                             },
-                            icon = { Icon(icon, null, Modifier.size(25.dp)) }, label = { Text(label) },
+                            icon = { BadgedBox(badge = { if (index == 4 && unreadChats > 0) Badge { Text(if (unreadChats > 99) "99+" else "$unreadChats") } }) {
+                                Icon(icon, null, Modifier.size(25.dp))
+                            } }, label = { Text(label, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = if (index == 1) SosRed else Teal,
                                 selectedTextColor = if (index == 1) SosRed else Teal,
@@ -89,6 +95,9 @@ data class SosActions(
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
+            if (tab == 4) {
+                savedTabs.SaveableStateProvider("chat") { chatContent() }
+            } else {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[tab])
                 .padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,7 +147,12 @@ data class SosActions(
                                 }
                             }
                         } }
-                        val received = messages.filter { !it.mine && !it.deleted }
+                        var sosSearch by rememberSaveable { mutableStateOf("") }
+                        var activeOnly by rememberSaveable { mutableStateOf(false) }
+                        OutlinedTextField(sosSearch, { sosSearch = it }, label = { Text("ค้นหา SOS / ชื่อผู้ส่ง") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        FilterChip(activeOnly, { activeOnly = !activeOnly }, label = { Text("เฉพาะคำขอที่เปิดอยู่") })
+                        val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.active) &&
+                            (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
                         if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
                         received.forEach { SosCard(it) }
@@ -299,6 +313,7 @@ data class SosActions(
                         }) { Icon(Icons.Outlined.DeleteOutline, null, tint = SosRed); Spacer(Modifier.width(8.dp)); Text("ลบโปรไฟล์", color = SosRed) }
                     }
                 }
+            }
             }
         }
     }

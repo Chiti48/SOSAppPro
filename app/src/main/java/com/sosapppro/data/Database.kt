@@ -4,6 +4,7 @@ import androidx.room.*
 import com.sosapppro.domain.SignedSos
 import com.sosapppro.domain.wireJson
 import kotlinx.coroutines.flow.Flow
+import com.sosapppro.chat.*
 
 @Entity(tableName = "users")
 data class UserEntity(
@@ -79,5 +80,6 @@ interface SosDao {
     // A tombstone retains signed IDs/revisions to prevent replay. No automatic destructive TTL for SOS.
 }
 
-@Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class], version = 1, exportSchema = true)
-abstract class SosDatabase : RoomDatabase() { abstract fun dao(): SosDao }
+@Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
+    ChatRoomEntity::class, ChatMessageEntity::class], version = 2, exportSchema = true)
+abstract class SosDatabase : RoomDatabase() { abstract fun dao(): SosDao; abstract fun chatDao(): ChatDao }

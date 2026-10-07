@@ -26,6 +26,8 @@ import com.sosapppro.ui.SosAppScreen
 import com.sosapppro.ui.SosActions
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOf
+import com.sosapppro.chat.ChatScreen
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as SOSApplication).graph
@@ -43,6 +45,8 @@ class MainActivity : ComponentActivity() {
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) readLocation() else notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
     }
+    override fun onStart() { super.onStart(); if (ready) graph.chat.start() }
+    override fun onStop() { graph.chat.stop(); super.onStop() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialize()
@@ -64,7 +68,7 @@ class MainActivity : ComponentActivity() {
         try {
             withContext(Dispatchers.IO) { graph.repository.initialize() }
             signedIn = graph.cloud.auth?.currentUser != null
-            ready = true; startupError = null; graph.scheduler.schedule()
+            ready = true; startupError = null; graph.scheduler.schedule(); graph.chat.start()
         } catch (_: Exception) { startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
     } }
     private fun notice(message: String) { lifecycleScope.launch { snackbar.showSnackbar(message) } }
@@ -126,6 +130,8 @@ class MainActivity : ComponentActivity() {
         val outbox by graph.repository.outbox.collectAsState(initial = emptyList())
         val peers by graph.relay.peers.collectAsState()
         val running by graph.relay.running.collectAsState()
+        val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
+        val chatMessages by remember(chatUid) { chatUid?.let(graph.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         SosAppScreen(user, messages, outbox, peers, running, signedIn, busy, fix, locating, snackbar,
             SosActions(
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
@@ -138,17 +144,19 @@ class MainActivity : ComponentActivity() {
                 googleSignIn = { action("ผูกบัญชี Google แล้ว") {
                     val uid = withContext(Dispatchers.Main) { graph.cloud.googleSignIn(this@MainActivity) }
                     try { graph.repository.bindCloud(uid) } catch (e: Exception) { graph.cloud.signOut(); throw e }
-                    withContext(Dispatchers.Main) { signedIn = true }
+                    withContext(Dispatchers.Main) { signedIn = true; graph.chat.start() }
                 } },
                 emailSignIn = { email, password, register -> action("ผูกบัญชีทดสอบแล้ว") {
                     val uid = graph.cloud.emailSignIn(email, password, register)
                     try { graph.repository.bindCloud(uid) } catch (e: Exception) { graph.cloud.signOut(); throw e }
-                    withContext(Dispatchers.Main) { signedIn = true }
+                    withContext(Dispatchers.Main) { signedIn = true; graph.chat.start() }
                 } },
-                signOut = { graph.cloud.signOut(); signedIn = false; notice("ออกจากบัญชีแล้ว ข้อมูลในเครื่องยังอยู่") },
+                signOut = { graph.chat.stop(); graph.cloud.signOut(); signedIn = false; notice("ออกจากบัญชีแล้ว ข้อมูลในเครื่องยังอยู่") },
                 retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { graph.repository.dao.retryBlocked() } },
                 approvePeer = { id, approved -> graph.relay.approve(id, approved) },
             ),
+            unreadChats = chatMessages.count { !it.seen },
+            chatContent = { ChatScreen(graph.chat, chatUid) },
         )
     }
 }

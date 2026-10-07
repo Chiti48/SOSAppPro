@@ -1,0 +1,112 @@
+INSTRUMENTATION_STATUS: class=com.sosapppro.ChatLayoutTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+com.sosapppro.ChatLayoutTest:
+INSTRUMENTATION_STATUS: test=searchUnreadFilterAndComposerAreUsable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.sosapppro.ChatLayoutTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stack=android.view.ViewRootImpl$CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views.
+	at android.view.ViewRootImpl.checkThread(ViewRootImpl.java:10363)
+	at android.view.ViewRootImpl.requestLayout(ViewRootImpl.java:2122)
+	at android.view.View.requestLayout(View.java:26755)
+	at android.view.View.setLayoutParams(View.java:19244)
+	at android.view.WindowManagerGlobal.updateViewLayout(WindowManagerGlobal.java:437)
+	at android.view.WindowManagerImpl.updateViewLayout(WindowManagerImpl.java:155)
+	at android.app.Activity.onWindowAttributesChanged(Activity.java:4500)
+	at android.view.Window.dispatchWindowAttributesChanged(Window.java:1372)
+	at com.android.internal.policy.PhoneWindow.dispatchWindowAttributesChanged(PhoneWindow.java:3185)
+	at android.view.Window.setFlags(Window.java:1358)
+	at android.view.Window.addFlags(Window.java:1278)
+	at com.sosapppro.ChatLayoutTest.searchUnreadFilterAndComposerAreUsable(ChatLayoutTest.kt:23)
+
+INSTRUMENTATION_STATUS: stream=
+Error in searchUnreadFilterAndComposerAreUsable(com.sosapppro.ChatLayoutTest):
+android.view.ViewRootImpl$CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views.
+	at android.view.ViewRootImpl.checkThread(ViewRootImpl.java:10363)
+	at android.view.ViewRootImpl.requestLayout(ViewRootImpl.java:2122)
+	at android.view.View.requestLayout(View.java:26755)
+	at android.view.View.setLayoutParams(View.java:19244)
+	at android.view.WindowManagerGlobal.updateViewLayout(WindowManagerGlobal.java:437)
+	at android.view.WindowManagerImpl.updateViewLayout(WindowManagerImpl.java:155)
+	at android.app.Activity.onWindowAttributesChanged(Activity.java:4500)
+	at android.view.Window.dispatchWindowAttributesChanged(Window.java:1372)
+	at com.android.internal.policy.PhoneWindow.dispatchWindowAttributesChanged(PhoneWindow.java:3185)
+	at android.view.Window.setFlags(Window.java:1358)
+	at android.view.Window.addFlags(Window.java:1278)
+	at com.sosapppro.ChatLayoutTest.searchUnreadFilterAndComposerAreUsable(ChatLayoutTest.kt:23)
+
+INSTRUMENTATION_STATUS: test=searchUnreadFilterAndComposerAreUsable
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.sosapppro.UiFlowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+com.sosapppro.UiFlowTest:
+INSTRUMENTATION_STATUS: test=profileFormWritesRoomAndSosQueuesWithoutCloudSignIn
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.sosapppro.UiFlowTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=profileFormWritesRoomAndSosQueuesWithoutCloudSignIn
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.sosapppro.SosLayoutTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+com.sosapppro.SosLayoutTest:
+INSTRUMENTATION_STATUS: test=largeThaiTextKeepsPrimaryActionsReachable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.sosapppro.SosLayoutTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=largeThaiTextKeepsPrimaryActionsReachable
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.sosapppro.SosLayoutTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=captureFourScreensAndVerifySuggestionsDoNotSubmit
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.sosapppro.SosLayoutTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=4
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=captureFourScreensAndVerifySuggestionsDoNotSubmit
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 16.16
+There was 1 failure:
+1) searchUnreadFilterAndComposerAreUsable(com.sosapppro.ChatLayoutTest)
+android.view.ViewRootImpl$CalledFromWrongThreadException: Only the original thread that created a view hierarchy can touch its views.
+	at android.view.ViewRootImpl.checkThread(ViewRootImpl.java:10363)
+	at android.view.ViewRootImpl.requestLayout(ViewRootImpl.java:2122)
+	at android.view.View.requestLayout(View.java:26755)
+	at android.view.View.setLayoutParams(View.java:19244)
+	at android.view.WindowManagerGlobal.updateViewLayout(WindowManagerGlobal.java:437)
+	at android.view.WindowManagerImpl.updateViewLayout(WindowManagerImpl.java:155)
+	at android.app.Activity.onWindowAttributesChanged(Activity.java:4500)
+	at android.view.Window.dispatchWindowAttributesChanged(Window.java:1372)
+	at com.android.internal.policy.PhoneWindow.dispatchWindowAttributesChanged(PhoneWindow.java:3185)
+	at android.view.Window.setFlags(Window.java:1358)
+	at android.view.Window.addFlags(Window.java:1278)
+	at com.sosapppro.ChatLayoutTest.searchUnreadFilterAndComposerAreUsable(ChatLayoutTest.kt:23)
+
+FAILURES!!!
+Tests run: 4,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

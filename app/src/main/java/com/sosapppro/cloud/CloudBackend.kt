@@ -17,6 +17,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.storage.FirebaseStorage
 import com.sosapppro.BuildConfig
 import com.sosapppro.data.*
 import kotlinx.coroutines.tasks.await
@@ -25,7 +26,7 @@ class CloudNotConfigured : IllegalStateException("รุ่นนี้ยัง
 class AccountRequired : IllegalStateException("กรุณาผูกบัญชี Cloud หรือเข้าสู่ระบบอีกครั้ง")
 class RevisionConflict : IllegalStateException("ข้อมูล Cloud มีรุ่นอื่น กรุณาตรวจสอบก่อนส่งซ้ำ")
 
-class CloudBackend(context: Context) {
+class CloudBackend(context: Context, appName: String = "sos-cloud") {
     val mode = BuildConfig.CLOUD_MODE
     val configured = mode == "EMULATOR" || (mode == "CLOUD" &&
         BuildConfig.FIREBASE_PROJECT_ID.isNotBlank() && BuildConfig.FIREBASE_API_KEY.isNotBlank() && BuildConfig.FIREBASE_APP_ID.isNotBlank())
@@ -35,8 +36,8 @@ class CloudBackend(context: Context) {
             .setApiKey("demo-api-key-not-a-production-secret").build()
         else FirebaseOptions.Builder().setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
             .setApplicationId(BuildConfig.FIREBASE_APP_ID).setApiKey(BuildConfig.FIREBASE_API_KEY).build()
-        FirebaseApp.getApps(context).firstOrNull { it.name == "sos-cloud" }
-            ?: FirebaseApp.initializeApp(context, options, "sos-cloud")
+        FirebaseApp.getApps(context).firstOrNull { it.name == appName }
+            ?: FirebaseApp.initializeApp(context, options, appName)
     }
     val auth: FirebaseAuth? = app?.let { FirebaseAuth.getInstance(it) }?.apply {
         if (mode == "EMULATOR") useEmulator(BuildConfig.EMULATOR_HOST, 9099)
@@ -45,6 +46,13 @@ class CloudBackend(context: Context) {
         firestoreSettings = FirebaseFirestoreSettings.Builder()
             .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
         if (mode == "EMULATOR") useEmulator(BuildConfig.EMULATOR_HOST, 8080)
+    }
+    val storage: FirebaseStorage? = app?.let {
+        when {
+            mode == "EMULATOR" -> FirebaseStorage.getInstance(it, "gs://demo-sosapppro.appspot.com").apply { useEmulator(BuildConfig.EMULATOR_HOST, 9199) }
+            BuildConfig.STORAGE_BUCKET.isNotBlank() -> FirebaseStorage.getInstance(it, "gs://${BuildConfig.STORAGE_BUCKET}")
+            else -> null
+        }
     }
     suspend fun emailSignIn(email: String, password: String, register: Boolean): String {
         require(mode == "EMULATOR") { "Email/password ใช้สำหรับ Emulator เท่านั้น" }

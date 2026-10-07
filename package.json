@@ -2,9 +2,9 @@
   "name": "sosapppro-emulator-tests",
   "private": true,
   "scripts": {
-    "test:rules": "node --test tests/firestore.rules.test.mjs",
-    "test:emulators": "firebase emulators:exec --project demo-sosapppro --only auth,firestore \"npm run test:rules\"",
-    "emulators": "firebase emulators:start --project demo-sosapppro --only auth,firestore"
+    "test:rules": "node --test --test-concurrency=1 tests/firestore.rules.test.mjs tests/chat.rules.test.mjs",
+    "test:emulators": "firebase emulators:exec --project demo-sosapppro --only auth,firestore,storage \"npm run test:rules\"",
+    "emulators": "firebase emulators:start --project demo-sosapppro --only auth,firestore,storage"
   },
   "devDependencies": { "@firebase/rules-unit-testing": "^5.0.0", "firebase": "^12.0.0", "firebase-tools": "^15.0.0" }
 }
