@@ -1,0 +1,88 @@
+package com.sosapppro.chat
+
+import com.sosapppro.domain.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/** Authenticates the device behind each transient Nearby endpoint before routing private messages. */
+class DirectChatLink(private val chat: DirectChatService,
+    private val transmit: suspend (String, String) -> Unit,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private val challenges = ConcurrentHashMap<String, String>()
+    private val bindings = ConcurrentHashMap<String, String>()
+    private val attempts = ConcurrentHashMap<String, Long>()
+    val nodes = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    fun connected(endpoint: String, binding: String) {
+        require(binding.matches(Regex("[0-9a-f]{64}")))
+        disconnected(endpoint)
+        bindings[endpoint] = binding
+        challenges[endpoint] = UUID.randomUUID().toString()
+    }
+    fun disconnected(endpoint: String) {
+        challenges.remove(endpoint)
+        bindings.remove(endpoint)
+        nodes.update { it - endpoint }
+        attempts.keys.filter { it.startsWith("$endpoint/") }.forEach(attempts::remove)
+    }
+    fun stop() { challenges.keys.toList().forEach(::disconnected) }
+
+    suspend fun receive(endpoint: String, encoded: String): Boolean {
+        val kind = wireJson.parseToJsonElement(encoded).jsonObject["kind"]?.jsonPrimitive?.content
+        if (kind != "CHAT_HELLO" && kind != "CHAT_V1") return false
+        val challenge = challenges[endpoint] ?: return true
+        val binding = bindings[endpoint] ?: return true
+        if (kind == "CHAT_HELLO") {
+            val nonce = requireNotNull(wireJson.decodeFromString<Packet>(encoded).messageId)
+            require(nonce.length == 36 && UUID.fromString(nonce).toString() == nonce)
+            // Bind proof to this encrypted Nearby link: a relay cannot forward another link's proof.
+            val proof = chat.proof(nonce, binding)
+            if (challenges[endpoint] == challenge) transmit(endpoint, proof.encode())
+            return true
+        }
+        val packet = wireJson.decodeFromString<DirectPacket>(encoded)
+        require(packet.verify())
+        if (packet.body.type == "PROOF") {
+            require(packet.body.id == challenge && packet.body.text == binding && packet.body.sender != chat.nodeId)
+            require(nodes.value[endpoint] == null || nodes.value[endpoint] == packet.body.sender)
+            if (challenges[endpoint] == challenge) nodes.update { it + (endpoint to packet.body.sender) }
+        } else {
+            val peer = nodes.value[endpoint] ?: return true // The durable sender queue retries after handshake.
+            val ack = chat.receive(packet, peer)
+            if (packet.body.type == "ACK" && chat.dao.message(packet.body.id)?.delivered == true)
+                attempts.remove("$endpoint/${packet.body.id}")
+            if (ack != null && challenges[endpoint] == challenge) transmit(endpoint, ack.encode())
+        }
+        return true
+    }
+
+    suspend fun flush() {
+        for ((endpoint, challenge) in challenges.toMap()) {
+            try {
+                val peer = nodes.value[endpoint]
+                if (peer == null) {
+                    val key = "$endpoint/hello"
+                    if (due(key, 5_000)) transmit(endpoint, wireJson.encodeToString(Packet("CHAT_HELLO", messageId = challenge)))
+                } else {
+                    for (message in chat.dao.pending(peer)) {
+                        if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
+                        if (due("$endpoint/${message.id}", 10_000)) transmit(endpoint, message.payload)
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Durable queue retries; one broken peer must not block others. */ }
+        }
+    }
+    private fun due(key: String, interval: Long): Boolean {
+        val time = now()
+        val previous = attempts[key]
+        if (previous != null && time - previous < interval) return false
+        attempts[key] = time
+        return true
+    }
+}

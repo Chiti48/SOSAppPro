@@ -24,7 +24,11 @@ class SosLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> })
     private fun render(fontScale: Float) {
-        compose.activityRule.scenario.onActivity { it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        compose.activityRule.scenario.onActivity {
+            it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            it.setTurnScreenOn(true)
+            it.setShowWhenLocked(true)
+        }
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {

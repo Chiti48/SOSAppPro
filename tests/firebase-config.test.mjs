@@ -53,3 +53,10 @@ test('rejects empty API keys and property injection', () => {
     assert.throws(() => cloudProperties(value), /API key/);
   }
 });
+test('imports optional Storage bucket and rejects invalid bucket injection', () => {
+  const value = fixture();
+  value.project_info.storage_bucket = 'sosapp-8a3ef.firebasestorage.app';
+  assert.match(cloudProperties(value), /storageBucket=sosapp-8a3ef\.firebasestorage\.app/);
+  value.project_info.storage_bucket = 'bucket\nprojectId=other';
+  assert.throws(() => cloudProperties(value), /Storage bucket/);
+});

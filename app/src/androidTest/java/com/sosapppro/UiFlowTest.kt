@@ -14,11 +14,17 @@ import org.junit.runner.RunWith
 class UiFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     @Test fun profileFormWritesRoomAndSosQueuesWithoutCloudSignIn() {
-        compose.activityRule.scenario.onActivity { it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        compose.activityRule.scenario.onActivity {
+            it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (android.os.Build.VERSION.SDK_INT >= 27) { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
+        }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("โปรไฟล์", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val graph = (compose.activity.application as SOSApplication).graph
-        graph.cloud.signOut()
-        runBlocking { graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) } }
+        runBlocking {
+            graph.initialize()
+            graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) }
+            graph.signOut()
+        }
         compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("ชื่อที่แสดง").performTextReplacement("UI Offline User")
         val save = compose.onAllNodesWithText("บันทึกโปรไฟล์")

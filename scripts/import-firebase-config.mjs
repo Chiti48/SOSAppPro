@@ -21,7 +21,9 @@ export function cloudProperties(config, projectId = 'sosapp-8a3ef') {
   if (webIds.length !== 1 || !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(webIds[0])) {
     throw new Error('Expected one Web OAuth client. Enable Google in Firebase Authentication, then fetch the SDK config again.');
   }
-  return `# Generated from google-services.json. Do not add service account credentials.\nprojectId=${projectId}\nappId=${appId}\napiKey=${apiKey}\ngoogleClientId=${webIds[0]}\nemulatorHost=10.0.2.2\n`;
+  const bucket = config.project_info.storage_bucket ?? '';
+  if (bucket && !/^[a-z0-9][a-z0-9.-]+$/.test(bucket)) throw new Error('Invalid Storage bucket name.');
+  return `# Generated from google-services.json. Do not add service account credentials.\nprojectId=${projectId}\nappId=${appId}\napiKey=${apiKey}\ngoogleClientId=${webIds[0]}\nemulatorHost=10.0.2.2\nstorageBucket=${bucket}\n`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

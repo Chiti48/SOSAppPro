@@ -19,11 +19,15 @@ class EmulatorCloudTest {
     @Test fun authRoomOutboxWorkerAndServerReceiptsCompleteCrud() = runBlocking {
         assumeTrue(BuildConfig.CLOUD_MODE == "EMULATOR")
         val app = ApplicationProvider.getApplicationContext<SOSApplication>()
-        val graph = app.graph; val repo = graph.repository
+        val graph = app.graph
+        graph.initialize()
+        graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) }
+        graph.signOut()
+        val repo = graph.repository
         val before = repo.initialize().localUuid
         val suffix = UUID.randomUUID().toString().take(8)
-        val uid = graph.cloud.emailSignIn("android-$suffix@example.test", "test-only-123", true)
-        repo.bindCloud(uid)
+        graph.signIn { graph.cloud.emailSignIn("android-$suffix@example.test", "test-only-123", true) }
+        val uid = graph.cloud.auth!!.currentUser!!.uid
         assertEquals(before, repo.dao.user()!!.localUuid)
         repo.saveProfile("Cloud test", false)
         val id = repo.saveSos("Offline saved SOS", null)
@@ -43,6 +47,6 @@ class EmulatorCloudTest {
         assertEquals(false, msg.get(Source.SERVER).await().getBoolean("active"))
         assertEquals(true, device.get(Source.SERVER).await().getBoolean("deleted"))
         assertTrue(repo.dao.pending().isEmpty())
-        graph.cloud.signOut()
+        graph.signOut()
     }
 }
