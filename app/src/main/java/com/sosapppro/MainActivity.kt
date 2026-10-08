@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var locating by mutableStateOf(false)
     private var signedIn by mutableStateOf(false)
+    private var accountScreen = false
+    private var locationJob: Job? = null
     private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
         else notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
@@ -52,7 +54,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialize()
-        lifecycleScope.launch { graph.relay.notices.collectLatest { snackbar.showSnackbar(it) } }
+        lifecycleScope.launch { graph.sessions.collectLatest { session ->
+            session.relay.notices.collectLatest { snackbar.showSnackbar(it) }
+        } }
         setContent {
             SosTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -61,14 +65,17 @@ class MainActivity : ComponentActivity() {
                         if (startupError == null) CircularProgressIndicator() else {
                             Text(startupError!!); Button(onClick = { initialize() }) { Text("ลองเปิดข้อมูลอีกครั้ง") }
                         }
-                    } else App()
+                    } else {
+                        val session by graph.sessions.collectAsState()
+                        key(session.id) { App(session) }
+                    }
                 }
             }
         }
     }
     private fun initialize() { lifecycleScope.launch {
         try {
-            withContext(Dispatchers.IO) { graph.repository.initialize() }
+            withContext(Dispatchers.IO) { graph.initialize() }
             signedIn = graph.cloud.auth?.currentUser != null
             ready = true; startupError = null; graph.scheduler.schedule(); graph.chat.start()
         } catch (_: Exception) { startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
@@ -105,7 +112,7 @@ class MainActivity : ComponentActivity() {
             locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION); return
         }
         locating = true
-        lifecycleScope.launch {
+        locationJob = lifecycleScope.launch {
             try {
                 val manager = getSystemService(LocationManager::class.java)
                 val location = withContext(Dispatchers.IO) {
@@ -126,51 +133,57 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun App() {
+    @Composable private fun App(session: LocalSession) {
         var directPeer by rememberSaveable { mutableStateOf<String?>(null) }
         var chatOpenSignal by rememberSaveable { mutableIntStateOf(0) }
-        val chatNodes by graph.relay.chatNodes.collectAsState()
-        val directUnread by graph.directChat.dao.unread().collectAsState(0)
-        val user by graph.repository.user.collectAsState(initial = null)
-        val messages by graph.repository.messages.collectAsState(initial = emptyList())
-        val outbox by graph.repository.outbox.collectAsState(initial = emptyList())
-        val peers by graph.relay.peers.collectAsState()
-        val running by graph.relay.running.collectAsState()
+        val chatNodes by session.relay.chatNodes.collectAsState()
+        val directUnread by session.directChat.dao.unread().collectAsState(0)
+        val user by session.repository.user.collectAsState(initial = null)
+        val messages by session.repository.messages.collectAsState(initial = emptyList())
+        val outbox by session.repository.outbox.collectAsState(initial = emptyList())
+        val peers by session.relay.peers.collectAsState()
+        val running by session.relay.running.collectAsState()
         val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
-        val chatMessages by remember(chatUid) { chatUid?.let(graph.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
+        val chatMessages by remember(chatUid) { chatUid?.let(session.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         SosAppScreen(user, messages, outbox, peers, running, signedIn, busy, fix, locating, snackbar,
             SosActions(
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
-                saveSos = { text -> action("บันทึก SOS แล้ว ระบบจะส่งต่อเมื่อเชื่อมต่อได้") { graph.repository.saveSos(text, fix) } },
-                cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") { graph.repository.cancelSos(id) } },
-                hideSos = { id -> action("ซ่อนประวัติแล้ว") { graph.repository.deleteSos(id) } },
-                saveProfile = { name, rescuer -> action("บันทึกโปรไฟล์ในเครื่องแล้ว") { graph.repository.saveProfile(name, rescuer) } },
-                deleteProfile = { action("ลบโปรไฟล์แล้ว") { graph.repository.deleteProfile() } },
+                saveSos = { text -> action("บันทึก SOS แล้ว ระบบจะส่งต่อเมื่อเชื่อมต่อได้") { session.repository.saveSos(text, fix) } },
+                cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") { session.repository.cancelSos(id) } },
+                hideSos = { id -> action("ซ่อนประวัติแล้ว") { session.repository.deleteSos(id) } },
+                saveProfile = { name, rescuer -> action("บันทึกโปรไฟล์ในเครื่องแล้ว") { session.repository.saveProfile(name, rescuer) } },
+                deleteProfile = { action("ลบโปรไฟล์แล้ว") { session.repository.deleteProfile() } },
                 googleSignIn = { action("ผูกบัญชี Google แล้ว") {
-                    val uid = withContext(Dispatchers.Main) { graph.cloud.googleSignIn(this@MainActivity) }
-                    try { graph.repository.bindCloud(uid) } catch (e: Exception) { graph.cloud.signOut(); throw e }
-                    withContext(Dispatchers.Main) { signedIn = true; graph.chat.start() }
+                    session.requireSwitchAllowed()
+                    val token = withContext(Dispatchers.Main) { graph.cloud.googleToken(this@MainActivity) }
+                    graph.signIn { graph.cloud.signInGoogleToken(token) }
+                    withContext(Dispatchers.Main) { signedIn = true; fix = null }
                 } },
                 emailSignIn = { email, password, register -> action("ผูกบัญชีทดสอบแล้ว") {
-                    val uid = graph.cloud.emailSignIn(email, password, register)
-                    try { graph.repository.bindCloud(uid) } catch (e: Exception) { graph.cloud.signOut(); throw e }
-                    withContext(Dispatchers.Main) { signedIn = true; graph.chat.start() }
+                    graph.signIn { graph.cloud.emailSignIn(email, password, register) }
+                    withContext(Dispatchers.Main) { signedIn = true; fix = null }
                 } },
-                signOut = { graph.chat.stop(); graph.cloud.signOut(); signedIn = false; notice("ออกจากบัญชีแล้ว ข้อมูลในเครื่องยังอยู่") },
-                retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { graph.repository.dao.retryBlocked() } },
-                approvePeer = { id, approved -> graph.relay.approve(id, approved) },
+                signOut = { action("ออกจากบัญชีแล้ว ประวัติถูกเก็บแยกไว้ เข้าสู่ระบบเพื่อเปลี่ยนบัญชีได้เลย") {
+                    withContext(Dispatchers.Main) { accountScreen = true; locationJob?.cancel() }
+                    graph.signOut()
+                    withContext(Dispatchers.Main) { signedIn = false; fix = null }
+                } },
+                retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked() } },
+                approvePeer = { id, approved -> session.relay.approve(id, approved) },
                 openDirectChat = { sos -> lifecycleScope.launch {
                     try {
-                        directPeer = withContext(Dispatchers.IO) { graph.directChat.open(sos) }
+                        directPeer = withContext(Dispatchers.IO) { session.directChat.open(sos) }
                         chatOpenSignal++
                     } catch (_: Exception) { notice("เปิดแชตไม่ได้ กรุณาลองอีกครั้ง") }
                 } },
             ),
             unreadChats = chatMessages.count { !it.seen } + directUnread,
-            chatContent = { DirectChatHub(graph.directChat, directPeer, { directPeer = it }, running,
-                chatNodes.values, { requestRelay() }) { ChatScreen(graph.chat, chatUid) } },
+            chatContent = { DirectChatHub(session.directChat, directPeer, { directPeer = it }, running,
+                chatNodes.values, { requestRelay() }) { ChatScreen(session.chat, chatUid) } },
             chatOpenSignal = chatOpenSignal,
+            accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
+            initialTab = if (accountScreen) 3 else 0,
         )
     }
 }

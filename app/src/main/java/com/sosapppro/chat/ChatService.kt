@@ -16,6 +16,7 @@ import com.sosapppro.data.SosDatabase
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -25,7 +26,8 @@ val CHAT_MIME_TYPES = arrayOf("image/jpeg", "image/png", "image/webp", "applicat
 data class ChatAttachment(val path: String, val name: String, val mime: String, val bytes: Long)
 
 class ChatService(private val context: Context, private val database: SosDatabase,
-    private val cloud: CloudBackend, private val scope: CoroutineScope, private val enqueueWork: Boolean = true) {
+    private val cloud: CloudBackend, private val scope: CoroutineScope, private val enqueueWork: Boolean = true,
+    private val fileNamespace: String = "legacy", private val ownerUid: (() -> String?)? = null) {
     val dao = database.chatDao()
     val status = MutableStateFlow("")
     val canAttach get() = cloud.storage != null
@@ -37,11 +39,13 @@ class ChatService(private val context: Context, private val database: SosDatabas
     private val db get() = requireNotNull(cloud.firestore) { "รุ่นนี้ยังไม่ได้เชื่อม Cloud" }
     fun uid(): String = requireNotNull(cloud.auth?.currentUser?.uid) { "กรุณาผูกบัญชีที่หน้าโปรไฟล์ก่อนใช้แชต" }
     private suspend fun checkedUid(): String {
+        check(scope.isActive) { "บัญชีนี้ไม่ได้ใช้งานแล้ว กรุณาเปิดแชตจากบัญชีปัจจุบัน" }
         val uid = uid()
         check(database.dao().user()?.cloudUid == uid) { "กรุณาใช้บัญชีเดิมของอุปกรณ์นี้" }
         return uid
     }
-    suspend fun createRoom(title: String): String {
+    suspend fun createRoom(title: String): String = cloud.accountGate.withLock { createRoomLocked(title) }
+    private suspend fun createRoomLocked(title: String): String {
         val uid = checkedUid()
         require(title.trim().length in 1..60) { "ระบุชื่อห้อง 1–60 ตัวอักษร" }
         val id = UUID.randomUUID().toString()
@@ -49,7 +53,8 @@ class ChatService(private val context: Context, private val database: SosDatabas
             "title" to title.trim(), "createdAt" to FieldValue.serverTimestamp())).await()
         return id
     }
-    suspend fun joinRoom(code: String): String {
+    suspend fun joinRoom(code: String): String = cloud.accountGate.withLock { joinRoomLocked(code) }
+    private suspend fun joinRoomLocked(code: String): String {
         val uid = checkedUid()
         val id = code.trim().lowercase()
         require(id.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) { "รหัสห้องไม่ถูกต้อง" }
@@ -67,6 +72,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
     }
     fun start() {
         val current = cloud.auth?.currentUser?.uid ?: run { stop(); return }
+        if (!scope.isActive || (ownerUid != null && ownerUid.invoke() != current)) { stop(); return }
         if (sessionUid == current && roomsListener != null) return
         stop(); sessionUid = current
         roomsListener = db.collection("conversations").whereArrayContains("memberUids", current)
@@ -99,7 +105,8 @@ class ChatService(private val context: Context, private val database: SosDatabas
                 }
             }
     }
-    suspend fun loadOlder(room: String): Boolean {
+    suspend fun loadOlder(room: String): Boolean = cloud.accountGate.withLock { loadOlderLocked(room) }
+    private suspend fun loadOlderLocked(room: String): Boolean {
         val uid = checkedUid()
         val cursor = cursors[room] ?: return false
         val page = messages(room).orderBy("serverAt", Query.Direction.DESCENDING)
@@ -120,7 +127,8 @@ class ChatService(private val context: Context, private val database: SosDatabas
                 storagePath = doc.getString("storagePath").orEmpty(), state = "SYNCED", seen = sender == uid || openRoom == room))
         }
     }
-    suspend fun send(room: String, text: String, file: ChatAttachment?): String {
+    suspend fun send(room: String, text: String, file: ChatAttachment?): String = cloud.accountGate.withLock { sendLocked(room, text, file) }
+    private suspend fun sendLocked(room: String, text: String, file: ChatAttachment?): String {
         val uid = checkedUid()
         val trimmed = text.trim()
         require(trimmed.length <= 2000 && (trimmed.isNotBlank() || file != null)) { "พิมพ์ข้อความไม่เกิน 2,000 ตัวอักษร หรือแนบไฟล์" }
@@ -145,7 +153,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }.orEmpty().replace(Regex("[\\p{Cntrl}/\\\\]"), "_").take(120).ifBlank { "attachment" }
-        val folder = File(context.filesDir, "chat_uploads").apply { mkdirs() }
+        val folder = File(context.filesDir, "chat_uploads/$fileNamespace").apply { mkdirs() }
         val target = File(folder, UUID.randomUUID().toString())
         try {
             var total = 0L
@@ -160,9 +168,10 @@ class ChatService(private val context: Context, private val database: SosDatabas
     }
     fun discardAttachment(file: ChatAttachment) {
         val path = File(file.path)
-        if (path.parentFile?.canonicalFile == File(context.filesDir, "chat_uploads").canonicalFile) path.delete()
+        if (path.parentFile?.canonicalFile == File(context.filesDir, "chat_uploads/$fileNamespace").canonicalFile) path.delete()
     }
-    suspend fun download(message: ChatMessageEntity): File = withContext(Dispatchers.IO) {
+    suspend fun download(message: ChatMessageEntity): File = cloud.accountGate.withLock { downloadLocked(message) }
+    private suspend fun downloadLocked(message: ChatMessageEntity): File = withContext(Dispatchers.IO) {
         val uid = checkedUid(); require(message.accountUid == uid)
         if (message.localPath.isNotEmpty() && File(message.localPath).isFile) return@withContext File(message.localPath)
         require(message.storagePath == "chat/${message.roomId}/${message.senderUid}/${message.id}")
@@ -171,13 +180,14 @@ class ChatService(private val context: Context, private val database: SosDatabas
         val ref = storage.reference.child(message.storagePath)
         val metadata = ref.metadata.await()
         require(metadata.sizeBytes == message.bytes && metadata.contentType == message.mime) { "ข้อมูลไฟล์ไม่ตรงกับข้อความ" }
-        val folder = File(context.cacheDir, "chat_files").apply { mkdirs() }
+        val folder = File(context.cacheDir, "chat_files/$fileNamespace").apply { mkdirs() }
         val file = File(folder, message.id)
         // Bounded byte download guards against an oversized remote object.
         file.writeBytes(ref.getBytes(MAX_ATTACHMENT_BYTES).await())
         dao.cacheFile(uid, message.id, file.absolutePath); file
     }
-    suspend fun flush(): Boolean {
+    suspend fun flush(): Boolean = cloud.accountGate.withLock { flushLocked() }
+    private suspend fun flushLocked(): Boolean {
         val uid = checkedUid()
         val pending = dao.pending(uid)
         for (message in pending) {
@@ -228,7 +238,8 @@ class ChatSyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val graph = (applicationContext as SOSApplication).graph
         if (graph.cloud.auth?.currentUser == null) return Result.success()
-        return try { if (graph.chat.flush()) Result.success() else Result.retry() }
+        val chat = graph.initialize().chat
+        return try { if (chat.flush()) Result.success() else Result.retry() }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { Result.retry() }
     }

@@ -30,7 +30,7 @@ fun classifySyncError(error: Throwable): SyncFailure = when (error) {
 class CloudSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val graph = (applicationContext as SOSApplication).graph
-        val repo = graph.repository
+        val repo = graph.initialize().repository
         val user = repo.dao.user() ?: return Result.success()
         // Absence of credentials is a waiting state, not a spinning network retry.
         if (!graph.cloud.configured || user.cloudUid == null) return Result.success()

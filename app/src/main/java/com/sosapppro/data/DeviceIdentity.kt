@@ -16,9 +16,8 @@ interface IdentitySigner {
     fun signBytes(bytes: ByteArray): String = error("Raw signing is not supported")
 }
 
-class DeviceIdentity : IdentitySigner {
+class DeviceIdentity(private val alias: String = "sos-device-identity-v1") : IdentitySigner {
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private val alias = "sos-device-identity-v1"
     init {
         if (!store.containsAlias(alias)) KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").run {
             initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)

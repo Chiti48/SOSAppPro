@@ -2,24 +2,108 @@ package com.sosapppro
 
 import android.app.Application
 import android.content.Context
-import androidx.room.Room
+import android.content.Intent
 import com.sosapppro.cloud.*
 import com.sosapppro.data.*
 import com.sosapppro.relay.NearbyRelay
+import com.sosapppro.relay.RelayService
 import com.sosapppro.chat.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 
 class SOSApplication : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
 }
-class AppGraph(context: Context) {
+
+class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, cloud: CloudBackend) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val database = Room.databaseBuilder(context, SosDatabase::class.java, "sosapp.db").addMigrations(CHAT_MIGRATION, DIRECT_CHAT_MIGRATION).build()
-    private val identity = DeviceIdentity()
+    val database = stores.database(id)
+    private val identity = stores.identity(id)
     val repository = SosRepository(database, identity)
     val directChat = DirectChatService(database, identity)
+    val relay = NearbyRelay(context, repository, scope, directChat)
+    @Volatile var ownerUid: String? = null
+        internal set
+    val chat = ChatService(context, database, cloud, scope, fileNamespace = id, ownerUid = { ownerUid })
+    suspend fun requireSwitchAllowed() {
+        check(repository.dao.activeSos() == null) { "กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนออกจากบัญชีหรือเปลี่ยนบัญชี" }
+    }
+    suspend fun stop() {
+        withContext(Dispatchers.Main.immediate) { relay.stop(); chat.stop() }
+        scope.coroutineContext[Job]?.cancelAndJoin()
+    }
+}
+
+class AppGraph(private val context: Context) {
     val cloud = CloudBackend(context)
     val scheduler = SyncScheduler(context)
-    val relay = NearbyRelay(context, repository, scope, directChat)
-    val chat = ChatService(context, database, cloud, scope)
+    private val stores = AccountWorkspaces(context)
+    private val current = MutableStateFlow(LocalSession(context, stores.legacyId, stores, cloud))
+    val sessions = current.asStateFlow()
+    val session get() = current.value
+    val database get() = session.database
+    val repository get() = session.repository
+    val directChat get() = session.directChat
+    val relay get() = session.relay
+    val chat get() = session.chat
+    private var initialized = false
+
+    suspend fun initialize(): LocalSession = cloud.accountGate.withLock {
+        if (!initialized) {
+            stores.initialize()
+            activate(cloud.auth?.currentUser?.uid, adoptGuest = true)
+            initialized = true
+        }
+        session
+    }
+    private suspend fun activate(uid: String?, adoptGuest: Boolean) {
+        val id = stores.select(uid, adoptGuest)
+        val next = if (session.id == id && session.scope.isActive) session else LocalSession(context, id, stores, cloud)
+        try {
+            next.repository.initialize()
+            if (uid != null) next.repository.bindCloud(uid)
+            next.ownerUid = uid
+        } catch (e: Exception) { if (next !== session) next.stop(); throw e }
+        if (next !== session) {
+            context.stopService(Intent(context, RelayService::class.java))
+            session.stop()
+            current.value = next
+        }
+    }
+    /** Chooser cancellation happens before SDK auth mutation and local workspace activation. */
+    suspend fun signIn(authenticate: suspend () -> String) {
+        initialize()
+        cloud.accountGate.withLock {
+            session.requireSwitchAllowed()
+            val previous = cloud.auth?.currentUser
+            withContext(NonCancellable) {
+                withContext(Dispatchers.Main) { session.chat.stop() }
+                try {
+                    val uid = authenticate()
+                    activate(uid, adoptGuest = previous == null)
+                } catch (e: Exception) {
+                    if (previous == null) cloud.signOut() else cloud.auth?.updateCurrentUser(previous)?.await()
+                    throw e
+                } finally { withContext(Dispatchers.Main) { session.chat.start() } }
+            }
+        }
+        scheduler.schedule()
+    }
+    suspend fun signOut() {
+        initialize()
+        cloud.accountGate.withLock {
+            session.requireSwitchAllowed()
+            withContext(NonCancellable) {
+                // Disk failure must leave the current credentials intact.
+                val guest = stores.select(null, false)
+                SosRepository(stores.database(guest), stores.identity(guest)).initialize()
+                cloud.clearCredentialState()
+                cloud.signOut()
+                activate(null, false)
+            }
+        }
+    }
 }

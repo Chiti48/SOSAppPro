@@ -55,8 +55,10 @@ data class SosActions(
     fix: Fix?, locating: Boolean, snackbar: SnackbarHostState, actions: SosActions,
     unreadChats: Int = 0, chatContent: @Composable () -> Unit = {},
     chatOpenSignal: Int = 0,
+    accountLabel: String = "",
+    initialTab: Int = 0,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(chatOpenSignal) {
         if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; tab = 4 }
@@ -290,15 +292,17 @@ data class SosActions(
                                 IconTile(Icons.Outlined.Cloud, Teal, TealSoft)
                                 Column(Modifier.weight(1f)) {
                                     Text("บัญชี Cloud", style = MaterialTheme.typography.titleMedium)
-                                    Text(if (signedIn) "ลงชื่อเข้าใช้แล้ว" else "ยังไม่ได้ผูกบัญชี", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                    Text(if (signedIn) accountLabel.ifBlank { "ลงชื่อเข้าใช้แล้ว" } else "ยังไม่ได้ผูกบัญชี", style = MaterialTheme.typography.bodySmall, color = Muted)
                                 }
                             }
-                            Text("ใช้แอปออฟไลน์ได้เสมอ ผูกบัญชีเพื่อส่งข้อมูลของคุณไปเก็บบน Cloud", color = Muted)
+                            Text("ใช้งานออฟไลน์ได้ บัญชีใหม่จะรับข้อมูลผู้ใช้ชั่วคราวบนเครื่องนี้ ส่วนบัญชีที่เคยใช้จะเปิดประวัติเดิมของบัญชีนั้น", color = Muted)
+                            if (active != null) Text("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนบัญชี", color = SosRed)
+                            if (signedIn) Text("ออกจากบัญชีก่อน แล้วเข้าสู่ระบบด้วยบัญชีที่ต้องการ เครือข่ายใกล้ตัวจะหยุดเมื่อออกจากบัญชี", color = Muted)
                             if (BuildConfig.CLOUD_MODE == "EMULATOR" && !signedIn) {
                                 StatusPill("บัญชีทดสอบเท่านั้น", Icons.Outlined.Science, Amber, AmberSoft)
-                                OutlinedTextField(email, { email = it }, label = { Text("อีเมลทดสอบ") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(email, { email = it }, label = { Text("อีเมลทดสอบ") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("auth-email"))
                                 OutlinedTextField(password, { password = it }, label = { Text("รหัสผ่านทดสอบ (6 ตัวขึ้นไป)") }, singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().testTag("auth-password"))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(true to "สร้างบัญชี", false to "เข้าสู่ระบบ").forEach { (register, label) ->
                                         OutlinedButton(enabled = !busy, onClick = { actions.emailSignIn(email.trim(), password, register); password = "" }) { Text(label) }
@@ -307,11 +311,11 @@ data class SosActions(
                             } else if (BuildConfig.CLOUD_MODE == "CLOUD" && !signedIn) {
                                 PrimaryAction("ผูกบัญชี Google", Icons.Outlined.AccountCircle, enabled = !busy, onClick = actions.googleSignIn)
                             } else if (BuildConfig.CLOUD_MODE == "OFFLINE") Text("รุ่น Offline • ไม่มีการเชื่อมต่อ Cloud", style = MaterialTheme.typography.bodySmall)
-                            if (signedIn) OutlinedButton(onClick = actions.signOut, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ออกจากบัญชี Cloud") }
+                            if (signedIn) OutlinedButton(onClick = actions.signOut, enabled = !busy && active == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ออกจากบัญชี / เปลี่ยนบัญชี") }
                         }
                         Panel {
                             Text("ข้อมูลอุปกรณ์", style = MaterialTheme.typography.titleMedium)
-                            Text("Local ID คงเดิมหลังผูกบัญชี อุปกรณ์นี้ผูกกับบัญชี Cloud ได้หนึ่งบัญชี", color = Muted)
+                            Text("โปรไฟล์ SOS และแชตแยกตามบัญชี กลับเข้าบัญชีเดิมแล้วจะเห็นประวัติเดิมบนเครื่องนี้", color = Muted)
                             TextButton(onClick = { showDeviceId = !showDeviceId }) { Text(if (showDeviceId) "ซ่อนรหัสอุปกรณ์" else "ดูรหัสอุปกรณ์") }
                             if (showDeviceId) SelectionContainer { Text(profile.localUuid, style = MaterialTheme.typography.bodySmall) }
                         }

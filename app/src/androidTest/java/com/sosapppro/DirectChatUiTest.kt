@@ -59,8 +59,10 @@ class DirectChatUiTest {
             compose.onNodeWithTag("direct-send").performClick()
             compose.waitUntil(5000) { runBlocking { service.dao.pending(remoteSigner.nodeId).size == 1 } }
             compose.onNodeWithText("รอส่งถึงอุปกรณ์ผู้รับ").assertIsDisplayed()
-            compose.onNodeWithTag("direct-input").assert(SemanticsMatcher.expectValue(
-                androidx.compose.ui.semantics.SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+            compose.waitUntil(5_000) {
+                compose.onNodeWithTag("direct-input").fetchSemanticsNode().config[
+                    androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isEmpty()
+            }
             assertEquals(remoteSigner.nodeId, selected)
             assertNull(user!!.cloudUid)
             val output = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")

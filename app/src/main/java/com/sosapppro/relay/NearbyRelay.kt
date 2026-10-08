@@ -81,6 +81,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             peers.update { list -> list.filterNot { it.id == id } + Peer(id, info.endpointName.take(48), info.authenticationDigits) }
         }
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
+            if (!running.value || !scope.isActive) return
             connecting.remove(id)
             if (result.status.isSuccess) {
                 sessionBindings[id]?.let { direct.connected(id, it) }
@@ -111,6 +112,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         override fun onEndpointLost(id: String) { connecting.remove(id) }
     }
     suspend fun start() = lock.withLock {
+        check(scope.isActive) { "บัญชีนี้ไม่ได้ใช้งานแล้ว กรุณาเปิดเครือข่ายจากบัญชีปัจจุบัน" }
         if (running.value) return@withLock
         localName = repo.dao.user()?.displayName?.takeIf { it.isNotBlank() } ?: "SOSAppPro"
         running.value = true
@@ -133,6 +135,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         else { client.rejectConnection(id); sessionBindings.remove(id); peers.update { it.filterNot { peer -> peer.id == id } } }
     }
     fun stop() {
+        if (!running.value && pump == null) return
         direct.stop()
         running.value = false; pump?.cancel(); pump = null
         client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()

@@ -6,10 +6,12 @@ import android.os.IBinder
 import com.sosapppro.SOSApplication
 import com.sosapppro.MainActivity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 
 class RelayService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val relay get() = (application as SOSApplication).graph.relay
+    private var activeRelay: NearbyRelay? = null
+    private val relay get() = activeRelay ?: (application as SOSApplication).graph.relay
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
@@ -23,11 +25,18 @@ class RelayService : Service() {
                 .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(open).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "หยุด", stop).build()).build())
             scope.launch {
-                try { relay.start() } catch (e: CancellationException) { throw e }
+                try {
+                    val graph = (application as SOSApplication).graph
+                    withContext(Dispatchers.IO) { graph.initialize() }
+                    graph.cloud.accountGate.withLock {
+                        activeRelay = graph.session.relay
+                        relay.start()
+                    }
+                } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { relay.notices.emit("เปิดเครือข่ายไม่ได้ ตรวจสอบ Bluetooth, Wi-Fi และสิทธิ์ของแอป"); stopSelf() }
             }
         } catch (_: Exception) { relay.notices.tryEmit("เปิดบริการส่งต่อไม่ได้ กรุณาตรวจสอบสิทธิ์"); stopSelf() }
         return START_NOT_STICKY
     }
-    override fun onDestroy() { relay.stop(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { activeRelay?.stop(); scope.cancel(); super.onDestroy() }
 }
