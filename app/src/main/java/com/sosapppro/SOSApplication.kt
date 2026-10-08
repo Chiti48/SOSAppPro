@@ -14,10 +14,12 @@ class SOSApplication : Application() {
 }
 class AppGraph(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val database = Room.databaseBuilder(context, SosDatabase::class.java, "sosapp.db").addMigrations(CHAT_MIGRATION).build()
-    val repository = SosRepository(database, DeviceIdentity())
+    val database = Room.databaseBuilder(context, SosDatabase::class.java, "sosapp.db").addMigrations(CHAT_MIGRATION, DIRECT_CHAT_MIGRATION).build()
+    private val identity = DeviceIdentity()
+    val repository = SosRepository(database, identity)
+    val directChat = DirectChatService(database, identity)
     val cloud = CloudBackend(context)
     val scheduler = SyncScheduler(context)
-    val relay = NearbyRelay(context, repository, scope)
+    val relay = NearbyRelay(context, repository, scope, directChat)
     val chat = ChatService(context, database, cloud, scope)
 }

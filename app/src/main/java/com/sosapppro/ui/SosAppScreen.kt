@@ -3,6 +3,7 @@ package com.sosapppro.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ data class SosActions(
     val signOut: () -> Unit,
     val retry: () -> Unit,
     val approvePeer: (String, Boolean) -> Unit,
+    val openDirectChat: (MessageEntity) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -52,8 +54,13 @@ data class SosActions(
     peers: List<Peer>, running: Boolean, signedIn: Boolean, busy: Boolean,
     fix: Fix?, locating: Boolean, snackbar: SnackbarHostState, actions: SosActions,
     unreadChats: Int = 0, chatContent: @Composable () -> Unit = {},
+    chatOpenSignal: Int = 0,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(chatOpenSignal) {
+        if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; tab = 4 }
+    }
     val focusManager = LocalFocusManager.current
     val scrolls = remember { List(5) { ScrollState(0) } }
     val savedTabs = rememberSaveableStateHolder()
@@ -155,7 +162,7 @@ data class SosActions(
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
                         if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
-                        received.forEach { SosCard(it) }
+                        received.forEach { message -> SosCard(message, onChat = { actions.openDirectChat(message) }) }
                     }
                     1 -> {
                         PageTitle("ขอความช่วยเหลือ", "บอกสิ่งที่ต้องการ เพื่อให้คนใกล้ตัวช่วยได้ตรงจุด")
@@ -340,8 +347,8 @@ data class SosActions(
     }
 }
 
-@Composable private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Line),
+@Composable private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Line),
         colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
@@ -423,9 +430,9 @@ data class SosActions(
     }
 }
 
-@Composable private fun SosCard(message: MessageEntity, onHide: (() -> Unit)? = null) {
+@Composable private fun SosCard(message: MessageEntity, onHide: (() -> Unit)? = null, onChat: (() -> Unit)? = null) {
     val body = message.signed().body
-    Panel {
+    Panel(if (onChat != null) Modifier.testTag("sos-chat-${message.id}").clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat) else Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(if (message.active) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
                 if (message.active) SosRed else Muted, if (message.active) RedSoft else Canvas)
@@ -451,6 +458,7 @@ data class SosActions(
         }
         if (message.expiresAt < System.currentTimeMillis()) Text("หมดเวลาส่งต่อ • อัปเดต SOS เพื่อส่งอีกครั้ง", style = MaterialTheme.typography.bodySmall, color = SosRed)
         onHide?.let { TextButton(onClick = it) { Text("ซ่อนประวัติ") } }
+        onChat?.let { TextButton(onClick = it) { Icon(Icons.Outlined.ChatBubbleOutline, null); Spacer(Modifier.width(8.dp)); Text("แชตส่วนตัวแบบออฟไลน์") } }
     }
 }
 

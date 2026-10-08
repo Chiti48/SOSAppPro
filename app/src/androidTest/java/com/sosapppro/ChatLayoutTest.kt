@@ -25,6 +25,8 @@ class ChatLayoutTest {
     @Test fun searchUnreadFilterAndComposerAreUsable() {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            it.setTurnScreenOn(true)
+            it.setShowWhenLocked(true)
             it.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext

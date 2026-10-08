@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import com.sosapppro.chat.ChatScreen
+import com.sosapppro.chat.DirectChatHub
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as SOSApplication).graph
@@ -125,6 +127,10 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun App() {
+        var directPeer by rememberSaveable { mutableStateOf<String?>(null) }
+        var chatOpenSignal by rememberSaveable { mutableIntStateOf(0) }
+        val chatNodes by graph.relay.chatNodes.collectAsState()
+        val directUnread by graph.directChat.dao.unread().collectAsState(0)
         val user by graph.repository.user.collectAsState(initial = null)
         val messages by graph.repository.messages.collectAsState(initial = emptyList())
         val outbox by graph.repository.outbox.collectAsState(initial = emptyList())
@@ -154,9 +160,17 @@ class MainActivity : ComponentActivity() {
                 signOut = { graph.chat.stop(); graph.cloud.signOut(); signedIn = false; notice("ออกจากบัญชีแล้ว ข้อมูลในเครื่องยังอยู่") },
                 retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { graph.repository.dao.retryBlocked() } },
                 approvePeer = { id, approved -> graph.relay.approve(id, approved) },
+                openDirectChat = { sos -> lifecycleScope.launch {
+                    try {
+                        directPeer = withContext(Dispatchers.IO) { graph.directChat.open(sos) }
+                        chatOpenSignal++
+                    } catch (_: Exception) { notice("เปิดแชตไม่ได้ กรุณาลองอีกครั้ง") }
+                } },
             ),
-            unreadChats = chatMessages.count { !it.seen },
-            chatContent = { ChatScreen(graph.chat, chatUid) },
+            unreadChats = chatMessages.count { !it.seen } + directUnread,
+            chatContent = { DirectChatHub(graph.directChat, directPeer, { directPeer = it }, running,
+                chatNodes.values, { requestRelay() }) { ChatScreen(graph.chat, chatUid) } },
+            chatOpenSignal = chatOpenSignal,
         )
     }
 }

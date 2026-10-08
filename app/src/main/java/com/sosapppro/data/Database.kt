@@ -81,5 +81,9 @@ interface SosDao {
 }
 
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
-    ChatRoomEntity::class, ChatMessageEntity::class], version = 2, exportSchema = true)
-abstract class SosDatabase : RoomDatabase() { abstract fun dao(): SosDao; abstract fun chatDao(): ChatDao }
+    ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class], version = 3, exportSchema = true)
+abstract class SosDatabase : RoomDatabase() {
+    abstract fun dao(): SosDao
+    abstract fun chatDao(): ChatDao
+    abstract fun directDao(): DirectDao
+}

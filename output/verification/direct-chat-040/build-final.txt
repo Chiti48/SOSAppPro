@@ -1,0 +1,101 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateCloudDebugBuildConfig UP-TO-DATE
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:mergeCloudDebugResources UP-TO-DATE
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest UP-TO-DATE
+> Task :app:processCloudDebugManifest UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage UP-TO-DATE
+> Task :app:processCloudDebugResources UP-TO-DATE
+> Task :app:kspCloudDebugKotlin UP-TO-DATE
+> Task :app:compileCloudDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:compileCloudDebugJavaWithJavac UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes UP-TO-DATE
+> Task :app:mergeCloudDebugJavaResource UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexCloudDebug UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:mergeProjectDexCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:packageCloudDebug UP-TO-DATE
+> Task :app:createCloudDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleCloudDebug UP-TO-DATE
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:generateEmulatorDebugBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugResources UP-TO-DATE
+> Task :app:packageEmulatorDebugResources UP-TO-DATE
+> Task :app:parseEmulatorDebugLocalResources UP-TO-DATE
+> Task :app:createEmulatorDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:processEmulatorDebugMainManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifestForPackage UP-TO-DATE
+> Task :app:processEmulatorDebugResources UP-TO-DATE
+> Task :app:kspEmulatorDebugKotlin UP-TO-DATE
+> Task :app:compileEmulatorDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebug UP-TO-DATE
+> Task :app:compileEmulatorDebugJavaWithJavac UP-TO-DATE
+> Task :app:bundleEmulatorDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleEmulatorDebugClassesToCompileJar UP-TO-DATE
+> Task :app:kspEmulatorDebugUnitTestKotlin UP-TO-DATE
+> Task :app:compileEmulatorDebugUnitTestKotlin UP-TO-DATE
+> Task :app:preEmulatorDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebugUnitTest UP-TO-DATE
+> Task :app:compileEmulatorDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processEmulatorDebugJavaRes UP-TO-DATE
+> Task :app:processEmulatorDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:testEmulatorDebugUnitTest UP-TO-DATE
+> Task :app:bundleCloudDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preCloudDebugAndroidTestBuild SKIPPED
+> Task :app:generateCloudDebugAndroidTestResValues UP-TO-DATE
+> Task :app:generateCloudDebugAndroidTestLintModel
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:generateCloudDebugLintReportModel UP-TO-DATE
+> Task :app:preCloudDebugUnitTestBuild
+> Task :app:generateCloudDebugUnitTestLintModel UP-TO-DATE
+> Task :app:lintAnalyzeCloudDebug UP-TO-DATE
+> Task :app:lintAnalyzeCloudDebugUnitTest UP-TO-DATE
+> Task :app:lintAnalyzeCloudDebugAndroidTest
+> Task :app:lintReportCloudDebug UP-TO-DATE
+> Task :app:lintCloudDebug
+
+BUILD SUCCESSFUL in 43s
+80 actionable tasks: 4 executed, 76 up-to-date
