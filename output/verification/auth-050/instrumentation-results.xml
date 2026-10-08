@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.AccountWorkspaceTest" tests="13" failures="0" errors="0" skipped="0" time="38.282" timestamp="2026-10-08T06:56:18" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="upgradeKeepsBoundLegacyDataWithItsOwnerEvenWhileLoggedOut" classname="com.sosapppro.AccountWorkspaceTest" time="0.119" />
+  <testcase name="interruptedAdoptionKeepsReservedWorkspaceForTheRightAccount" classname="com.sosapppro.AccountWorkspaceTest" time="0.108" />
+  <testcase name="guestAdoptionAndAccountIsolationSurviveReopening" classname="com.sosapppro.AccountWorkspaceTest" time="0.39" />
+  <testcase name="switchAccountsRestoresHistoryAndBlocksActiveSosAndOldUploads" classname="com.sosapppro.AuthSwitchTest" time="2.095" />
+  <testcase name="authRoomOutboxWorkerAndServerReceiptsCompleteCrud" classname="com.sosapppro.EmulatorCloudTest" time="1.479" />
+  <testcase name="migrationFromCloudChatPreservesExistingHistory" classname="com.sosapppro.DirectChatTest" time="0.389" />
+  <testcase name="queueAndReplyRoomSurviveDatabaseReopen" classname="com.sosapppro.DirectChatTest" time="0.082" />
+  <testcase name="signaturesRecipientsAndChallengeReplayAreRejected" classname="com.sosapppro.DirectChatTest" time="0.082" />
+  <testcase name="androidKeystoreSignsChatWithExistingSosIdentity" classname="com.sosapppro.DirectChatTest" time="0.031" />
+  <testcase name="offlineTapTargetRoundTripLostAckReconnectAndNoBroadcast" classname="com.sosapppro.DirectChatTest" time="0.812" />
+  <testcase name="profileSwitchButtonOpensLoginAndRestoresAccountA" classname="com.sosapppro.AuthSwitchUiTest" time="13.033" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="4.618" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="3.125" />
+</testsuite>

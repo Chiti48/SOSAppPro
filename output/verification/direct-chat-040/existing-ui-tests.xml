@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.ChatLayoutTest" tests="3" failures="0" errors="0" skipped="0" time="23.711" timestamp="2026-10-08T00:57:30" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="searchUnreadFilterAndComposerAreUsable" classname="com.sosapppro.ChatLayoutTest" time="5.411" />
+  <testcase name="largeThaiTextKeepsPrimaryActionsReachable" classname="com.sosapppro.SosLayoutTest" time="2.751" />
+  <testcase name="captureFourScreensAndVerifySuggestionsDoNotSubmit" classname="com.sosapppro.SosLayoutTest" time="3.631" />
+</testsuite>

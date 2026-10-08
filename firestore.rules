@@ -47,6 +47,52 @@ service cloud.firestore {
         allow delete: if false;
       }
     }
+    // Conversations: immutable title/owner/createdAt; single-use 1:1 invitation by random UUID.
+    // Messages: immutable text or attachment metadata; membership gates every read and write.
+    match /conversations/{roomId} {
+      function signedIn() { return request.auth != null; }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberUids; }
+      function validRoom(d) {
+        return d.keys().hasAll(['ownerUid','memberUids','title','createdAt'])
+          && d.keys().hasOnly(['ownerUid','memberUids','title','createdAt'])
+          && roomId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+          && d.ownerUid is string && d.ownerUid.size() > 0
+          && d.memberUids is list && d.memberUids.size() >= 1 && d.memberUids.size() <= 2
+          && d.memberUids[0] == d.ownerUid
+          && (d.memberUids.size() == 1 || (d.memberUids[1] is string && d.memberUids[1].size() > 0 && d.memberUids[1] != d.ownerUid))
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 60 && d.createdAt is timestamp;
+      }
+      allow get: if member() || (signedIn() && resource.data.memberUids.size() == 1);
+      allow list: if member();
+      allow create: if signedIn() && validRoom(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && validRoom(request.resource.data)
+        && resource.data.memberUids.size() == 1 && !(request.auth.uid in resource.data.memberUids)
+        && request.resource.data.memberUids == resource.data.memberUids.concat([request.auth.uid])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids']);
+      allow delete: if false;
+      match /messages/{messageId} {
+        function inRoom() { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(roomId)).data.memberUids; }
+        function validMessage(d) {
+          return d.keys().hasAll(['senderUid','senderName','text','createdAt','serverAt','fileName','mime','bytes','storagePath'])
+            && d.keys().hasOnly(['senderUid','senderName','text','createdAt','serverAt','fileName','mime','bytes','storagePath'])
+            && messageId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+            && d.senderUid == request.auth.uid && d.senderName is string && d.senderName.size() > 0 && d.senderName.size() <= 40
+            && d.text is string && d.text.size() <= 2000 && d.createdAt is int && d.createdAt > 0
+            && d.createdAt <= request.time.toMillis() + 300000 && d.serverAt == request.time
+            && d.fileName is string && d.mime is string && d.bytes is int && d.storagePath is string
+            && ((d.text.size() > 0 && d.fileName == '' && d.mime == '' && d.bytes == 0 && d.storagePath == '')
+              || (d.fileName.size() > 0 && d.fileName.size() <= 120 && d.bytes > 0 && d.bytes <= 10485760
+                && d.mime in ['image/jpeg','image/png','image/webp','application/pdf','text/plain']
+                && d.storagePath == 'chat/' + roomId + '/' + request.auth.uid + '/' + messageId));
+        }
+        allow read: if inRoom();
+        allow create: if inRoom() && validMessage(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

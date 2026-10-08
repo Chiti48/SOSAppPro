@@ -3,6 +3,7 @@ package com.sosapppro.cloud
 import android.app.Activity
 import android.content.Context
 import androidx.credentials.CredentialManager
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.NoCredentialException
@@ -17,15 +18,23 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.storage.FirebaseStorage
 import com.sosapppro.BuildConfig
 import com.sosapppro.data.*
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class CloudNotConfigured : IllegalStateException("รุ่นนี้ยังไม่ได้ตั้งค่า Cloud ใช้งานออฟไลน์ต่อได้")
 class AccountRequired : IllegalStateException("กรุณาผูกบัญชี Cloud หรือเข้าสู่ระบบอีกครั้ง")
 class RevisionConflict : IllegalStateException("ข้อมูล Cloud มีรุ่นอื่น กรุณาตรวจสอบก่อนส่งซ้ำ")
 
-class CloudBackend(context: Context) {
+class CloudBackend(context: Context, appName: String = "sos-cloud") {
+    val accountGate = Mutex()
+    private val credentials = CredentialManager.create(context)
+    suspend fun clearCredentialState() {
+        if (mode == "CLOUD") credentials.clearCredentialState(ClearCredentialStateRequest())
+    }
     val mode = BuildConfig.CLOUD_MODE
     val configured = mode == "EMULATOR" || (mode == "CLOUD" &&
         BuildConfig.FIREBASE_PROJECT_ID.isNotBlank() && BuildConfig.FIREBASE_API_KEY.isNotBlank() && BuildConfig.FIREBASE_APP_ID.isNotBlank())
@@ -35,8 +44,8 @@ class CloudBackend(context: Context) {
             .setApiKey("demo-api-key-not-a-production-secret").build()
         else FirebaseOptions.Builder().setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
             .setApplicationId(BuildConfig.FIREBASE_APP_ID).setApiKey(BuildConfig.FIREBASE_API_KEY).build()
-        FirebaseApp.getApps(context).firstOrNull { it.name == "sos-cloud" }
-            ?: FirebaseApp.initializeApp(context, options, "sos-cloud")
+        FirebaseApp.getApps(context).firstOrNull { it.name == appName }
+            ?: FirebaseApp.initializeApp(context, options, appName)
     }
     val auth: FirebaseAuth? = app?.let { FirebaseAuth.getInstance(it) }?.apply {
         if (mode == "EMULATOR") useEmulator(BuildConfig.EMULATOR_HOST, 9099)
@@ -46,6 +55,13 @@ class CloudBackend(context: Context) {
             .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
         if (mode == "EMULATOR") useEmulator(BuildConfig.EMULATOR_HOST, 8080)
     }
+    val storage: FirebaseStorage? = app?.let {
+        when {
+            mode == "EMULATOR" -> FirebaseStorage.getInstance(it, "gs://demo-sosapppro.appspot.com").apply { useEmulator(BuildConfig.EMULATOR_HOST, 9199) }
+            BuildConfig.STORAGE_BUCKET.isNotBlank() -> FirebaseStorage.getInstance(it, "gs://${BuildConfig.STORAGE_BUCKET}")
+            else -> null
+        }
+    }
     suspend fun emailSignIn(email: String, password: String, register: Boolean): String {
         require(mode == "EMULATOR") { "Email/password ใช้สำหรับ Emulator เท่านั้น" }
         require(email.contains('@') && password.length >= 6) { "ระบุอีเมลและรหัสผ่านอย่างน้อย 6 ตัวอักษร" }
@@ -53,8 +69,8 @@ class CloudBackend(context: Context) {
         return requireNotNull((if (register) auth.createUserWithEmailAndPassword(email, password)
             else auth.signInWithEmailAndPassword(email, password)).await().user).uid
     }
-    suspend fun googleSignIn(activity: Activity): String {
-        val auth = auth ?: throw CloudNotConfigured()
+    suspend fun googleToken(activity: Activity): String {
+        if (auth == null) throw CloudNotConfigured()
         require(mode == "CLOUD" && BuildConfig.GOOGLE_CLIENT_ID.isNotBlank()) { "ยังไม่ได้ตั้งค่า Google OAuth client ID" }
         val request = GetCredentialRequest.Builder().addCredentialOption(
             GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_CLIENT_ID).build()).build()
@@ -62,12 +78,16 @@ class CloudBackend(context: Context) {
         catch (_: NoCredentialException) { throw IllegalStateException("ยังไม่มีบัญชี Google ที่ใช้ได้บนอุปกรณ์นี้") }
         catch (_: GetCredentialCancellationException) { throw IllegalStateException("ยกเลิกการลงชื่อเข้าใช้แล้ว ข้อมูลในเครื่องยังอยู่") }
         require(credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-        val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+        return GoogleIdTokenCredential.createFrom(credential.data).idToken
+    }
+    suspend fun googleSignIn(activity: Activity): String = signInGoogleToken(googleToken(activity))
+    suspend fun signInGoogleToken(token: String): String {
+        val auth = auth ?: throw CloudNotConfigured()
         return requireNotNull(auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await().user).uid
     }
     fun signOut() { auth?.signOut() }
 
-    suspend fun upload(entry: OutboxEntity, user: UserEntity, message: MessageEntity?) {
+    suspend fun upload(entry: OutboxEntity, user: UserEntity, message: MessageEntity?) = accountGate.withLock {
         val db = firestore ?: throw CloudNotConfigured()
         val uid = auth?.currentUser?.uid ?: throw AccountRequired()
         if (user.cloudUid != uid) throw AccountRequired()

@@ -34,8 +34,8 @@ android {
         applicationId = "th.ac.rmutt.sosapppro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 6
+        versionName = "0.5.0"
         resValue("string", "app_name", "SOSAppPro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -62,12 +62,14 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", cfg("apiKey"))
         buildConfigField("String", "GOOGLE_CLIENT_ID", cfg("googleClientId"))
         buildConfigField("String", "EMULATOR_HOST", cfg("emulatorHost", "10.0.2.2"))
+        buildConfigField("String", "STORAGE_BUCKET", cfg("storageBucket"))
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions { animationsDisabled = true }
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
@@ -89,6 +91,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-storage")
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")

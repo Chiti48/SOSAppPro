@@ -1,5 +1,9 @@
 # SOSAppPro — Android offline-first prototype
 
+รุ่น **0.5.0** แยกโปรไฟล์ SOS และแชตตามบัญชี รองรับออกจากบัญชีแล้วเข้าสู่บัญชีอื่นบนเครื่องเดิม โดยต้องปิด SOS ก่อนเปลี่ยนบัญชี และเก็บประวัติเดิมไว้ ดู [คู่มือเปลี่ยนบัญชี](docs/AUTH_ACCOUNTS_TH.md)
+
+รุ่น **0.4.0** เพิ่มแชตข้อความออฟไลน์ผ่าน Nearby: แตะการ์ด SOS ที่ได้รับเพื่อเปิดห้องกับอุปกรณ์ต้นทาง ไม่ต้องลงชื่อเข้าใช้หรือแลกรหัสเชิญ มีคิวถาวรและ ACK จากผู้รับ รองรับการเชื่อมต่อโดยตรงและต้องอัปเดตทั้งสองเครื่อง ดู [คู่มือแชตออฟไลน์](docs/OFFLINE_CHAT_TH.md)
+
 แอป Android Kotlin + Jetpack Compose สำหรับบันทึกและส่งต่อ SOS โดยใช้ Room เป็นแหล่งข้อมูลหลัก ตั้งค่าโปรเจกต์จริง **SOSApp (`sosapp-8a3ef`)** พร้อม Google Sign-In และ Firestore Standard ที่สิงคโปร์แล้ว; ขั้นตอนทดสอบด้วยบัญชี Google อยู่ใน [คู่มือเชื่อม Firebase จริง](docs/FIREBASE_SETUP_TH.md)
 
 ## สิ่งที่ทำงานในรอบนี้
@@ -8,7 +12,9 @@
 2. **SOS CRUD:** สร้าง อ่าน แก้ไข ปิดคำขอ และซ่อนประวัติแบบ tombstone; GPS ไม่ต้องใช้อินเทอร์เน็ต; บันทึกได้เมื่อไม่มีพิกัด; Nearby Connections ส่งต่อข้อความ SOS ที่ลงลายเซ็นและรับ ACK หลังปลายทาง commit Room
 3. **คิวซิงก์:** Outbox ใน transaction เดียวกับข้อมูล; WorkManager ส่งโปรไฟล์และ SOS ของตนเองไป Firestore; แสดง Pending / Sent / Synced ตามหลักฐาน; retry เมื่อเครือข่ายล้มเหลวและแยกข้อผิดพลาดที่ต้องแก้ไข
 
-UI 4 แท็บ: ภาพรวม, SOS, คิวข้อมูล, โปรไฟล์ ใช้พื้นหลังอ่อน การ์ดขาว ฟอนต์ Noto Sans Thai สีกรมท่า ปุ่มหลักสีเขียวอมฟ้า และ SOS สีแดง พร้อมข้อความสถานะไม่ใช้สีอย่างเดียว ดู [รายละเอียด UX/UI รุ่น 0.2.0](docs/UX_UI_REDESIGN_TH.md)
+UI รุ่น 0.3.0 มี 5 แท็บ: ภาพรวม, SOS, คิวข้อมูล, โปรไฟล์ และแชต ใช้พื้นหลังอ่อน การ์ดขาว ฟอนต์ Noto Sans Thai สีกรมท่า ปุ่มหลักสีเขียวอมฟ้า และ SOS สีแดง พร้อมข้อความสถานะไม่ใช้สีอย่างเดียว ดู [รายละเอียด UX/UI รุ่น 0.2.0](docs/UX_UI_REDESIGN_TH.md)
+
+**Chat Integrations:** แชต Cloud 1:1 ผ่านรหัสเชิญ, badge ข้อความยังไม่อ่านในแอป, แนบรูป/PDF/TXT สูงสุด 10 MB ผ่าน Firebase Storage, ค้นหา/กรองข้อมูลที่โหลดลงเครื่องแล้ว พร้อม Room migration ที่รักษาข้อมูล SOS เดิม ดู [คู่มือรุ่น 0.3.0](docs/CHAT_INTEGRATIONS_TH.md) การแนบไฟล์จริงต้องเปิด Storage และตั้ง `storageBucket` ก่อน; แชต Cloud แยกจากแชต Nearby และยังไม่มี push notification
 
 ## เริ่มใช้งานบนเครื่องนี้ (PowerShell)
 
@@ -70,7 +76,7 @@ app/src/main/java/com/sosapppro/
   cloud/                    Firebase Auth, Firestore, WorkManager
 app/src/test/               protocol tests (JVM)
 app/src/androidTest/        Room, UI, Firebase integration tests
-app/schemas/               exported Room schema version 1
+app/schemas/               exported Room schemas 1, 2, 3
 firestore.rules            owner-scoped document rules
 tests/                     Firestore Rules Emulator tests
 scripts/                   Windows Emulator launcher
@@ -81,7 +87,7 @@ output/                    existing presentation + APK/screenshots from this imp
 ## ขอบเขตที่ยังไม่เสร็จ
 
 - ยังไม่ทดสอบวิทยุ P2P บนโทรศัพท์จริงอย่างน้อย 2 เครื่อง; การจำลอง 3 nodes ไม่ใช่หลักฐาน multi-hop ผ่านวิทยุ ต้องใช้ 3 เครื่องและแยก A–C ออกจากกันเพื่อยืนยัน
-- แชตส่วนตัว, รูป/วิดีโอ, แผนที่ออฟไลน์ และการประกาศสถานะผู้ช่วยเหลือสีน้ำเงินไปยังเครื่องอื่นยังอยู่รอบถัดไป; สถานะผู้ช่วยเหลือในรอบนี้เป็นข้อมูลโปรไฟล์ที่ผู้ใช้ระบุเอง
+- แชตข้อความส่วนตัวผ่าน Nearby แบบตรงมีแล้วใน 0.4.0; แชตหลายทอด, รูป/วิดีโอผ่าน Nearby, แผนที่ออฟไลน์ และการประกาศสถานะผู้ช่วยเหลือสีน้ำเงินไปยังเครื่องอื่นยังอยู่รอบถัดไป; สถานะผู้ช่วยเหลือเป็นข้อมูลโปรไฟล์ที่ผู้ใช้ระบุเอง
 - ซิงก์ Cloud เฉพาะข้อมูลที่อุปกรณ์นี้เป็นเจ้าของ; SOS ที่รับมาเก็บและส่งต่อ P2P แต่ไม่ส่งขึ้น Cloud ในนามต้นทาง ยังไม่มี public rescue inbox/gateway upload หรือ cloud restore ข้ามเครื่อง
 - ตั้งค่า Google OAuth และ Firebase จริงแล้ว แต่ยังต้องยืนยันการลงชื่อเข้าใช้และซิงก์ด้วยบัญชี Google บนอุปกรณ์; ยังไม่มี Phone Auth
 - การลบเป็น soft delete ไม่ใช่การลบข้อมูลส่วนบุคคลถาวรหรือการลบบัญชี Firebase; tombstone และประวัติ payload ยังอยู่ ต้องออกแบบ data erasure และ key recovery ก่อน production

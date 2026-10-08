@@ -8,3 +8,5 @@ apiKey=
 googleClientId=
 # Android Emulator: 10.0.2.2. Physical phone with adb reverse: 127.0.0.1
 emulatorHost=10.0.2.2
+# Optional until Firebase Storage has been provisioned. Bucket name only (no gs://).
+storageBucket=
