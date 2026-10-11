@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';
+import {Presentation,PresentationFile} from '@oai/artifact-tool';
+const p=Presentation.create({slideSize:{width:1280,height:720}});
+const s=p.slides.add();s.background.fill='#F4F8F8';
+const t=s.shapes.add({geometry:'textbox',position:{left:60,top:80,width:1100,height:180},fill:'none',line:{fill:'none',width:0}});
+t.text='SOSAppPro\nแผนผังระบบและโครงสร้างข้อมูล';
+t.text.style={fontFamily:'Leelawadee UI',fontSize:44,color:'#163344',insets:0};
+console.log('notes',typeof s.speakerNotes, Object.keys(s));
+await fs.writeFile('smoke.png',new Uint8Array(await (await p.export({slide:s,format:'png',scale:1})).arrayBuffer()));
+await (await PresentationFile.exportPptx(p)).save('smoke.pptx');

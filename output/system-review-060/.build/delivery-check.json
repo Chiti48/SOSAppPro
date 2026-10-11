@@ -1,0 +1,21 @@
+{
+  "slides": 18,
+  "speaker_notes": 18,
+  "native_tables": 3,
+  "pdf_pages": 18,
+  "script_slides": 18,
+  "outputs": [
+    {
+      "file": "SOSAppPro_Review_and_Presenter_Script_TH.md",
+      "bytes": 70890
+    },
+    {
+      "file": "SOSAppPro_System_Schema_0.6.0.pdf",
+      "bytes": 2235514
+    },
+    {
+      "file": "SOSAppPro_System_Schema_0.6.0.pptx",
+      "bytes": 563538
+    }
+  ]
+}

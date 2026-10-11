@@ -1,0 +1,11 @@
+{"kind":"deck","id":"pr/2qpldk","name":"Deck"}
+{"kind":"layout","id":"ly/zepcrito","editable":false,"name":"Master","type":"master"}
+{"kind":"layout","id":"ly/y94felwr","editable":false,"name":"Title Slide","type":"title","placeholders":[{"name":"title","type":"title"},{"name":"subtitle","type":"subtitle"}]}
+{"kind":"layout","id":"ly/i5cbyhkr","editable":false,"name":"Section Header","type":"sectionHeader","placeholders":[{"name":"title","type":"title"}]}
+{"kind":"layout","id":"ly/36tsj2xo","editable":false,"name":"Title and Body","type":"tx","placeholders":[{"name":"title","type":"title"},{"name":"body","type":"body"}]}
+{"kind":"layout","id":"ly/2t07el87","editable":false,"name":"Title and Two Column","type":"twoColTx","placeholders":[{"name":"title","type":"title"},{"name":"Left column","type":"body"},{"name":"Right column","type":"body"}]}
+{"kind":"layout","id":"ly/xw7ql8be","editable":false,"name":"Title and One Column","type":"tx","placeholders":[{"name":"title","type":"title"},{"name":"body","type":"body"}]}
+{"kind":"layout","id":"ly/kvmto369","editable":false,"name":"Blank","type":"blank"}
+{"kind":"slide","id":"sl/q0tq34","slideIndex":0,"layout":{"id":"ly/kvmto369","name":"Blank"},"title":"SOSAppPro","textShapes":1,"backgroundColor":"rgba(244,248,248,1)"}
+{"kind":"textbox","id":"sh/1wb6do7q","slideIndex":0,"position":{"left":60,"top":80,"width":1100,"height":180},"text":"SOSAppPro\nแผนผังระบบและโครงสร้างข้อมูล","geometry":"rect","lineWidth":0,"style":{"fontSize":44,"typeface":"Aptos","color":"#163344","alignment":"left"}}
+{"kind":"notes","id":"nt/q0tq34","slideIndex":0,"text":""}

@@ -7,6 +7,11 @@ import android.database.sqlite.SQLiteFullException
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
+import com.sosapppro.ui.DeviceStatus
+import com.sosapppro.ui.SettingsActions
+import com.sosapppro.ui.SystemSetting
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +47,23 @@ class MainActivity : ComponentActivity() {
     private var signedIn by mutableStateOf(false)
     private var accountScreen = false
     private var locationJob: Job? = null
+    private var deviceStatus by mutableStateOf(DeviceStatus())
+    override fun onResume() { super.onResume(); refreshDeviceStatus() }
+    private fun refreshDeviceStatus() { deviceStatus = DeviceStatus.read(this) }
+    private fun openSystemSetting(setting: SystemSetting) {
+        val intent = when (setting) {
+            SystemSetting.BLUETOOTH -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            SystemSetting.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            SystemSetting.LOCATION -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            SystemSetting.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            SystemSetting.BATTERY -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            SystemSetting.PERMISSIONS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            catch (_: android.content.ActivityNotFoundException) { notice("เปิดการตั้งค่าไม่ได้ กรุณาเปิดจากการตั้งค่าของเครื่อง") }
+        }
+    }
     private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
         else notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
@@ -136,6 +158,7 @@ class MainActivity : ComponentActivity() {
     @Composable private fun App(session: LocalSession) {
         var directPeer by rememberSaveable { mutableStateOf<String?>(null) }
         var chatOpenSignal by rememberSaveable { mutableIntStateOf(0) }
+        val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
         val directUnread by session.directChat.dao.unread().collectAsState(0)
         val user by session.repository.user.collectAsState(initial = null)
@@ -184,6 +207,11 @@ class MainActivity : ComponentActivity() {
             chatOpenSignal = chatOpenSignal,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
+            deviceStatus = deviceStatus,
+            defaultActiveOnly = defaultActiveOnly,
+            settingsActions = SettingsActions(::openSystemSetting, ::refreshDeviceStatus) { value ->
+                action("บันทึกการตั้งค่าแล้ว") { graph.preferences.setReceivedActiveOnly(value) }
+            },
         )
     }
 }

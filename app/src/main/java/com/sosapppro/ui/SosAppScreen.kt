@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -57,11 +58,20 @@ data class SosActions(
     chatOpenSignal: Int = 0,
     accountLabel: String = "",
     initialTab: Int = 0,
+    deviceStatus: DeviceStatus = DeviceStatus(),
+    defaultActiveOnly: Boolean = false,
+    settingsActions: SettingsActions = SettingsActions(),
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.displayName.orEmpty()) }
+    var rescuer by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.rescuer ?: false) }
+    var activeOnly by rememberSaveable { mutableStateOf(defaultActiveOnly) }
+    LaunchedEffect(defaultActiveOnly) { activeOnly = defaultActiveOnly }
+    BackHandler(settingsOpen) { settingsOpen = false }
     var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(chatOpenSignal) {
-        if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; tab = 4 }
+        if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; settingsOpen = false; tab = 4 }
     }
     val focusManager = LocalFocusManager.current
     val scrolls = remember { List(5) { ScrollState(0) } }
@@ -82,7 +92,8 @@ data class SosActions(
                 NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
                     tabs.forEachIndexed { index, (label, icon) ->
                         NavigationBarItem(
-                            modifier = Modifier.testTag("nav-$index"), selected = tab == index, onClick = {
+                            modifier = Modifier.testTag("nav-$index"), selected = !settingsOpen && tab == index, onClick = {
+                                settingsOpen = false
                                 focusManager.clearFocus()
                                 snackbar.currentSnackbarData?.dismiss()
                                 tab = index
@@ -104,7 +115,11 @@ data class SosActions(
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
-            if (tab == 4) {
+            if (settingsOpen) {
+                SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, outbox.size,
+                    signedIn, busy, settingsActions, actions.relay, actions.retry,
+                    openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
+            } else if (tab == 4) {
                 savedTabs.SaveableStateProvider("chat") { chatContent() }
             } else {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[tab])
@@ -114,6 +129,9 @@ data class SosActions(
                     Column(Modifier.weight(1f)) {
                         Text("SOSAppPro", style = MaterialTheme.typography.titleLarge)
                         Text("อยู่ใกล้กัน ช่วยกันได้", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                    IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
+                        Icon(Icons.Outlined.Settings, "ตั้งค่าแอป")
                     }
                     if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", Icons.Outlined.Science, Amber, AmberSoft)
                 }
@@ -157,9 +175,8 @@ data class SosActions(
                             }
                         } }
                         var sosSearch by rememberSaveable { mutableStateOf("") }
-                        var activeOnly by rememberSaveable { mutableStateOf(false) }
                         OutlinedTextField(sosSearch, { sosSearch = it }, label = { Text("ค้นหา SOS / ชื่อผู้ส่ง") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        FilterChip(activeOnly, { activeOnly = !activeOnly }, label = { Text("เฉพาะคำขอที่เปิดอยู่") })
+                        FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.active) &&
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
@@ -258,8 +275,6 @@ data class SosActions(
                         if (outbox.isEmpty()) EmptyCard(Icons.Outlined.TaskAlt, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
                     }
                     3 -> user?.let { profile ->
-                        var name by rememberSaveable(profile.localUuid, profile.revision) { mutableStateOf(profile.displayName) }
-                        var rescuer by rememberSaveable(profile.localUuid, profile.revision) { mutableStateOf(profile.rescuer) }
                         var showDeviceId by rememberSaveable { mutableStateOf(false) }
                         var email by rememberSaveable { mutableStateOf("") }
                         var password by remember { mutableStateOf("") }
@@ -283,8 +298,12 @@ data class SosActions(
                                 }
                                 Switch(rescuer, { rescuer = it }, modifier = Modifier.testTag("rescuer-toggle"))
                             }
-                            PrimaryAction(if (profile.deleted) "สร้างโปรไฟล์อีกครั้ง" else "บันทึกโปรไฟล์", Icons.Outlined.Check,
-                                enabled = !busy && name.isNotBlank()) { actions.saveProfile(name, rescuer) }
+                            val dirty = profile.deleted || name != profile.displayName || rescuer != profile.rescuer
+                            PrimaryAction(when { profile.deleted -> "สร้างโปรไฟล์อีกครั้ง"; dirty -> "บันทึกโปรไฟล์"; else -> "บันทึกโปรไฟล์แล้ว" }, Icons.Outlined.Check,
+                                enabled = !busy && name.isNotBlank() && dirty, modifier = Modifier.testTag("save-profile")) {
+                                focusManager.clearFocus()
+                                actions.saveProfile(name, rescuer)
+                            }
                         }
                         SectionTitle("บัญชีและการซิงก์ข้อมูล")
                         Panel {
@@ -438,7 +457,7 @@ data class SosActions(
     val body = message.signed().body
     Panel(if (onChat != null) Modifier.testTag("sos-chat-${message.id}").clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat) else Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(if (message.active) Icons.Outlined.WarningAmber else Icons.Outlined.CheckCircle,
+            IconTile(if (message.active) Icons.Outlined.WarningAmber else Icons.Outlined.Cancel,
                 if (message.active) SosRed else Muted, if (message.active) RedSoft else Canvas)
             Column(Modifier.weight(1f)) {
                 Text(body.authorName, style = MaterialTheme.typography.titleMedium)

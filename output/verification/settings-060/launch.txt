@@ -1,0 +1,7 @@
+Starting: Intent { cmp=th.ac.rmutt.sosapppro/com.sosapppro.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: th.ac.rmutt.sosapppro/com.sosapppro.MainActivity
+TotalTime: 2802
+WaitTime: 2838
+Complete

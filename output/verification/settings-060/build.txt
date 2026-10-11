@@ -1,0 +1,140 @@
+Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --status for details
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/build.gradle.kts:69:21: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateCloudDebugBuildConfig
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths
+> Task :app:generateCloudDebugResources
+> Task :app:packageCloudDebugResources
+> Task :app:createCloudDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugResources
+> Task :app:parseCloudDebugLocalResources
+> Task :app:processCloudDebugMainManifest
+> Task :app:processCloudDebugManifest
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexCloudDebug UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preCloudDebugAndroidTestBuild SKIPPED
+> Task :app:generateCloudDebugAndroidTestResValues UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preCloudDebugUnitTestBuild
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:generateEmulatorDebugBuildConfig
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths
+> Task :app:generateEmulatorDebugResources
+> Task :app:mergeEmulatorDebugResources
+> Task :app:packageEmulatorDebugResources
+> Task :app:createEmulatorDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:parseEmulatorDebugLocalResources
+> Task :app:processEmulatorDebugMainManifest
+> Task :app:processEmulatorDebugManifest
+> Task :app:javaPreCompileEmulatorDebug UP-TO-DATE
+> Task :app:preEmulatorDebugAndroidTestBuild SKIPPED
+> Task :app:processEmulatorDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestShaders UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestAssets
+> Task :app:desugarEmulatorDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:compressEmulatorDebugAndroidTestAssets
+> Task :app:mergeExtDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeLibDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugNativeLibs UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripEmulatorDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:writeEmulatorDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage
+> Task :app:processEmulatorDebugManifestForPackage
+> Task :app:processCloudDebugResources
+> Task :app:processEmulatorDebugResources
+> Task :app:kspEmulatorDebugKotlin
+> Task :app:kspCloudDebugKotlin
+
+> Task :app:compileCloudDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/ui/SosAppScreen.kt:368:94 'val Icons.Outlined.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowForward.
+
+> Task :app:compileEmulatorDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/ui/SosAppScreen.kt:368:94 'val Icons.Outlined.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowForward.
+
+> Task :app:compileCloudDebugJavaWithJavac
+> Task :app:dexBuilderCloudDebug
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes
+> Task :app:generateCloudDebugLintReportModel
+> Task :app:bundleCloudDebugClassesToCompileJar
+> Task :app:mergeProjectDexCloudDebug
+> Task :app:generateCloudDebugAndroidTestLintModel
+> Task :app:generateCloudDebugUnitTestLintModel
+> Task :app:compileEmulatorDebugJavaWithJavac
+> Task :app:bundleEmulatorDebugClassesToCompileJar
+> Task :app:mergeCloudDebugJavaResource
+> Task :app:kspEmulatorDebugAndroidTestKotlin
+> Task :app:packageCloudDebug
+> Task :app:createCloudDebugApkListingFileRedirect
+> Task :app:assembleCloudDebug
+> Task :app:compileEmulatorDebugAndroidTestKotlin
+> Task :app:compileEmulatorDebugAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderEmulatorDebugAndroidTest
+> Task :app:mergeEmulatorDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:mergeProjectDexEmulatorDebugAndroidTest
+> Task :app:packageEmulatorDebugAndroidTest
+> Task :app:createEmulatorDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleEmulatorDebugAndroidTest
+> Task :app:lintAnalyzeCloudDebugUnitTest
+> Task :app:lintAnalyzeCloudDebug
+> Task :app:lintAnalyzeCloudDebugAndroidTest
+
+> Task :app:lintReportCloudDebug
+Wrote HTML report to file:///C:/Users/gtsgr/AppData/Local/SOSAppPro/build/app/reports/lint-results-cloudDebug.html
+
+> Task :app:lintCloudDebug
+
+BUILD SUCCESSFUL in 2m 12s
+106 actionable tasks: 54 executed, 52 up-to-date

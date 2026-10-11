@@ -26,11 +26,26 @@ class UiFlowTest {
             graph.signOut()
         }
         compose.onNodeWithTag("nav-3").performClick()
-        compose.onNodeWithText("ชื่อที่แสดง").performTextReplacement("UI Offline User")
+        val name = "UI ${java.util.UUID.randomUUID().toString().take(8)}"
+        compose.onNodeWithText("ชื่อที่แสดง").performTextReplacement(name)
         val save = compose.onAllNodesWithText("บันทึกโปรไฟล์")
         if (save.fetchSemanticsNodes().isNotEmpty()) save[0].performScrollTo().performClick()
         else compose.onNodeWithText("สร้างโปรไฟล์อีกครั้ง").performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { graph.repository.dao.user()?.displayName == "UI Offline User" } }
+        compose.waitUntil(10_000) { runBlocking { graph.repository.dao.user()?.displayName == name } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("บันทึกโปรไฟล์แล้ว").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("save-profile").assertIsNotEnabled()
+        compose.onNodeWithTag("profile-name").performScrollTo().performTextReplacement("Edited $name")
+        compose.onNodeWithTag("save-profile").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("open-settings").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("profile-name").performScrollTo().assertTextContains("Edited $name")
+        compose.onNodeWithTag("save-profile").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("profile-name").performScrollTo().performTextReplacement(name)
+        compose.onNodeWithTag("save-profile").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("rescuer-toggle").performScrollTo().performClick()
+        compose.onNodeWithTag("save-profile").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("rescuer-toggle").performScrollTo().performClick()
+        compose.onNodeWithTag("save-profile").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("nav-1").performClick()
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("UI emergency")

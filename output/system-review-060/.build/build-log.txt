@@ -1,0 +1,20 @@
+Render 1
+Render 2
+Render 3
+Render 4
+Render 5
+Render 6
+Render 7
+Render 8
+Render 9
+Render 10
+Render 11
+Render 12
+Render 13
+Render 14
+Render 15
+Render 16
+Render 17
+Render 18
+Inspect result written to file: C:/Users/gtsgr/SOSAppPro/output/system-review-060/.build/candidate.pptx.inspect.ndjson
+{"finalPath":"C:\\Users\\gtsgr\\SOSAppPro\\output\\system-review-060\\deliverables\\SOSAppPro_System_Schema_0.6.0.pptx","receiptPath":"C:\\Users\\gtsgr\\SOSAppPro\\output\\system-review-060\\.build\\validation.json","schemaVersion":"presentation-finalization.v1","finalSha256":"21ec7f7b7cfc104b2a22812a59385eea64a3dcb472043ddf808f02a45bf96c58","byteCount":563538,"packageIntegrity":{"chart_count":0,"claim_boundary":"Structural package checks only; no slide text, notes, formulas, chart values, or native PowerPoint execution were inspected.","finding_count":0,"findings":[],"notes_parts_skipped":18,"relationship_part_count":46,"slide_count":18,"status":"pass","exitCode":0,"findingCount":0,"warnings":[]},"presentationLayout":{"finding_count":0,"findings":[],"font_policy":{"checked_text_script_count":401,"native_font_rendering_verified":false,"observed_font_families":["Leelawadee UI"],"observed_font_use_counts":{"Leelawadee UI":401},"passed":true,"performed":true},"slide_count":18,"slide_size_in":[13.3333,7.5],"warning_count":0,"warnings":[],"exitCode":0,"findingCount":0,"fontPolicy":{"checked_text_script_count":401,"native_font_rendering_verified":false,"observed_font_families":["Leelawadee UI"],"observed_font_use_counts":{"Leelawadee UI":401},"passed":true,"performed":true}},"fontSelection":{"basis":"design","approvedFamilies":["Leelawadee UI"],"scriptFonts":{},"referenceSha256":null,"referenceFontsVerifiedInEncodedText":false,"checked_text_script_count":401,"native_font_rendering_verified":false,"observed_font_families":["Leelawadee UI"],"observed_font_use_counts":{"Leelawadee UI":401},"passed":true,"performed":true},"firstPartyImport":{"performed":true,"passed":true,"slideCount":18,"sha256":"21ec7f7b7cfc104b2a22812a59385eea64a3dcb472043ddf808f02a45bf96c58","runtimeNodeModules":"C:/Users/gtsgr/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules","nodeExecutable":"C:\\Users\\gtsgr\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\node\\bin\\node.exe"},"nativeTableArithmetic":{"performed":true,"checked_column_count":0,"checks":[],"claim_boundary":"Displayed-value arithmetic with rounding tolerance; not source-data verification.","eligible_table_count":0,"finding_count":0,"findings":[],"native_table_count":3,"passed":true,"schema_version":"presentation-native-table-arithmetic.v1","skipped_tables":[{"reason":"no_numeric_amounts","slide":2,"table":1},{"reason":"no_numeric_amounts","slide":12,"table":1},{"reason":"no_numeric_amounts","slide":13,"table":1}],"slide_count":18,"warning_count":0,"warnings":[]},"nativeChartTitles":{"performed":true,"checks":[],"finding_count":0,"findings":[],"native_chart_count":0,"native_powerpoint_verified":false,"passed":true,"presentation_sha256":"21ec7f7b7cfc104b2a22812a59385eea64a3dcb472043ddf808f02a45bf96c58","schema_version":"presentation-native-chart-titles.v1","slide_count":18,"source_text_emitted":false,"unresolved_linked_title_count":0},"sourceDerivedPolicyFlags":["--expected-slide-size-emu","12192000,6858000","--validate-heading-fit","--require-native-table-slide","2","--require-native-table-slide","12","--require-native-table-slide","13","--cover-role","none","--approved-font-family","Leelawadee UI"],"nativeChartValidation":{"detectedOwnerSlides":[],"detectedChartCount":0,"targetApplication":null,"sourceChartOwnersExplicitlyDeclared":false,"validatorRan":false,"passed":true}}

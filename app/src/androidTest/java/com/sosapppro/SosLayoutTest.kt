@@ -13,6 +13,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sosapppro.data.UserEntity
 import com.sosapppro.data.OutboxEntity
+import com.sosapppro.data.MessageEntity
+import com.sosapppro.domain.*
+import kotlinx.serialization.encodeToString
 import com.sosapppro.ui.*
 import org.junit.Rule
 import org.junit.Test
@@ -29,13 +32,20 @@ class SosLayoutTest {
             it.setTurnScreenOn(true)
             it.setShowWhenLocked(true)
         }
+        val now = System.currentTimeMillis()
+        val signer = DirectTestSigner()
+        val body = SosBody(id = java.util.UUID.randomUUID().toString(), originNodeId = signer.nodeId,
+            localUuid = java.util.UUID.randomUUID().toString(), authorName = "Hello World", text = "ช่วยด้วยยยย",
+            revision = 2, createdAt = now, updatedAt = now, expiresAt = now + DAY_MS, active = false)
+        val closed = MessageEntity(body.id, body.originNodeId, body.revision, wireJson.encodeToString(signer.sign(body)),
+            false, false, false, now, now, body.expiresAt, 7)
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 SosTheme {
                     SosAppScreen(
                         user = UserEntity(localUuid = "ui-preview-device", nodeId = "preview", displayName = "ธนกร", createdAt = 1, updatedAt = 1),
-                        messages = emptyList(), outbox = listOf(OutboxEntity("preview", "USER", "preview", 1)), peers = emptyList(),
+                        messages = listOf(closed), outbox = listOf(OutboxEntity("preview", "USER", "preview", 1)), peers = emptyList(),
                         running = false, signedIn = false, busy = false, fix = null, locating = false,
                         snackbar = SnackbarHostState(), actions = noActions,
                     )
@@ -47,7 +57,8 @@ class SosLayoutTest {
         compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val folder = File(context.getExternalFilesDir(null), "ui-review").apply { mkdirs() }
+        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        val folder = (if (output != null) File(output) else File(context.getExternalFilesDir(null), "ui-review")).apply { mkdirs() }
         File(folder, "$name.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
@@ -56,6 +67,8 @@ class SosLayoutTest {
         render(1f)
         compose.onNodeWithText("สร้างคำขอ SOS").assertIsDisplayed()
         screenshot("01-home")
+        compose.onNodeWithText("ปิดคำขอแล้ว").performScrollTo().assertIsDisplayed()
+        screenshot("08-closed-sos")
         compose.onNodeWithTag("nav-1").performClick()
         screenshot("02-sos")
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsNotEnabled()
@@ -75,6 +88,11 @@ class SosLayoutTest {
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsDisplayed().assertIsEnabled()
         screenshot("06-large-text")
         compose.onNodeWithTag("nav-3").performClick()
-        compose.onNodeWithText("บันทึกโปรไฟล์").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("บันทึกโปรไฟล์แล้ว").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("open-settings").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-active-only").performScrollTo().assertIsDisplayed()
+        screenshot("07-settings-large-text")
+        compose.onNodeWithContentDescription("ตั้งค่า การแจ้งเตือน").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("SOSAppPro ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
     }
 }

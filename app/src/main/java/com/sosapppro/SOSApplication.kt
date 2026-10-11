@@ -40,6 +40,7 @@ class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, 
 class AppGraph(private val context: Context) {
     val cloud = CloudBackend(context)
     val scheduler = SyncScheduler(context)
+    val preferences = AppPreferences(context)
     private val stores = AccountWorkspaces(context)
     private val current = MutableStateFlow(LocalSession(context, stores.legacyId, stores, cloud))
     val sessions = current.asStateFlow()
