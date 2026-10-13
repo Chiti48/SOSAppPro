@@ -25,8 +25,12 @@ class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, 
     private val identity = stores.identity(id)
     private val sosNotifications = SosNotifications(context, id)
     val repository = SosRepository(database, identity, onSosReceived = sosNotifications::received)
-    val directChat = DirectChatService(database, identity, java.io.File(context.filesDir, "chat_uploads/$id/direct"))
-    val relay = NearbyRelay(context, repository, scope, directChat)
+    private val meshIdentity = MeshIdentity.android("sos-mesh-$id")
+    val presence = com.sosapppro.relay.NearbyPresence(database, identity, { meshIdentity.publicKey })
+    val directChat = DirectChatService(database, identity, java.io.File(context.filesDir, "chat_uploads/$id/direct"),
+        onChanged = { SyncScheduler(context).schedule() })
+    val meshChat = MeshChatService(database, identity, meshIdentity, directChat)
+    val relay = NearbyRelay(context, repository, scope, directChat, presence = presence, mesh = meshChat)
     @Volatile var ownerUid: String? = null
         internal set
     val chat = ChatService(context, database, cloud, scope, fileNamespace = id, ownerUid = { ownerUid })

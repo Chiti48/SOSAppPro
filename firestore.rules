@@ -1,4 +1,7 @@
 rules_version = '2';
+// Private nearbyMessages backups: immutable signed payload, digest, direction and peer,
+// local creation time, bounded file metadata and exact owner/device/message Storage path.
+// serverAt is the server receipt. Owner reads only; device registration is required.
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
@@ -29,6 +32,31 @@ service cloud.firestore {
       allow update: if owner(uid) && profile(request.resource.data, uid, deviceId)
         && advance(request.resource.data, resource.data);
       allow delete: if false;
+      match /nearbyMessages/{messageId} {
+        function backup(d) {
+          return d.keys().hasAll(['id','ownerUid','localUuid','nodeId','peerNodeId','mine','payload','digest','createdAt','fileName','mime','bytes','sha256','storagePath','serverAt'])
+            && d.keys().hasOnly(['id','ownerUid','localUuid','nodeId','peerNodeId','mine','payload','digest','createdAt','fileName','mime','bytes','sha256','storagePath','serverAt'])
+            && d.id == messageId && messageId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+            && deviceId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+            && d.ownerUid == uid && d.localUuid == deviceId
+            && d.nodeId is string && d.nodeId.matches('[0-9a-f]{64}')
+            && d.peerNodeId is string && d.peerNodeId.matches('[0-9a-f]{64}') && d.peerNodeId != d.nodeId
+            && d.nodeId == get(/databases/$(database)/documents/users/$(uid)/devices/$(deviceId)).data.nodeId
+            && d.mine is bool && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 24000
+            && d.digest is string && d.digest.matches('[0-9a-f]{64}')
+            && d.createdAt is int && d.createdAt > 0 && d.createdAt <= request.time.toMillis() + 300000
+            && d.serverAt == request.time
+            && d.fileName is string && d.mime is string && d.bytes is int && d.sha256 is string && d.storagePath is string
+            && ((d.fileName == '' && d.mime == '' && d.bytes == 0 && d.sha256 == '' && d.storagePath == '')
+              || (d.fileName.size() > 0 && d.fileName.size() <= 120 && d.bytes > 0 && d.bytes <= 10485760
+                && d.sha256.matches('[0-9a-f]{64}')
+                && d.mime in ['image/jpeg','image/png','image/webp','video/mp4','video/3gpp','video/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/3gpp','application/pdf','text/plain','text/vcard','text/x-vcard','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation']
+                && d.storagePath == 'nearby/' + uid + '/' + deviceId + '/' + messageId));
+        }
+        allow read: if owner(uid);
+        allow create: if owner(uid) && backup(request.resource.data);
+        allow update, delete: if false;
+      }
       match /messages/{messageId} {
         function message(d) {
           return d.keys().hasOnly(['id','localUuid','ownerUid','nodeId','payload','revision','active','deleted','createdAt','updatedAt','serverUpdatedAt'])

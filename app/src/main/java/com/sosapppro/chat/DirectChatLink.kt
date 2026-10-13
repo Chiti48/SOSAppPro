@@ -12,7 +12,8 @@ import java.util.concurrent.ConcurrentHashMap
 /** Authenticates the device behind each transient Nearby endpoint before routing private messages. */
 class DirectChatLink(private val chat: DirectChatService,
     private val transmit: suspend (String, String) -> Unit,
-    private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val meshEnabled: suspend (String) -> Boolean = { false }) {
     private val challenges = ConcurrentHashMap<String, String>()
     private val bindings = ConcurrentHashMap<String, String>()
     private val attempts = ConcurrentHashMap<String, Long>()
@@ -77,6 +78,7 @@ class DirectChatLink(private val chat: DirectChatService,
                     val key = "$endpoint/hello"
                     if (due(key, 5_000)) transmit(endpoint, wireJson.encodeToString(Packet("CHAT_HELLO", messageId = challenge)))
                 } else {
+                    if (meshEnabled(peer)) continue
                     for (message in chat.dao.pending(peer)) {
                         if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
                         if (due("$endpoint/${message.id}", 10_000)) transmit(endpoint, message.payload)

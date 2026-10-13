@@ -1,6 +1,24 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    match /nearby/{uid}/{deviceId}/{messageId} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function validBackupFile() {
+        return deviceId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+          && messageId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+          && firestore.exists(/databases/(default)/documents/users/$(uid)/devices/$(deviceId))
+          && request.resource.size > 0 && request.resource.size <= 10485760
+          && request.resource.metadata.keys().hasAll(['sha256'])
+          && request.resource.metadata.keys().hasOnly(['sha256'])
+          && request.resource.metadata.sha256.matches('[0-9a-f]{64}')
+          && request.resource.contentType in ['image/jpeg','image/png','image/webp','video/mp4','video/3gpp','video/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/3gpp','application/pdf','text/plain','text/vcard','text/x-vcard','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+      }
+      allow read: if owner();
+      // Seal the object once the server backup receipt exists, including upload retry paths.
+      allow create: if owner() && validBackupFile()
+        && !firestore.exists(/databases/(default)/documents/users/$(uid)/devices/$(deviceId)/nearbyMessages/$(messageId));
+      allow update, delete: if false;
+    }
     match /chat/{roomId}/{senderUid}/{messageId} {
       function member() {
         return request.auth != null && request.auth.uid in

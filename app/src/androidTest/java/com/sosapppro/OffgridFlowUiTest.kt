@@ -1,0 +1,95 @@
+package com.sosapppro
+
+import android.Manifest
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.SystemClock
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import com.sosapppro.domain.*
+import com.sosapppro.relay.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.util.UUID
+
+class OffgridFlowUiTest {
+    @get:Rule val permissions = GrantPermissionRule.grant(*(listOf(Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION) +
+        (if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE) else emptyList()) +
+        (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.POST_NOTIFICATIONS) else emptyList())).toTypedArray())
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private fun ready() {
+        compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("nav-0").fetchSemanticsNodes().isNotEmpty() }
+    }
+    @Test fun signedHelperPresenceOpensCorrectNearbyChatAndStaleStatusIsVisible() {
+        ready()
+        val session = (compose.activity.application as SOSApplication).graph.session
+        val signer = DirectTestSigner(); val staleSigner = DirectTestSigner(); val now = System.currentTimeMillis()
+        fun announcement(key: DirectTestSigner, name: String, issued: Long): PresencePacket {
+            val body = PresenceBody(key.nodeId, name, true, 1, issued, issued + PRESENCE_LIFETIME)
+            return PresencePacket(body = body, publicKey = key.encodedPublicKey, signature = key.signBytes(body.bytes()))
+        }
+        runBlocking {
+            session.presence.receive(announcement(signer, "ผู้ช่วยทดสอบ", now))
+            session.presence.receive(announcement(staleSigner, "ผู้ช่วยสถานะเก่า", now - PRESENCE_LIFETIME + 1000))
+        }
+        compose.onNodeWithTag("nav-0").performClick()
+        compose.onNodeWithTag("rescuer-chat-${signer.nodeId}").performScrollTo().assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("พร้อมช่วยเหลือ • ประกาศตนเอง").fetchSemanticsNodes().isNotEmpty())
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("สถานะเก่า • ยังไม่ทราบว่าพร้อมช่วยเหลือหรือไม่").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("rescuer-chat-${signer.nodeId}").performScrollTo().performClick()
+        compose.onNodeWithTag("direct-input").assertIsDisplayed()
+        assertNotNull(runBlocking { session.directChat.dao.room(signer.nodeId) })
+        assertNull(runBlocking { session.directChat.dao.room(staleSigner.nodeId) })
+    }
+    @Suppress("DEPRECATION")
+    @Test fun oneSosActionSavesImmediatelyAndAttachesGpsWithoutLocationButton() {
+        ready()
+        val app = compose.activity.application as SOSApplication
+        val graph = app.graph
+        runBlocking {
+            graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) }
+            graph.signOut(); graph.repository.saveProfile("SOS flow test", false)
+        }
+        val session = graph.session
+        val gps = app.getSystemService(LocationManager::class.java)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun shell(command: String) { automation.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() } }
+        shell("appops set ${app.packageName} android:mock_location allow")
+        try {
+            gps.addTestProvider(LocationManager.GPS_PROVIDER, false, true, false, false, true, true, true, 1, 1)
+            gps.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            gps.setTestProviderLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = 52.52; longitude = 13.405; accuracy = 5f; time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            })
+            compose.onNodeWithTag("nav-1").performClick()
+            compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("ทดสอบ SOS กดครั้งเดียว")
+            compose.activityRule.scenario.onActivity { activity ->
+                activity.currentFocus?.let { view -> activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(view.windowToken, 0) }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithTag("save-sos").performScrollTo().assertIsEnabled().performClick()
+            try { compose.waitUntil(10_000) { runBlocking { session.repository.dao.activeSos() != null } } }
+            catch (failure: Throwable) { compose.onRoot().printToLog("OFFGRID_SOS_FAILURE"); throw failure }
+            compose.waitUntil(15_000) { runBlocking { session.repository.dao.activeSos()?.signed()?.body?.latitude == 52.52 } }
+            val message = runBlocking { session.repository.dao.activeSos()!! }
+            assertEquals("ทดสอบ SOS กดครั้งเดียว", message.signed().body.text)
+            assertEquals(0, message.peerAckRevision.toInt())
+            assertNotNull(runBlocking { session.repository.dao.outbox("MESSAGE:${message.id}") })
+        } finally {
+            runBlocking { session.repository.dao.activeSos()?.let { session.repository.cancelSos(it.id) } }
+            app.stopService(Intent(app, RelayService::class.java))
+            runCatching { gps.removeTestProvider(LocationManager.GPS_PROVIDER) }
+            shell("appops set ${app.packageName} android:mock_location default")
+        }
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "status": "success",
+  "result": {
+    "name": "projects/sosapp-8a3ef/databases/(default)",
+    "uid": "cd00f3d2-7f36-4dcf-b5b8-833d03ee36af",
+    "createTime": "2026-10-06T20:17:00.598549Z",
+    "updateTime": "2026-10-06T20:17:00.598549Z",
+    "locationId": "asia-southeast1",
+    "type": "FIRESTORE_NATIVE",
+    "concurrencyMode": "PESSIMISTIC",
+    "versionRetentionPeriod": "3600s",
+    "earliestVersionTime": "2026-10-13T13:28:10.650733Z",
+    "appEngineIntegrationMode": "DISABLED",
+    "keyPrefix": "zas",
+    "pointInTimeRecoveryEnablement": "POINT_IN_TIME_RECOVERY_DISABLED",
+    "deleteProtectionState": "DELETE_PROTECTION_DISABLED",
+    "databaseEdition": "STANDARD",
+    "freeTier": true,
+    "realtimeUpdatesMode": "REALTIME_UPDATES_MODE_ENABLED",
+    "etag": "IO26+f2Zt5cDMKrkyfaappcD"
+  }
+}

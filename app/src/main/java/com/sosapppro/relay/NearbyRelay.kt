@@ -8,25 +8,32 @@ import com.sosapppro.data.SosRepository
 import com.sosapppro.domain.*
 import com.sosapppro.chat.DirectChatService
 import com.sosapppro.chat.DirectChatLink
+import com.sosapppro.chat.MeshChatService
+import com.sosapppro.chat.MeshPacket
+import com.sosapppro.chat.MeshReceipt
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
 data class Peer(val id: String, val name: String, val connected: Boolean = false)
 class NearbyRelay(context: Context, private val repo: SosRepository, private val scope: CoroutineScope,
-    directChat: DirectChatService, private val client: ConnectionsClient = Nearby.getConnectionsClient(context)) {
+    directChat: DirectChatService, private val client: ConnectionsClient = Nearby.getConnectionsClient(context),
+    private val presence: NearbyPresence? = null, private val mesh: MeshChatService? = null) {
     val running = MutableStateFlow(false)
     val peers = MutableStateFlow<List<Peer>>(emptyList())
     val notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
     private val direct = DirectChatLink(directChat, { endpoint, encoded ->
         client.sendPayload(endpoint, Payload.fromBytes(encoded.toByteArray(Charsets.UTF_8))).await()
-    })
+    }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true })
     val chatNodes = direct.nodes
     private var pump: Job? = null
+    @Volatile private var urgent = false
+    fun requestSosFlush() { urgent = true }
     private val lock = Mutex()
     private val attempts = ConcurrentHashMap<String, Long>()
     private val transfers = ConcurrentHashMap<Long, String>()
@@ -44,6 +51,21 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             if (bytes.size > 32_000) return
             scope.launch {
                 try {
+                    val encoded = bytes.toString(Charsets.UTF_8)
+                    val kind = wireJson.parseToJsonElement(encoded).jsonObject["kind"]?.jsonPrimitive?.content
+                    if (kind == "PRESENCE_V1") {
+                        presence?.receive(wireJson.decodeFromString(bytes.toString(Charsets.UTF_8)))
+                        return@launch
+                    }
+                    if (kind == "MESH_V1" || kind == "MESH_RECEIPT_V1") {
+                        val service = mesh ?: return@launch
+                        val peer = direct.nodes.value[endpointId] ?: return@launch
+                        if (kind == "MESH_V1") {
+                            val receipt = service.receive(wireJson.decodeFromString<MeshPacket>(encoded), peer)
+                            client.sendPayload(endpointId, Payload.fromBytes(wireJson.encodeToString(receipt).toByteArray(Charsets.UTF_8))).await()
+                        } else service.receiveReceipt(wireJson.decodeFromString<MeshReceipt>(encoded), peer)
+                        return@launch
+                    }
                     if (direct.receive(endpointId, bytes.toString(Charsets.UTF_8))) return@launch
                     val packet = wireJson.decodeFromString<Packet>(bytes.toString(Charsets.UTF_8))
                     when (packet.kind) {
@@ -142,7 +164,35 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 var round = 0
                 while (isActive) {
                     discovered.forEach(::requestPeer)
-                    try { if (round++ % 5 == 0) flush() } catch (e: CancellationException) { throw e }
+                    try {
+                        if (urgent || round++ % 5 == 0) { urgent = false; flush() }
+                        presence?.refresh()
+                        attempts.entries.removeIf { System.currentTimeMillis() - it.value > 60_000 }
+                        for (packet in presence?.outgoing().orEmpty()) for (peer in peers.value.filter { it.connected }) {
+                            val key = "presence/${peer.id}/${packet.body.nodeId}/${packet.body.revision}"
+                            val now = System.currentTimeMillis()
+                            if (now - (attempts[key] ?: 0) >= 15_000) {
+                                client.sendPayload(peer.id, Payload.fromBytes(wireJson.encodeToString(packet).toByteArray(Charsets.UTF_8))).await()
+                                attempts[key] = now
+                            }
+                        }
+                        try { mesh?.processIncoming() }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { notices.tryEmit("แชตที่รับไว้ยังประมวลผลไม่สำเร็จ ข้อมูลยังอยู่ในคิว") }
+                        try { mesh?.prepare() }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { notices.tryEmit("ยังเตรียมไฟล์แชตไม่สำเร็จ ตรวจสอบพื้นที่เก็บข้อมูล") }
+                        if (mesh != null) for ((endpoint, node) in direct.nodes.value) {
+                            for (packet in mesh.outgoing(node)) {
+                                if (urgent) { urgent = false; flush() }
+                                val key = "mesh/$endpoint/${packet.body.header.id}"
+                                val now = System.currentTimeMillis()
+                                if (now - (attempts[key] ?: 0) < 10_000) continue
+                                client.sendPayload(endpoint, Payload.fromBytes(wireJson.encodeToString(packet).toByteArray(Charsets.UTF_8))).await()
+                                attempts[key] = now
+                            }
+                        }
+                    } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { notices.tryEmit("ส่งต่อยังไม่สำเร็จ ระบบจะลองใหม่") }
                     direct.flush()
                     delay(1_000)

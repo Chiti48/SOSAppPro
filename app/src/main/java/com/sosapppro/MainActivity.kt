@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var signedIn by mutableStateOf(false)
     private var accountScreen = false
     private var locationJob: Job? = null
+    private var pendingSosLocation: Pair<LocalSession, String>? = null
     private var deviceStatus by mutableStateOf(DeviceStatus())
     private var sosOpenSignal by mutableIntStateOf(0)
     private var notifiedSosId by mutableStateOf<String?>(null)
@@ -84,6 +85,10 @@ class MainActivity : ComponentActivity() {
         refreshDeviceStatus()
         if (results[Manifest.permission.POST_NOTIFICATIONS] == false)
             notice("ปิดการแจ้งเตือนอยู่ รับ SOS ในแอปได้ แต่จะไม่มีการเตือนนอกแอป เปิดได้ในการตั้งค่า")
+        if (pendingSosLocation != null) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) readLocation()
+            else { pendingSosLocation = null; notice("SOS บันทึกแล้ว แต่ยังไม่มีสิทธิ์อ่านพิกัด") }
+        }
     }
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) readLocation() else notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
@@ -152,6 +157,8 @@ class MainActivity : ComponentActivity() {
             locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION); return
         }
         locating = true
+        val sosTarget = pendingSosLocation
+        pendingSosLocation = null
         locationJob = lifecycleScope.launch {
             try {
                 val manager = getSystemService(LocationManager::class.java)
@@ -167,6 +174,11 @@ class MainActivity : ComponentActivity() {
                     fix = withTimeoutOrNull(15_000) { manager.freshGps() }
                     notice(if (fix != null) "ได้พิกัด GPS แล้ว" else "ยังหา GPS ไม่พบ ส่งโดยไม่มีพิกัดได้ และแนบพิกัดภายหลัง")
                 }
+                if (sosTarget != null && graph.session === sosTarget.first) fix?.let { captured ->
+                    withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, captured) }
+                    sosTarget.first.relay.requestSosFlush()
+                    graph.scheduler.schedule()
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { notice("อ่านตำแหน่งไม่ได้ ส่ง SOS โดยไม่มีพิกัดได้") }
             finally { locating = false }
@@ -180,20 +192,31 @@ class MainActivity : ComponentActivity() {
         val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
         val directUnread by session.directChat.dao.unread().collectAsState(0)
+        val pendingBackups by session.directChat.dao.backupCount().collectAsState(0)
         val user by session.repository.user.collectAsState(initial = null)
         val messages by session.repository.messages.collectAsState(initial = emptyList())
         val outbox by session.repository.outbox.collectAsState(initial = emptyList())
         val peers by session.relay.peers.collectAsState()
         val running by session.relay.running.collectAsState()
+        val nearbyNodes by session.presence.nodes.collectAsState(emptyList())
         val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
         val chatMessages by remember(chatUid) { chatUid?.let(session.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         SosAppScreen(user, messages, outbox, peers, running, signedIn, busy, fix, locating, snackbar,
             SosActions(
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
-                saveSos = { text -> action("บันทึก SOS แล้ว ระบบจะส่งต่อเมื่อเชื่อมต่อได้") { session.repository.saveSos(text, fix) } },
+                saveSos = { text -> action("บันทึก SOS แล้ว กำลังเตรียมเครือข่ายและพิกัดล่าสุด") {
+                    val id = session.repository.saveSos(text, fix?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..300_000 })
+                    session.relay.requestSosFlush()
+                    withContext(Dispatchers.Main) {
+                        locationJob?.cancel(); locating = false
+                        pendingSosLocation = session to id
+                        requestRelay()
+                    }
+                } },
                 cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") {
                     session.repository.cancelSos(id)
+                    session.relay.requestSosFlush()
                     if (session.liveLocation.target.value?.let { it.kind == "sos" && it.id == id } == true) session.liveLocation.stop()
                 } },
                 hideSos = { id -> action("ซ่อนประวัติแล้ว") { session.repository.deleteSos(id) } },
@@ -214,12 +237,21 @@ class MainActivity : ComponentActivity() {
                     graph.signOut()
                     withContext(Dispatchers.Main) { signedIn = false; fix = null }
                 } },
-                retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked() } },
+                retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked(); session.directChat.dao.retryBackup() } },
                 openDirectChat = { sos -> lifecycleScope.launch {
                     try {
                         directPeer = withContext(Dispatchers.IO) { session.directChat.open(sos) }
                         chatOpenSignal++
                     } catch (_: Exception) { notice("เปิดแชตไม่ได้ กรุณาลองอีกครั้ง") }
+                } },
+                openRescuer = { node -> lifecycleScope.launch {
+                    try { directPeer = withContext(Dispatchers.IO) { session.directChat.openRescuer(node) }; chatOpenSignal++ }
+                    catch (_: Exception) { notice("เปิดแชตผู้ช่วยเหลือไม่ได้ กรุณาลองอีกครั้ง") }
+                } },
+                setRescuer = { value -> action(if (value) "เปิดสถานะพร้อมช่วยเหลือแล้ว" else "ปิดสถานะพร้อมช่วยเหลือแล้ว") {
+                    session.repository.saveProfile(requireNotNull(session.repository.dao.user()).displayName, value)
+                    session.presence.refresh()
+                    if (value) withContext(Dispatchers.Main) { requestRelay() }
                 } },
             ),
             unreadChats = chatMessages.count { !it.seen } + directUnread,
@@ -229,6 +261,8 @@ class MainActivity : ComponentActivity() {
             chatOpenSignal = chatOpenSignal,
             sosOpenSignal = if (notifiedSessionId == session.id) sosOpenSignal else 0,
             notifiedSosId = notifiedSosId,
+            nearbyNodes = nearbyNodes,
+            pendingBackups = pendingBackups,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
             deviceStatus = deviceStatus,

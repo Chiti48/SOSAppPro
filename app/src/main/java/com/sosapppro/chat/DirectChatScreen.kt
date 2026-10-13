@@ -40,7 +40,7 @@ import com.sosapppro.location.*
             ChatAvatar(name, small = true)
             Text(name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
-        Text(if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • เก็บข้อความรอส่งเมื่อเชื่อมต่อ", style = MaterialTheme.typography.bodySmall)
+        Text(if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • ส่งผ่านตัวกลางได้เมื่อมีเส้นทาง", style = MaterialTheme.typography.bodySmall)
         if (!running) TextButton(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }, state = scroll,
             verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
@@ -98,6 +98,11 @@ import com.sosapppro.location.*
                 Text(chatTime(message.createdAt), color = foreground, style = MaterialTheme.typography.labelSmall)
                 if (message.mine) Text(if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ",
                     color = foreground, style = MaterialTheme.typography.labelSmall)
+                Text(when {
+                    message.cloudSynced -> "สำรอง Cloud แล้ว"
+                    message.cloudError.isNotEmpty() -> "สำรองไม่สำเร็จ • กดลองซิงก์ใหม่ที่หน้าภาพรวม"
+                    else -> "รอสำรองเมื่อออนไลน์และลงชื่อเข้าใช้"
+                }, color = foreground, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)

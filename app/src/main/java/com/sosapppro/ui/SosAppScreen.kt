@@ -55,6 +55,8 @@ data class SosActions(
     val signOut: () -> Unit,
     val retry: () -> Unit,
     val openDirectChat: (MessageEntity) -> Unit = {},
+    val openRescuer: (String) -> Unit = {},
+    val setRescuer: (Boolean) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -72,7 +74,13 @@ data class SosActions(
     chatConversationOpen: Boolean = false,
     sosOpenSignal: Int = 0,
     notifiedSosId: String? = null,
+    nearbyNodes: List<com.sosapppro.relay.NearbyNode> = emptyList(),
+    pendingBackups: Int = 0,
 ) {
+    val pendingSync = outbox.size + pendingBackups
+    val currentTime by produceState(System.currentTimeMillis()) {
+        while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(5_000) }
+    }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.displayName.orEmpty()) }
@@ -150,7 +158,7 @@ data class SosActions(
                 swipeEnabled = !settingsOpen && !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
                 selectTab = ::selectTab) { page ->
             if (page == 5) {
-                SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, outbox.size,
+                SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, pendingSync,
                     signedIn, busy, settingsActions, actions.relay, actions.retry,
                     openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
             } else if (page == 4) {
@@ -179,7 +187,7 @@ data class SosActions(
                         SosHero(active != null) { tab = 1 }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Metric(Modifier.weight(1f), "อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }}", Icons.Outlined.PhonelinkRing)
-                            Metric(Modifier.weight(1f), "รายการรอซิงก์", "${outbox.size}", Icons.Outlined.CloudUpload)
+                            Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", Icons.Outlined.CloudUpload)
                         }
                         Panel {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -200,6 +208,27 @@ data class SosActions(
                             Text(peer.name, style = MaterialTheme.typography.titleMedium)
                             if (peer.connected) StatusPill("เชื่อมต่อแล้ว", Icons.Outlined.CheckCircle, Teal, TealSoft)
                             else StatusPill("กำลังเชื่อมต่ออัตโนมัติ", Icons.Outlined.Sync, Amber, AmberSoft)
+                        } }
+                        Panel {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("พร้อมช่วยเหลือ", style = MaterialTheme.typography.titleMedium)
+                                    Text("ประกาศตนเอง • ไม่ใช่การยืนยันว่าเป็นเจ้าหน้าที่", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(user?.rescuer == true, actions.setRescuer, enabled = user != null && !user.deleted && !busy,
+                                    modifier = Modifier.testTag("rescue-presence-toggle"))
+                            }
+                        }
+                        val rescuers = nearbyNodes.filter { node -> node.available && messages.none { it.originNodeId == node.nodeId && it.active && !it.deleted && it.expiresAt > currentTime } }
+                        SectionTitle("ผู้ช่วยเหลือใกล้ตัว", "${rescuers.count { it.expiresAt > currentTime }} สถานะล่าสุด")
+                        rescuers.forEach { node -> Panel {
+                            Text(node.name, style = MaterialTheme.typography.titleMedium)
+                            val fresh = node.expiresAt > currentTime
+                            StatusPill(if (fresh) "พร้อมช่วยเหลือ • ประกาศตนเอง" else "สถานะเก่า • ยังไม่ทราบว่าพร้อมช่วยเหลือหรือไม่",
+                                Icons.Outlined.HealthAndSafety, if (fresh) Color(0xFF1D4ED8) else Muted,
+                                if (fresh) Color(0xFFDBEAFE) else Canvas)
+                            Text("อัปเดต ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(node.issuedAt))}", color = Muted)
+                            TextButton(onClick = { actions.openRescuer(node.nodeId) }, modifier = Modifier.testTag("rescuer-chat-${node.nodeId}")) { Text("แชตกับผู้ช่วยเหลือ") }
                         } }
                         OutlinedTextField(sosSearch, { sosSearch = it }, label = { Text("ค้นหา SOS / ชื่อผู้ส่ง") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
@@ -282,14 +311,14 @@ data class SosActions(
                         PageTitle("การส่งและซิงก์ข้อมูล", "ข้อมูลอยู่ในเครื่อง และรอส่งต่อเมื่อเชื่อมต่อได้")
                         Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(if (outbox.isEmpty()) Icons.Outlined.CloudDone else Icons.Outlined.CloudUpload, Teal, TealSoft, 52)
+                                IconTile(if (pendingSync == 0) Icons.Outlined.CloudDone else Icons.Outlined.CloudUpload, Teal, TealSoft, 52)
                                 Column(Modifier.weight(1f)) {
-                                    Text(if (outbox.isEmpty()) "ไม่มีข้อมูลค้างส่ง" else "รอซิงก์ ${outbox.size} รายการ", style = MaterialTheme.typography.headlineSmall)
+                                    Text(if (pendingSync == 0) "ไม่มีข้อมูลค้างส่ง" else "รอซิงก์ $pendingSync รายการ", style = MaterialTheme.typography.headlineSmall)
                                     Text(if (signedIn) "ผูกบัญชีแล้ว • ส่งเมื่อเข้าถึง Cloud ได้" else "ยังไม่ได้ผูกบัญชี Cloud", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", Icons.Outlined.PersonOutline) { tab = 3 }
-                            else PrimaryAction("ลองซิงก์อีกครั้ง", Icons.Outlined.Refresh, enabled = !busy && outbox.isNotEmpty(), onClick = actions.retry)
+                            else PrimaryAction("ลองซิงก์อีกครั้ง", Icons.Outlined.Refresh, enabled = !busy && pendingSync > 0, onClick = actions.retry)
                         }
                         SectionTitle("สถานะหมายถึงอะไร")
                         Panel {
@@ -300,7 +329,11 @@ data class SosActions(
                             StatusExplanation(Icons.Outlined.CloudDone, "Cloud ยืนยันแล้ว", "Synced • เซิร์ฟเวอร์ยืนยันข้อมูลรุ่นนี้แล้ว", Teal, TealSoft)
                         }
                         InfoNote("สถานะการส่งข้อมูล ไม่ได้ยืนยันว่ามีเจ้าหน้าที่อ่านหรือกำลังเดินทางมาช่วย")
-                        SectionTitle("รายการรอส่ง", "${outbox.size} รายการ")
+                        SectionTitle("รายการรอส่ง", "$pendingSync รายการ")
+                        if (pendingBackups > 0) Panel {
+                            Text("แชต Nearby รอสำรอง $pendingBackups รายการ", style = MaterialTheme.typography.titleMedium)
+                            Text("ข้อความและไฟล์ที่รับครบจะสำรองในบัญชีของคุณเมื่อออนไลน์ ดูรายละเอียดได้ในห้องแชต", color = Muted)
+                        }
                         outbox.forEach { item -> Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconTile(if (item.type == "USER") Icons.Outlined.PersonOutline else Icons.Outlined.WarningAmber,
@@ -312,7 +345,7 @@ data class SosActions(
                             }
                             item.errorCode?.let { Text(errorLabel(it), color = SosRed, style = MaterialTheme.typography.bodyMedium) }
                         } }
-                        if (outbox.isEmpty()) EmptyCard(Icons.Outlined.TaskAlt, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
+                        if (pendingSync == 0) EmptyCard(Icons.Outlined.TaskAlt, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
                     }
                     3 -> user?.let { profile ->
                         var showDeviceId by rememberSaveable { mutableStateOf(false) }
