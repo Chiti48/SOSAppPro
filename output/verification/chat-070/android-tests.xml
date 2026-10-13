@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.AccountWorkspaceTest" tests="28" failures="0" errors="0" skipped="0" time="54.908" timestamp="2026-10-11T22:17:52" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="upgradeKeepsBoundLegacyDataWithItsOwnerEvenWhileLoggedOut" classname="com.sosapppro.AccountWorkspaceTest" time="0.177" />
+  <testcase name="interruptedAdoptionKeepsReservedWorkspaceForTheRightAccount" classname="com.sosapppro.AccountWorkspaceTest" time="0.109" />
+  <testcase name="guestAdoptionAndAccountIsolationSurviveReopening" classname="com.sosapppro.AccountWorkspaceTest" time="0.288" />
+  <testcase name="switchAccountsRestoresHistoryAndBlocksActiveSosAndOldUploads" classname="com.sosapppro.AuthSwitchTest" time="1.877" />
+  <testcase name="profileSwitchButtonOpensLoginAndRestoresAccountA" classname="com.sosapppro.AuthSwitchUiTest" time="12.516" />
+  <testcase name="queuedChatAndUnreadStateSurviveDatabaseReopen" classname="com.sosapppro.ChatIntegrationTest" time="0.159" />
+  <testcase name="twoAccountsExchangeTextAndPrivateAttachmentWithoutDuplicateMessages" classname="com.sosapppro.ChatIntegrationTest" time="2.48" />
+  <testcase name="pasteSharedInvitationJoinAndSendThroughActualUi" classname="com.sosapppro.ChatInviteUiTest" time="3.146" />
+  <testcase name="searchUnreadFilterAndComposerAreUsable" classname="com.sosapppro.ChatLayoutTest" time="3.691" />
+  <testcase name="migrationPreservesSosIdentityAndPendingQueue" classname="com.sosapppro.ChatMigrationTest" time="0.292" />
+  <testcase name="migrationFromCloudChatPreservesExistingHistory" classname="com.sosapppro.DirectChatTest" time="0.109" />
+  <testcase name="queueAndReplyRoomSurviveDatabaseReopen" classname="com.sosapppro.DirectChatTest" time="0.083" />
+  <testcase name="signaturesRecipientsAndChallengeReplayAreRejected" classname="com.sosapppro.DirectChatTest" time="0.055" />
+  <testcase name="androidKeystoreSignsChatWithExistingSosIdentity" classname="com.sosapppro.DirectChatTest" time="0.029" />
+  <testcase name="offlineTapTargetRoundTripLostAckReconnectAndNoBroadcast" classname="com.sosapppro.DirectChatTest" time="0.261" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="3.125" />
+  <testcase name="corruptBytesNeverBecomeDeliveredAndAnotherPeerCannotSupplyChunks" classname="com.sosapppro.DirectMediaTest" time="0.21" />
+  <testcase name="fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile" classname="com.sosapppro.DirectMediaTest" time="0.288" />
+  <testcase name="authRoomOutboxWorkerAndServerReceiptsCompleteCrud" classname="com.sosapppro.EmulatorCloudTest" time="0.957" />
+  <testcase name="threeNodeStoreForwardDuplicateAndCancelPropagation" classname="com.sosapppro.OfflineFlowTest" time="0.108" />
+  <testcase name="staleCloudAckCannotEraseNewEditAndCloudBindingPreservesLocalId" classname="com.sosapppro.OfflineFlowTest" time="0.16" />
+  <testcase name="profileAndSosSoftDeleteRemainQueuedUntilAck" classname="com.sosapppro.OfflineFlowTest" time="0.236" />
+  <testcase name="localIdentityAndPendingSosSurviveProcessDatabaseReopen" classname="com.sosapppro.OfflineFlowTest" time="0.209" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="3.333" />
+  <testcase name="largeThaiTextKeepsPrimaryActionsReachable" classname="com.sosapppro.SosLayoutTest" time="2.78" />
+  <testcase name="captureFourScreensAndVerifySuggestionsDoNotSubmit" classname="com.sosapppro.SosLayoutTest" time="4.116" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="6.225" />
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="4.515" />
+</testsuite>

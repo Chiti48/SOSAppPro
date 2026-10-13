@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.sosapppro.data.*
 import com.sosapppro.relay.RelayService
+import com.sosapppro.relay.SosNotifications
 import com.sosapppro.ui.SosTheme
 import com.sosapppro.ui.SosAppScreen
 import com.sosapppro.ui.SosActions
@@ -34,7 +35,6 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import com.sosapppro.chat.ChatScreen
-import com.sosapppro.chat.DirectChatHub
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as SOSApplication).graph
@@ -48,6 +48,20 @@ class MainActivity : ComponentActivity() {
     private var accountScreen = false
     private var locationJob: Job? = null
     private var deviceStatus by mutableStateOf(DeviceStatus())
+    private var sosOpenSignal by mutableIntStateOf(0)
+    private var notifiedSosId by mutableStateOf<String?>(null)
+    private var notifiedSessionId by mutableStateOf<String?>(null)
+    private fun readSosIntent(intent: Intent?) {
+        if (intent?.action != SosNotifications.ACTION_OPEN_SOS) return
+        notifiedSosId = intent.getStringExtra(SosNotifications.EXTRA_SOS)
+        notifiedSessionId = intent.getStringExtra(SosNotifications.EXTRA_SESSION)
+        sosOpenSignal++
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readSosIntent(intent)
+    }
     override fun onResume() { super.onResume(); refreshDeviceStatus() }
     private fun refreshDeviceStatus() { deviceStatus = DeviceStatus.read(this) }
     private fun openSystemSetting(setting: SystemSetting) {
@@ -67,14 +81,18 @@ class MainActivity : ComponentActivity() {
     private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         if (results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
         else notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
+        refreshDeviceStatus()
+        if (results[Manifest.permission.POST_NOTIFICATIONS] == false)
+            notice("ปิดการแจ้งเตือนอยู่ รับ SOS ในแอปได้ แต่จะไม่มีการเตือนนอกแอป เปิดได้ในการตั้งค่า")
     }
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) readLocation() else notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
     }
-    override fun onStart() { super.onStart(); if (ready) graph.chat.start() }
-    override fun onStop() { graph.chat.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); if (ready) graph.chat.retain("main") }
+    override fun onStop() { graph.chat.release("main"); super.onStop() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readSosIntent(intent)
         initialize()
         lifecycleScope.launch { graph.sessions.collectLatest { session ->
             session.relay.notices.collectLatest { snackbar.showSnackbar(it) }
@@ -99,7 +117,7 @@ class MainActivity : ComponentActivity() {
         try {
             withContext(Dispatchers.IO) { graph.initialize() }
             signedIn = graph.cloud.auth?.currentUser != null
-            ready = true; startupError = null; graph.scheduler.schedule(); graph.chat.start()
+            ready = true; startupError = null; graph.scheduler.schedule(); graph.chat.retain("main")
         } catch (_: Exception) { startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
     } }
     private fun notice(message: String) { lifecycleScope.launch { snackbar.showSnackbar(message) } }
@@ -123,7 +141,7 @@ class MainActivity : ComponentActivity() {
         catch (_: Exception) { notice("เปิดเครือข่ายไม่ได้ ตรวจสอบสิทธิ์ Bluetooth และ Wi-Fi") }
     }
     private fun requestRelay() {
-        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 31) permissions += listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
         if (Build.VERSION.SDK_INT >= 33) permissions += listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.POST_NOTIFICATIONS)
         nearbyPermissions.launch(permissions.toTypedArray())
@@ -157,6 +175,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun App(session: LocalSession) {
         var directPeer by rememberSaveable { mutableStateOf<String?>(null) }
+        var chatConversationOpen by remember { mutableStateOf(false) }
         var chatOpenSignal by rememberSaveable { mutableIntStateOf(0) }
         val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
@@ -173,7 +192,10 @@ class MainActivity : ComponentActivity() {
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
                 saveSos = { text -> action("บันทึก SOS แล้ว ระบบจะส่งต่อเมื่อเชื่อมต่อได้") { session.repository.saveSos(text, fix) } },
-                cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") { session.repository.cancelSos(id) } },
+                cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") {
+                    session.repository.cancelSos(id)
+                    if (session.liveLocation.target.value?.let { it.kind == "sos" && it.id == id } == true) session.liveLocation.stop()
+                } },
                 hideSos = { id -> action("ซ่อนประวัติแล้ว") { session.repository.deleteSos(id) } },
                 saveProfile = { name, rescuer -> action("บันทึกโปรไฟล์ในเครื่องแล้ว") { session.repository.saveProfile(name, rescuer) } },
                 deleteProfile = { action("ลบโปรไฟล์แล้ว") { session.repository.deleteProfile() } },
@@ -193,7 +215,6 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.Main) { signedIn = false; fix = null }
                 } },
                 retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked() } },
-                approvePeer = { id, approved -> session.relay.approve(id, approved) },
                 openDirectChat = { sos -> lifecycleScope.launch {
                     try {
                         directPeer = withContext(Dispatchers.IO) { session.directChat.open(sos) }
@@ -202,9 +223,12 @@ class MainActivity : ComponentActivity() {
                 } },
             ),
             unreadChats = chatMessages.count { !it.seen } + directUnread,
-            chatContent = { DirectChatHub(session.directChat, directPeer, { directPeer = it }, running,
-                chatNodes.values, { requestRelay() }) { ChatScreen(session.chat, chatUid) } },
+            chatContent = { ChatScreen(session.chat, chatUid, session.directChat, directPeer, { directPeer = it }, running,
+                chatNodes.values, { requestRelay() }, onConversationOpenChanged = { chatConversationOpen = it }) },
+            chatConversationOpen = chatConversationOpen,
             chatOpenSignal = chatOpenSignal,
+            sosOpenSignal = if (notifiedSessionId == session.id) sosOpenSignal else 0,
+            notifiedSosId = notifiedSosId,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
             deviceStatus = deviceStatus,

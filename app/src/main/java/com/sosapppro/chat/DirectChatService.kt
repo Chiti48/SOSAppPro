@@ -4,10 +4,22 @@ import androidx.room.withTransaction
 import com.sosapppro.data.*
 import com.sosapppro.domain.*
 import java.util.UUID
+import java.util.Base64
+import java.io.File
+import java.io.RandomAccessFile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
 
-class DirectChatService(private val db: SosDatabase, private val signer: IdentitySigner) {
+class DirectChatService(private val db: SosDatabase, private val signer: IdentitySigner, private val files: File? = null) {
     val dao = db.directDao()
     val nodeId get() = signer.nodeId
+    val canAttach get() = files != null
+    private val mediaLock = Mutex()
+    fun attachmentFile(message: DirectMessage): File {
+        require(UUID.fromString(message.id).toString() == message.id)
+        return File(requireNotNull(files) { "ยังไม่พร้อมเก็บไฟล์แนบ" }.apply { mkdirs() }, "${message.id}.bin")
+    }
 
     private suspend fun packet(type: String, id: String, recipient: String, text: String): DirectPacket {
         val user = requireNotNull(db.dao().user())
@@ -22,16 +34,29 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         }
         return body.originNodeId
     }
-    suspend fun send(peer: String, text: String) {
+    suspend fun send(peer: String, text: String, attachment: ChatAttachment? = null) {
         require(dao.room(peer) != null) { "ไม่พบอุปกรณ์คู่สนทนา" }
-        val packet = packet("MESSAGE", UUID.randomUUID().toString(), peer, text.trim())
+        val id = UUID.randomUUID().toString()
+        var copied: File? = null
+        try {
+        val content = if (attachment == null) text.trim() else {
+            require(attachment.mime in CHAT_MIME_TYPES && attachment.bytes in 1..MAX_ATTACHMENT_BYTES)
+            val original = File(attachment.path)
+            require(original.isFile && original.length() == attachment.bytes)
+            val target = File(requireNotNull(files).apply { mkdirs() }, "$id.bin")
+            try { original.copyTo(target); copied = target } catch (e: Exception) { target.delete(); throw e }
+            wireJson.encodeToString(DirectMedia(text.trim(), attachment.name, attachment.mime, target.length(), fileDigest(target)))
+        }
+        val packet = packet(if (attachment == null) "MESSAGE" else "MEDIA", id, peer, content)
         require(packet.verify()) { "พิมพ์ข้อความ 1–2,000 ตัวอักษร" }
         db.withTransaction {
+            com.sosapppro.location.decodeLocation(text.trim())?.takeIf { it.live && attachment == null }?.let { dao.removePendingLocation(peer, it.prefix() + "%") }
             require(dao.count() < 10_000) { "พื้นที่คิวแชตเต็ม" }
-            dao.insert(DirectMessage(packet.body.id, peer, packet.body.text, packet.body.createdAt,
+            dao.insert(DirectMessage(packet.body.id, peer, text.trim(), packet.body.createdAt,
                 packet.body.createdAt, true, packet.encode()))
             dao.saveRoom(requireNotNull(dao.room(peer)).copy(updatedAt = packet.body.createdAt))
         }
+        } catch (e: Exception) { copied?.delete(); throw e }
     }
     suspend fun proof(challenge: String, binding: String) = packet("PROOF", challenge, "", binding)
 
@@ -39,6 +64,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
     suspend fun receive(packet: DirectPacket, authenticatedNode: String): DirectPacket? {
         require(packet.verify() && packet.body.sender == authenticatedNode && packet.body.recipient == nodeId)
         val body = packet.body
+        if (body.type == "MEDIA" || body.type == "CHUNK") return mediaLock.withLock { receiveMedia(packet) }
         when (body.type) {
             "MESSAGE" -> {
                 db.withTransaction {
@@ -64,5 +90,65 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             else -> error("Unexpected chat packet")
         }
         return null
+    }
+
+    /** A signed offset only controls transfer of the same signed manifest to the intended recipient. */
+    suspend fun nextChunk(offsetPacket: DirectPacket, peer: String): DirectPacket? {
+        require(offsetPacket.verify() && offsetPacket.body.type == "OFFSET" && offsetPacket.body.sender == peer && offsetPacket.body.recipient == nodeId)
+        val old = dao.message(offsetPacket.body.id) ?: return null
+        require(old.mine && old.peerNodeId == peer)
+        if (old.delivered) return null
+        val manifest = wireJson.decodeFromString<DirectPacket>(old.payload)
+        val media = requireNotNull(old.media())
+        val offset = wireJson.decodeFromString<DirectOffset>(offsetPacket.body.text)
+        require(offset.digest == manifest.digest() && offset.offset < media.bytes)
+        val file = attachmentFile(old)
+        require(file.isFile && file.length() == media.bytes) { "ไม่พบไฟล์ต้นฉบับ" }
+        val bytes = ByteArray(minOf(DIRECT_CHUNK_BYTES.toLong(), media.bytes - offset.offset).toInt())
+        RandomAccessFile(file, "r").use { it.seek(offset.offset); it.readFully(bytes) }
+        return packet("CHUNK", old.id, peer, wireJson.encodeToString(DirectChunk(manifest.digest(), offset.offset, Base64.getEncoder().encodeToString(bytes))))
+    }
+    private suspend fun receiveMedia(incoming: DirectPacket): DirectPacket {
+        val body = incoming.body
+        if (body.type == "MEDIA") db.withTransaction {
+            val old = dao.message(body.id)
+            if (old != null) require(!old.mine && old.payload == incoming.encode())
+            else {
+                require(files != null && dao.count() < 10_000) { "พื้นที่รับไฟล์ไม่พร้อม" }
+                val media = wireJson.decodeFromString<DirectMedia>(body.text)
+                val now = System.currentTimeMillis()
+                dao.saveRoom(DirectRoom(body.sender, body.name, now))
+                dao.insert(DirectMessage(body.id, body.sender, media.caption, body.createdAt, now, false, incoming.encode(), delivered = false, seen = false))
+            }
+        }
+        val message = requireNotNull(dao.message(body.id))
+        require(!message.mine && message.peerNodeId == body.sender)
+        val media = requireNotNull(message.media())
+        val manifest = wireJson.decodeFromString<DirectPacket>(message.payload)
+        val target = attachmentFile(message)
+        if (target.isFile && target.length() == media.bytes && fileDigest(target) == media.sha256) {
+            dao.completeFile(message.id)
+            return packet("ACK", message.id, body.sender, manifest.digest())
+        }
+        val part = File(target.parentFile, "${message.id}.part")
+        if (body.type == "CHUNK") {
+            val chunk = wireJson.decodeFromString<DirectChunk>(body.text)
+            require(chunk.digest == manifest.digest())
+            val data = Base64.getDecoder().decode(chunk.data)
+            require(data.size in 1..DIRECT_CHUNK_BYTES && chunk.offset + data.size <= media.bytes)
+            if (chunk.offset == part.length()) {
+                check(requireNotNull(files).usableSpace > data.size + 1024 * 1024) { "พื้นที่จัดเก็บไม่พอ" }
+                RandomAccessFile(part, "rw").use { it.seek(chunk.offset); it.write(data); it.fd.sync() }
+            }
+        }
+        if (part.length() == media.bytes) {
+            if (fileDigest(part) == media.sha256) {
+                check(part.renameTo(target)) { "บันทึกไฟล์ไม่สำเร็จ" }
+                dao.completeFile(message.id)
+                return packet("ACK", message.id, body.sender, manifest.digest())
+            }
+            check(part.delete())
+        }
+        return packet("OFFSET", message.id, body.sender, wireJson.encodeToString(DirectOffset(manifest.digest(), part.length())))
     }
 }

@@ -1,118 +1,105 @@
 package com.sosapppro.chat
 
+import android.content.Intent
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.sosapppro.ui.Teal
 import kotlinx.coroutines.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.sosapppro.location.*
 
-@Composable fun DirectChatHub(chat: DirectChatService, peer: String?, selectPeer: (String?) -> Unit,
-    running: Boolean, connectedNodes: Collection<String>, startNetwork: () -> Unit,
-    cloudContent: @Composable () -> Unit) {
-    var cloud by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(peer) { if (peer != null) cloud = false }
-    val rooms by remember(chat) { chat.dao.rooms() }.collectAsState(emptyList())
-    when {
-        peer != null -> {
-            BackHandler { selectPeer(null) }
-            DirectConversation(chat, peer, rooms.firstOrNull { it.nodeId == peer }?.name ?: "อุปกรณ์",
-                running, peer in connectedNodes, startNetwork) { selectPeer(null) }
+@Composable internal fun DirectConversation(chat: DirectChatService, peer: String, name: String,
+    running: Boolean, connected: Boolean, startNetwork: () -> Unit, attachments: ChatAttachments, back: () -> Unit) {
+    val storedMessages by remember(chat, peer) { chat.dao.messages(peer) }.collectAsState(emptyList())
+    val messages = remember(storedMessages) { collapseLocations(storedMessages, { it.text }, { it.mine.toString() }) }
+    val scroll = rememberLazyListState()
+    var viewport by remember { mutableIntStateOf(0) }
+    BackHandler(onBack = back)
+    LaunchedEffect(peer, messages.count { !it.seen }) { withContext(Dispatchers.IO) { chat.dao.markRead(peer) } }
+    LaunchedEffect(peer, messages.size, viewport) { if (messages.isNotEmpty()) scroll.requestScrollToItem(messages.lastIndex) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = back) { Text("‹ กลับ") }
+            ChatAvatar(name, small = true)
+            Text(name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
-        cloud -> {
-            BackHandler { cloud = false }
-            Column(Modifier.fillMaxSize()) {
-                TextButton(onClick = { cloud = false }) { Text("‹ แชตออฟไลน์") }
-                Box(Modifier.weight(1f)) { cloudContent() }
-            }
+        Text(if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • เก็บข้อความรอส่งเมื่อเชื่อมต่อ", style = MaterialTheme.typography.bodySmall)
+        if (!running) TextButton(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }, state = scroll,
+            verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(messages, key = { it.id }) { DirectBubble(it, chat) }
         }
-        else -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("แชตออฟไลน์", style = MaterialTheme.typography.headlineSmall)
-            Text("แตะ SOS ที่ได้รับเพื่อคุยกับอุปกรณ์ต้นทาง ไม่ต้องเข้าสู่ระบบ")
-            if (!running) Button(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
-            OutlinedButton(onClick = { cloud = true }) { Text("แชตผ่านอินเทอร์เน็ต") }
-            if (rooms.isEmpty()) Text("ยังไม่มีบทสนทนา • เริ่มจากการ์ด SOS ในหน้าภาพรวม")
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(rooms, key = { it.nodeId }) { room ->
-                    Card(onClick = { selectPeer(room.nodeId) }, modifier = Modifier.fillMaxWidth().testTag("direct-room-${room.nodeId}")) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(room.name, style = MaterialTheme.typography.titleMedium)
-                            Text(if (room.nodeId in connectedNodes) "เชื่อมต่อโดยตรงแล้ว" else "รอเชื่อมต่ออุปกรณ์ต้นทาง", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
+        ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send", locationTarget = ShareTarget("nearby", peer)) { text, file ->
+            withContext(Dispatchers.IO) { chat.send(peer, text, file) }
+            file?.let(attachments::discard)
         }
     }
 }
 
-@Composable private fun DirectConversation(chat: DirectChatService, peer: String, name: String,
-    running: Boolean, connected: Boolean, startNetwork: () -> Unit, back: () -> Unit) {
-    val messages by remember(peer) { chat.dao.messages(peer) }.collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
-    val scroll = rememberLazyListState()
-    var text by rememberSaveable(peer) { mutableStateOf("") }
-    var sending by remember(peer) { mutableStateOf(false) }
-    var error by remember(peer) { mutableStateOf("") }
-    var viewport by remember { mutableIntStateOf(0) }
-    LaunchedEffect(peer, messages.count { !it.seen }) {
-        withContext(Dispatchers.IO) { chat.dao.markRead(peer) }
-    }
-    LaunchedEffect(peer, messages.size, viewport) {
-        // Schedule the next layout, avoiding an immediate remeasure while the keyboard resizes it.
-        if (messages.isNotEmpty()) scroll.requestScrollToItem(messages.lastIndex)
-    }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = back) { Text("‹ กลับ") }
-            Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+@Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService) {
+    val context = LocalContext.current
+    val media = remember(message.payload) { message.media() }
+    var error by remember(message.id) { mutableStateOf("") }
+    var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(message.id, message.delivered) {
+        if (media?.mime?.startsWith("image/") == true && (message.mine || message.delivered)) {
+            image = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = chat.attachmentFile(message)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.path, bounds)
+                    var sample = 1
+                    while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
+                    BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                }.getOrNull()
+            }
         }
-        Text(if (connected) "แชตส่วนตัว • เชื่อมต่อโดยตรง • ไม่ใช้อินเทอร์เน็ต"
-            else "บันทึกข้อความรอส่งได้ • รออุปกรณ์ต้นทางเชื่อมต่อโดยตรง", style = MaterialTheme.typography.bodySmall)
-        if (!connected) Text("เปิดเครือข่ายและใช้แอปรุ่นที่รองรับแชตออฟไลน์ทั้งสองเครื่อง", style = MaterialTheme.typography.bodySmall)
-        Text("ยังไม่ยืนยันชื่อจริง • รหัสอุปกรณ์ ${peer.take(12)}", style = MaterialTheme.typography.bodySmall)
-        if (!running) Button(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }, state = scroll,
-            verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(messages, key = { it.id }) { message ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start) {
-                    Card(Modifier.widthIn(max = 290.dp), colors = CardDefaults.cardColors(
-                        containerColor = if (message.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(message.text)
-                            Text(SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(message.createdAt)), style = MaterialTheme.typography.labelSmall)
-                            if (message.mine) Text(if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ",
-                                style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start) {
+        Surface(Modifier.widthIn(max = 300.dp), color = if (message.mine) Teal else Color.White, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val foreground = if (message.mine) Color.White else MaterialTheme.colorScheme.onSurface
+                val point = decodeLocation(message.text) ?: legacyLocation(message.text, message.id, message.createdAt)
+                if (point != null) LocationMessageCard(point, foreground) {
+                    openLocationMap(context, "nearby", message.peerNodeId, if (message.mine) chat.nodeId else message.peerNodeId, point, "ตำแหน่งคู่สนทนา")
+                } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
+                image?.let { Image(it, media?.fileName, Modifier.size(220.dp, 150.dp), contentScale = ContentScale.Fit) }
+                if (media != null) {
+                    Text(media.fileName, color = foreground, style = MaterialTheme.typography.labelMedium)
+                    Text(attachmentSize(media.bytes), color = foreground, style = MaterialTheme.typography.labelSmall)
+                    if (message.mine || message.delivered) TextButton(onClick = {
+                        try {
+                            val file = chat.attachmentFile(message)
+                            check(file.isFile) { "ไม่พบไฟล์ในเครื่อง" }
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, media.fileName)
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, media.mime)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "เปิดไฟล์แนบ"))
+                        } catch (_: Exception) { error = "เปิดไฟล์ไม่ได้ ตรวจว่ามีแอปที่รองรับไฟล์ชนิดนี้" }
+                    }) { Text("เปิดไฟล์แนบ", color = foreground) }
+                    else Text("กำลังรับไฟล์ • กลับมาเชื่อมต่อเพื่อรับต่อ", color = foreground, style = MaterialTheme.typography.labelSmall)
                 }
+                Text(chatTime(message.createdAt), color = foreground, style = MaterialTheme.typography.labelSmall)
+                if (message.mine) Text(if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ",
+                    color = foreground, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(text, { text = it.take(2000) }, modifier = Modifier.weight(1f).testTag("direct-input"),
-                label = { Text("ข้อความออฟไลน์") }, maxLines = 4, enabled = !sending)
-            Button(enabled = text.isNotBlank() && !sending, modifier = Modifier.testTag("direct-send"), onClick = {
-                sending = true; error = ""
-                scope.launch {
-                    try { withContext(Dispatchers.IO) { chat.send(peer, text) }; text = "" }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { error = "ยังบันทึกไม่ได้ ตรวจสอบพื้นที่เก็บข้อมูลแล้วลองใหม่" }
-                    finally { sending = false }
-                }
-            }) { Text("ส่ง") }
-        }
     }
 }

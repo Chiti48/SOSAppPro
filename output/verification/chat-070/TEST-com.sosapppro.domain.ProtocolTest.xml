@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sosapppro.domain.ProtocolTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-10-11T22:17:54.569Z" hostname="CHITI" time="0.158">
+  <properties/>
+  <testcase name="signedPayloadSurvivesWireRoundTripAndRejectsTampering" classname="com.sosapppro.domain.ProtocolTest" time="0.148"/>
+  <testcase name="rejectInvalidCoordinatesAndUnboundedTtl" classname="com.sosapppro.domain.ProtocolTest" time="0.006"/>
+  <testcase name="duplicateOldRevisionAndOriginTakeoverAreRejected" classname="com.sosapppro.domain.ProtocolTest" time="0.001"/>
+  <testcase name="cancellationAndDeletionAreMonotonic" classname="com.sosapppro.domain.ProtocolTest" time="0.001"/>
+  <testcase name="retentionNeverDeletesActiveOrUnsyncedRecords" classname="com.sosapppro.domain.ProtocolTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

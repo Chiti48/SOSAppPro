@@ -57,3 +57,21 @@ test('private attachments: allowed types, immutable bytes, no cross-room reads',
   await assertFails(getBytes(ref(storage('eve'),path)));
   await assertFails(uploadBytes(ref(storage('alice'),path),new Uint8Array([4,5,6]),{contentType:'image/png'}));
 });
+
+test('video, voice, contact and office files preserve membership and immutable access',async()=>{
+  await create(); await join();
+  const accepted=['video/mp4','audio/mp4','text/vcard','application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+  for(let i=0;i<accepted.length;i++) {
+    const id=`cccccccc-cccc-4ccc-8ccc-${String(i).padStart(12,'0')}`;
+    const path=`chat/${room}/alice/${id}`;
+    await assertSucceeds(uploadBytes(ref(storage('alice'),path),new Uint8Array([1,2,3]),{contentType:accepted[i]}));
+    await assertSucceeds(setDoc(doc(db('alice'),`${rp}/messages/${id}`),body({fileName:'attachment',mime:accepted[i],bytes:3,storagePath:path})));
+    await assertSucceeds(getBytes(ref(storage('bob'),path)));
+    await assertFails(getBytes(ref(storage('eve'),path)));
+    await assertFails(updateDoc(doc(db('alice'),`${rp}/messages/${id}`),{mime:'text/html'}));
+  }
+  for(const mime of ['text/html','image/svg+xml','application/vnd.android.package-archive']) {
+    await assertFails(uploadBytes(ref(storage('alice'),`chat/${room}/alice/${mid}`),new Uint8Array([1]),{contentType:mime}));
+    await assertFails(setDoc(doc(db('alice'),mp),body({fileName:'bad',mime,bytes:1,storagePath:`chat/${room}/alice/${mid}`})));
+  }
+});

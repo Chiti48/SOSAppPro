@@ -27,7 +27,7 @@ fun DirectPacket.digest() = fingerprint(encode().toByteArray(Charsets.UTF_8))
 
 fun DirectPacket.verify(): Boolean = runCatching {
     require(kind == "CHAT_V1" && body.protocol == 1)
-    require(body.type in setOf("PROOF", "MESSAGE", "ACK"))
+    require(body.type in setOf("PROOF", "MESSAGE", "ACK", "MEDIA", "CHUNK", "OFFSET"))
     require(UUID.fromString(body.id).toString() == body.id)
     require(body.sender.matches(Regex("[0-9a-f]{64}")))
     require(body.name.isNotBlank() && body.name.length <= 40 && body.createdAt > 0)
@@ -35,8 +35,22 @@ fun DirectPacket.verify(): Boolean = runCatching {
     else {
         require(body.recipient.matches(Regex("[0-9a-f]{64}")))
         require(body.recipient != body.sender)
-        if (body.type == "MESSAGE") require(body.text.isNotBlank() && body.text.length <= 2000)
-        else require(body.text.matches(Regex("[0-9a-f]{64}")))
+        when (body.type) {
+            "MESSAGE" -> require(body.text.isNotBlank() && body.text.length <= 2000)
+            "MEDIA" -> { require(body.text.length <= 15000); wireJson.decodeFromString<DirectMedia>(body.text).validate() }
+            "CHUNK" -> {
+                require(body.text.length <= 25000)
+                val chunk = wireJson.decodeFromString<DirectChunk>(body.text)
+                require(chunk.digest.matches(Regex("[0-9a-f]{64}")) && chunk.offset in 0 until MAX_ATTACHMENT_BYTES)
+                require(chunk.data.length in 1..24000)
+            }
+            "OFFSET" -> {
+                require(body.text.length <= 200)
+                val offset = wireJson.decodeFromString<DirectOffset>(body.text)
+                require(offset.digest.matches(Regex("[0-9a-f]{64}")) && offset.offset in 0..MAX_ATTACHMENT_BYTES)
+            }
+            else -> require(body.text.matches(Regex("[0-9a-f]{64}")))
+        }
     }
     require(publicKey.length <= 512 && signature.length <= 256)
     val keyBytes = Base64.getDecoder().decode(publicKey)

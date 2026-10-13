@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function common(d, uid, deviceId) {
+      return d.ownerUid == uid && d.localUuid == deviceId
+        && deviceId.matches('[0-9a-f-]{36}')
+        && d.nodeId is string && d.nodeId.matches('[0-9a-f]{64}')
+        && d.revision is int && d.revision > 0 && d.revision <= 1000000
+        && d.createdAt is int && d.createdAt > 0
+        && d.updatedAt is int && d.updatedAt >= d.createdAt
+        && d.deleted is bool && d.serverUpdatedAt == request.time;
+    }
+    function advance(d, old) {
+      return d.ownerUid == old.ownerUid && d.localUuid == old.localUuid
+        && d.nodeId == old.nodeId && d.createdAt == old.createdAt
+        && d.revision > old.revision && d.updatedAt >= old.updatedAt;
+    }
+    function profile(d, uid, deviceId) {
+      return d.keys().hasOnly(['localUuid','ownerUid','nodeId','displayName','rescuer','deleted','revision','createdAt','updatedAt','serverUpdatedAt'])
+        && common(d, uid, deviceId)
+        && d.displayName is string && d.displayName.size() <= 40
+        && d.rescuer is bool
+        && ((!d.deleted && d.displayName.size() > 0) || (d.deleted && d.displayName == '' && !d.rescuer));
+    }
+    match /users/{uid}/devices/{deviceId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && profile(request.resource.data, uid, deviceId);
+      allow update: if owner(uid) && profile(request.resource.data, uid, deviceId)
+        && advance(request.resource.data, resource.data);
+      allow delete: if false;
+      match /messages/{messageId} {
+        function message(d) {
+          return d.keys().hasOnly(['id','localUuid','ownerUid','nodeId','payload','revision','active','deleted','createdAt','updatedAt','serverUpdatedAt'])
+            && common(d, uid, deviceId)
+            && d.id == messageId && messageId.matches('[0-9a-f-]{36}')
+            && d.active is bool && (!d.deleted || !d.active)
+            && d.payload is string && d.payload.size() > 0 && d.payload.size() <= 12000
+            && get(/databases/$(database)/documents/users/$(uid)/devices/$(deviceId)).data.nodeId == d.nodeId;
+        }
+        allow read: if owner(uid);
+        allow create: if owner(uid) && message(request.resource.data);
+        allow update: if owner(uid) && message(request.resource.data)
+          && advance(request.resource.data, resource.data)
+          && (!resource.data.deleted || request.resource.data.deleted)
+          && (!request.resource.data.active || resource.data.active);
+        allow delete: if false;
+      }
+    }
+    // Conversations: immutable title/owner/createdAt; single-use 1:1 invitation by random UUID.
+    // Messages: immutable text or attachment metadata; membership gates every read and write.
+    match /conversations/{roomId} {
+      function signedIn() { return request.auth != null; }
+      function member() { return signedIn() && request.auth.uid in resource.data.memberUids; }
+      function validRoom(d) {
+        return d.keys().hasAll(['ownerUid','memberUids','title','createdAt'])
+          && d.keys().hasOnly(['ownerUid','memberUids','title','createdAt'])
+          && roomId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+          && d.ownerUid is string && d.ownerUid.size() > 0
+          && d.memberUids is list && d.memberUids.size() >= 1 && d.memberUids.size() <= 2
+          && d.memberUids[0] == d.ownerUid
+          && (d.memberUids.size() == 1 || (d.memberUids[1] is string && d.memberUids[1].size() > 0 && d.memberUids[1] != d.ownerUid))
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 60 && d.createdAt is timestamp;
+      }
+      allow get: if member() || (signedIn() && resource.data.memberUids.size() == 1);
+      allow list: if member();
+      allow create: if signedIn() && validRoom(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && validRoom(request.resource.data)
+        && resource.data.memberUids.size() == 1 && !(request.auth.uid in resource.data.memberUids)
+        && request.resource.data.memberUids == resource.data.memberUids.concat([request.auth.uid])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids']);
+      allow delete: if false;
+      match /messages/{messageId} {
+        function inRoom() { return signedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(roomId)).data.memberUids; }
+        function validMessage(d) {
+          return d.keys().hasAll(['senderUid','senderName','text','createdAt','serverAt','fileName','mime','bytes','storagePath'])
+            && d.keys().hasOnly(['senderUid','senderName','text','createdAt','serverAt','fileName','mime','bytes','storagePath'])
+            && messageId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+            && d.senderUid == request.auth.uid && d.senderName is string && d.senderName.size() > 0 && d.senderName.size() <= 40
+            && d.text is string && d.text.size() <= 2000 && d.createdAt is int && d.createdAt > 0
+            && d.createdAt <= request.time.toMillis() + 300000 && d.serverAt == request.time
+            && d.fileName is string && d.mime is string && d.bytes is int && d.storagePath is string
+            && ((d.text.size() > 0 && d.fileName == '' && d.mime == '' && d.bytes == 0 && d.storagePath == '')
+              || (d.fileName.size() > 0 && d.fileName.size() <= 120 && d.bytes > 0 && d.bytes <= 10485760
+                && d.mime in ['image/jpeg','image/png','image/webp','video/mp4','video/3gpp','video/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/3gpp','application/pdf','text/plain','text/vcard','text/x-vcard','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation']
+                && d.storagePath == 'chat/' + roomId + '/' + request.auth.uid + '/' + messageId));
+        }
+        allow read: if inRoom();
+        allow create: if inRoom() && validMessage(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

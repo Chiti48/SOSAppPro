@@ -1,0 +1,7 @@
+Chat 0.7.0 rules change analysis
+Existing Firestore paths: users/{uid}/devices/{uuid}, their messages; conversations/{uuid}, their immutable messages.
+Queries remain memberUids array-contains current UID and messages serverAt DESC + documentId DESC limit 100.
+Invitation stays random UUID, transaction adds only the authenticated joiner as second member. No shorter guessable code or public list added.
+Only schema change: attachment MIME allowlist extended consistently in Firestore and Storage. Existing 10 MB, ownership, membership, immutable file/message, path scoping stay enforced.
+App attachments are staged in private files then explicitly sent. Contacts and locations travel as user-previewed text. Stickers use bounded text so old clients can read them.
+Attack verification: existing rules suite checks anonymous/cross-user reads, owner spoofing, immutable fields, membership hijack, invalid types, oversized text and files, MIME rejection, cross-room attachment read, and app's actual queries. Additional tests cover new MIME classes and HTML/SVG/APK rejection.

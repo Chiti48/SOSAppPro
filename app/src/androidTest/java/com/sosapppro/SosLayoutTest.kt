@@ -25,7 +25,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class SosLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> })
+    private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {})
     private fun render(fontScale: Float) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.UnifiedChatUiTest" tests="4" failures="0" errors="0" skipped="0" time="13.311" timestamp="2026-10-11T22:15:37" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="6.562" />
+  <testcase name="pasteSharedInvitationJoinAndSendThroughActualUi" classname="com.sosapppro.ChatInviteUiTest" time="4.105" />
+  <testcase name="corruptBytesNeverBecomeDeliveredAndAnotherPeerCannotSupplyChunks" classname="com.sosapppro.DirectMediaTest" time="0.291" />
+  <testcase name="fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile" classname="com.sosapppro.DirectMediaTest" time="0.391" />
+</testsuite>

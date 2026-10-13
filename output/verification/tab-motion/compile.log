@@ -1,0 +1,32 @@
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:generateCloudDebugBuildConfig UP-TO-DATE
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:mergeCloudDebugResources UP-TO-DATE
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest UP-TO-DATE
+> Task :app:processCloudDebugManifest UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage UP-TO-DATE
+> Task :app:processCloudDebugResources UP-TO-DATE
+> Task :app:kspCloudDebugKotlin
+
+> Task :app:compileCloudDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/ui/SosAppScreen.kt:385:94 'val Icons.Outlined.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowForward.
+
+BUILD SUCCESSFUL in 6s
+19 actionable tasks: 3 executed, 16 up-to-date

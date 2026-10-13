@@ -53,6 +53,14 @@ class DirectChatLink(private val chat: DirectChatService,
             if (challenges[endpoint] == challenge) nodes.update { it + (endpoint to packet.body.sender) }
         } else {
             val peer = nodes.value[endpoint] ?: return true // The durable sender queue retries after handshake.
+            if (packet.body.type == "OFFSET") {
+                val chunk = chat.nextChunk(packet, peer)
+                if (chunk != null && challenges[endpoint] == challenge) {
+                    attempts["$endpoint/${packet.body.id}"] = now()
+                    transmit(endpoint, chunk.encode())
+                }
+                return true
+            }
             val ack = chat.receive(packet, peer)
             if (packet.body.type == "ACK" && chat.dao.message(packet.body.id)?.delivered == true)
                 attempts.remove("$endpoint/${packet.body.id}")

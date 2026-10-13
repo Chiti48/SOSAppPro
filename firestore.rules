@@ -85,7 +85,7 @@ service cloud.firestore {
             && d.fileName is string && d.mime is string && d.bytes is int && d.storagePath is string
             && ((d.text.size() > 0 && d.fileName == '' && d.mime == '' && d.bytes == 0 && d.storagePath == '')
               || (d.fileName.size() > 0 && d.fileName.size() <= 120 && d.bytes > 0 && d.bytes <= 10485760
-                && d.mime in ['image/jpeg','image/png','image/webp','application/pdf','text/plain']
+                && d.mime in ['image/jpeg','image/png','image/webp','video/mp4','video/3gpp','video/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/3gpp','application/pdf','text/plain','text/vcard','text/x-vcard','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation']
                 && d.storagePath == 'chat/' + roomId + '/' + request.auth.uid + '/' + messageId));
         }
         allow read: if inRoom();

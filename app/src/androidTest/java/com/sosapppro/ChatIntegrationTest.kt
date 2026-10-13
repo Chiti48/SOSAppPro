@@ -37,6 +37,10 @@ class ChatIntegrationTest {
         val file = File(app.filesDir, "chat-integration-$suffix.txt")
         try {
             val room = a.createRoom("Integration test")
+            assertNotNull(a.dao.room(alice, room))
+            assertEquals(room, b.joinRoom("คำเชิญ SOSAppPro\n${room.uppercase()}\nเข้าร่วมด้วยบัญชีของคุณ"))
+            // Send must work immediately, before room snapshot listeners have even started.
+            assertNotNull(b.dao.room(bob, room))
             assertEquals(room, b.joinRoom(room))
             withContext(Dispatchers.Main) { a.start(); b.start() }
             until { a.dao.room(alice, room) != null && b.dao.room(bob, room) != null }

@@ -1,13 +1,17 @@
 package com.sosapppro.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.sosapppro.domain.*
 import kotlinx.serialization.encodeToString
 import java.util.UUID
 
 data class Fix(val latitude: Double, val longitude: Double, val accuracy: Float, val capturedAt: Long)
 
-class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, private val now: () -> Long = System::currentTimeMillis) {
+class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, private val now: () -> Long = System::currentTimeMillis,
+    private val onSosReceived: (SosBody?, SosBody) -> Unit = { _, _ -> }) {
+    private val receiveLock = Mutex()
     val dao = db.dao()
     val user = dao.observeUser()
     val messages = dao.observeMessages()
@@ -49,14 +53,25 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
         require(!user.deleted) { "กรุณาตั้งชื่อโปรไฟล์ก่อนเปิด SOS" }
         val old = dao.activeSos()
         val previous = old?.signed()?.body
+        val latestFix = fix?.takeIf { it.capturedAt >= (previous?.capturedAt ?: 0L) }
         val time = maxOf(now(), previous?.updatedAt ?: 0)
         val body = SosBody(id = old?.id ?: UUID.randomUUID().toString(), originNodeId = user.nodeId,
             localUuid = user.localUuid, authorName = user.displayName, text = text.trim(),
             revision = (old?.revision ?: 0) + 1, createdAt = old?.createdAt ?: time,
             updatedAt = time, expiresAt = time + DAY_MS, active = true,
-            latitude = fix?.latitude ?: previous?.latitude, longitude = fix?.longitude ?: previous?.longitude,
-            accuracy = fix?.accuracy ?: previous?.accuracy, capturedAt = fix?.capturedAt ?: previous?.capturedAt)
+            latitude = latestFix?.latitude ?: previous?.latitude, longitude = latestFix?.longitude ?: previous?.longitude,
+            accuracy = latestFix?.accuracy ?: previous?.accuracy, capturedAt = latestFix?.capturedAt ?: previous?.capturedAt)
         saveOwned(body, old); body.id
+    }
+    suspend fun updateSosLocation(id: String, fix: Fix): Boolean = db.withTransaction {
+        val old = dao.message(id) ?: return@withTransaction false
+        if (!old.mine || !old.active || old.deleted) return@withTransaction false
+        val previous = old.signed().body
+        if (fix.capturedAt <= (previous.capturedAt ?: 0)) return@withTransaction true
+        val time = maxOf(now(), old.updatedAt)
+        saveOwned(previous.copy(latitude = fix.latitude, longitude = fix.longitude, accuracy = fix.accuracy,
+            capturedAt = fix.capturedAt, revision = old.revision + 1, updatedAt = time, expiresAt = time + DAY_MS), old)
+        true
     }
     suspend fun cancelSos(id: String) = db.withTransaction {
         val old = requireNotNull(dao.message(id)); require(old.mine && old.active) { "ยกเลิกได้เฉพาะ SOS ของคุณที่ยังเปิดอยู่" }
@@ -75,12 +90,14 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
         dao.enqueue(OutboxEntity("MESSAGE:${body.id}", "MESSAGE", body.id, body.revision))
     }
     /** Returns true only when this exact version is durably present, including duplicates. */
-    suspend fun receive(signed: SignedSos, hops: Int): Boolean {
+    suspend fun receive(signed: SignedSos, hops: Int): Boolean = receiveLock.withLock {
         require(signed.verify()) { "ลายเซ็นข้อความไม่ถูกต้อง" }
         require(hops in 0..MAX_HOPS)
         require(signed.body.updatedAt <= now() + 10 * 60_000) { "เวลาของเครื่องต้นทางคลาดเคลื่อน" }
         require(signed.body.expiresAt > now()) { "ข้อความหมดอายุ" }
-        return db.withTransaction {
+        var previous: SosBody? = null
+        var changed = false
+        val accepted = db.withTransaction {
             val old = dao.message(signed.body.id)
             if (old?.revision == signed.body.revision) return@withTransaction old.payload == wireJson.encodeToString(signed)
             if (!acceptsUpdate(old?.signed()?.body, signed.body)) return@withTransaction false
@@ -88,8 +105,13 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
             require(old != null || dao.messageCount() < 5_000) { "คิวเต็ม กรุณาจัดการพื้นที่เก็บข้อมูล" }
             val next = entity(signed, false, hops)
             if (old == null) dao.insertMessage(next) else dao.updateMessage(next)
+            previous = old?.signed()?.body
+            changed = true
             true
         }
+        // Notify only after commit. Duplicates still return true so their ACK can be resent.
+        if (changed) onSosReceived(previous, signed.body)
+        accepted
     }
     suspend fun peerAck(id: String, revision: Long, digest: String, peer: String) = db.withTransaction {
         val message = dao.message(id) ?: return@withTransaction

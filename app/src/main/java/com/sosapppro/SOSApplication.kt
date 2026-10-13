@@ -7,6 +7,7 @@ import com.sosapppro.cloud.*
 import com.sosapppro.data.*
 import com.sosapppro.relay.NearbyRelay
 import com.sosapppro.relay.RelayService
+import com.sosapppro.relay.SosNotifications
 import com.sosapppro.chat.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,18 +23,22 @@ class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database = stores.database(id)
     private val identity = stores.identity(id)
-    val repository = SosRepository(database, identity)
-    val directChat = DirectChatService(database, identity)
+    private val sosNotifications = SosNotifications(context, id)
+    val repository = SosRepository(database, identity, onSosReceived = sosNotifications::received)
+    val directChat = DirectChatService(database, identity, java.io.File(context.filesDir, "chat_uploads/$id/direct"))
     val relay = NearbyRelay(context, repository, scope, directChat)
     @Volatile var ownerUid: String? = null
         internal set
     val chat = ChatService(context, database, cloud, scope, fileNamespace = id, ownerUid = { ownerUid })
+    val liveLocation = com.sosapppro.location.LiveLocationController(context, this)
     suspend fun requireSwitchAllowed() {
+        check(liveLocation.target.value == null) { "กรุณาหยุดแชร์ตำแหน่งสดก่อนเปลี่ยนบัญชี" }
         check(repository.dao.activeSos() == null) { "กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนออกจากบัญชีหรือเปลี่ยนบัญชี" }
     }
     suspend fun stop() {
         withContext(Dispatchers.Main.immediate) { relay.stop(); chat.stop() }
         scope.coroutineContext[Job]?.cancelAndJoin()
+        sosNotifications.clear()
     }
 }
 

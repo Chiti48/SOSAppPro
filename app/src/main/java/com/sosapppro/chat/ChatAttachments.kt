@@ -1,0 +1,48 @@
+package com.sosapppro.chat
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
+val CHAT_MIME_TYPES = arrayOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/3gpp", "video/webm",
+    "audio/mp4", "audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/3gpp",
+    "application/pdf", "text/plain", "text/vcard", "text/x-vcard", "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+data class ChatAttachment(val path: String, val name: String, val mime: String, val bytes: Long)
+
+class ChatAttachments(private val context: Context, namespace: String) {
+    private val folder = File(context.filesDir, "chat_uploads/$namespace").apply { mkdirs() }
+    suspend fun import(uri: Uri, nameOverride: String? = null, mimeOverride: String? = null): ChatAttachment = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = mimeOverride ?: resolver.getType(uri).orEmpty()
+        require(mime in CHAT_MIME_TYPES) { "ไม่รองรับไฟล์ชนิดนี้ กรุณาเลือกภาพ วิดีโอ เสียง หรือเอกสารที่รองรับ" }
+        val name = (nameOverride ?: resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }).orEmpty().replace(Regex("[\\p{Cntrl}/\\\\]"), "_").take(120).ifBlank { "attachment" }
+        val file = File(folder, UUID.randomUUID().toString())
+        try {
+            var size = 0L
+            requireNotNull(resolver.openInputStream(uri)).use { input -> file.outputStream().use { output ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer); if (count < 0) break
+                    size += count; require(size <= MAX_ATTACHMENT_BYTES) { "ไฟล์ต้องไม่เกิน 10 MB" }
+                    output.write(buffer, 0, count)
+                }
+            } }
+            require(size > 0) { "ไฟล์ว่างเปล่า" }
+            ChatAttachment(file.absolutePath, name, mime, size)
+        } catch (e: Exception) { file.delete(); throw e }
+    }
+    fun discard(attachment: ChatAttachment) {
+        val file = File(attachment.path)
+        if (file.parentFile?.canonicalFile == folder.canonicalFile) file.delete()
+    }
+}

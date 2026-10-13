@@ -1,0 +1,30 @@
+Starting a Gradle Daemon, 1 incompatible and 1 stopped Daemons could not be reused, use --status for details
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:generateEmulatorDebugBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths
+> Task :app:generateEmulatorDebugResources
+> Task :app:packageEmulatorDebugResources
+> Task :app:createEmulatorDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:mergeEmulatorDebugResources
+> Task :app:parseEmulatorDebugLocalResources
+> Task :app:processEmulatorDebugMainManifest
+> Task :app:processEmulatorDebugManifest
+> Task :app:processEmulatorDebugManifestForPackage
+> Task :app:processEmulatorDebugResources
+> Task :app:kspEmulatorDebugKotlin
+> Task :app:compileEmulatorDebugKotlin
+
+BUILD SUCCESSFUL in 56s
+18 actionable tasks: 12 executed, 6 up-to-date

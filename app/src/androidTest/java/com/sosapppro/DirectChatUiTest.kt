@@ -45,16 +45,20 @@ class DirectChatUiTest {
             val user = runBlocking { repo.dao.user() }
             var selected by mutableStateOf<String?>(null)
             var signal by mutableIntStateOf(0)
-            val actions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {}, { _, _ -> },
+            var conversationOpen by mutableStateOf(false)
+            val actions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {},
                 openDirectChat = { selected = runBlocking { service.open(it) }; signal++ })
             compose.setContent {
                 SosTheme {
                     SosAppScreen(user, listOf(received), emptyList(), emptyList(), true, false, false,
-                        null, false, SnackbarHostState(), actions, chatOpenSignal = signal,
-                        chatContent = { DirectChatHub(service, selected, { selected = it }, true, emptyList(), {}) {} })
+                        null, false, SnackbarHostState(), actions, chatOpenSignal = signal, chatConversationOpen = conversationOpen,
+                        chatContent = { ChatScreen(ApplicationProvider.getApplicationContext<SOSApplication>().graph.chat, null,
+                            service, selected, { selected = it }, true, emptyList(), {},
+                            onConversationOpenChanged = { conversationOpen = it }) })
                 }
             }
             compose.onNodeWithTag("sos-chat-${received.id}").performScrollTo().performClick()
+            compose.onNodeWithTag("nav-4").assertDoesNotExist()
             compose.onNodeWithTag("direct-input").assertIsDisplayed().performTextInput("กำลังไปช่วย อยู่ตรงไหนครับ")
             compose.onNodeWithTag("direct-send").performClick()
             compose.waitUntil(5000) { runBlocking { service.dao.pending(remoteSigner.nodeId).size == 1 } }
@@ -72,6 +76,7 @@ class DirectChatUiTest {
                 compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
             compose.onNodeWithText("‹ กลับ").performClick()
+            compose.onNodeWithTag("nav-4").assertIsDisplayed()
             compose.onNodeWithTag("direct-room-${remoteSigner.nodeId}").assertIsDisplayed().performClick()
             compose.onNodeWithText("กำลังไปช่วย อยู่ตรงไหนครับ").assertIsDisplayed()
         } finally { database.close(); remote.close() }
