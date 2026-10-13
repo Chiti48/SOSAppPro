@@ -1,0 +1,32 @@
+Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --status for details
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:generateEmulatorDebugBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugResources UP-TO-DATE
+> Task :app:packageEmulatorDebugResources UP-TO-DATE
+> Task :app:parseEmulatorDebugLocalResources UP-TO-DATE
+> Task :app:createEmulatorDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:processEmulatorDebugMainManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifestForPackage UP-TO-DATE
+> Task :app:processEmulatorDebugResources UP-TO-DATE
+> Task :app:kspEmulatorDebugKotlin
+> Task :app:compileEmulatorDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/ui/SosAppScreen.kt:436:94 'val Icons.Outlined.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowForward.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/ui/SosAppScreen.kt:436:94 'val Icons.Outlined.ArrowForward: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ArrowForward.
+
+BUILD SUCCESSFUL in 1m
+18 actionable tasks: 2 executed, 16 up-to-date

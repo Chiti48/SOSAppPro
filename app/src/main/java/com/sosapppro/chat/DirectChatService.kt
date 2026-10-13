@@ -11,7 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 
-class DirectChatService(private val db: SosDatabase, private val signer: IdentitySigner, private val files: File? = null) {
+class DirectChatService(private val db: SosDatabase, private val signer: IdentitySigner, private val files: File? = null,
+    private val onChanged: () -> Unit = {}) {
     val dao = db.directDao()
     val nodeId get() = signer.nodeId
     val canAttach get() = files != null
@@ -33,6 +34,12 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             dao.saveRoom(DirectRoom(body.originNodeId, body.authorName, System.currentTimeMillis()))
         }
         return body.originNodeId
+    }
+    suspend fun openRescuer(nodeId: String): String {
+        val node = requireNotNull(db.nearbyDao().node(nodeId)) { "ไม่พบผู้ช่วยเหลือ" }
+        require(node.nodeId != this.nodeId)
+        dao.saveRoom(DirectRoom(node.nodeId, node.name, System.currentTimeMillis()))
+        return node.nodeId
     }
     suspend fun send(peer: String, text: String, attachment: ChatAttachment? = null) {
         require(dao.room(peer) != null) { "ไม่พบอุปกรณ์คู่สนทนา" }
@@ -56,6 +63,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
                 packet.body.createdAt, true, packet.encode()))
             dao.saveRoom(requireNotNull(dao.room(peer)).copy(updatedAt = packet.body.createdAt))
         }
+        onChanged()
         } catch (e: Exception) { copied?.delete(); throw e }
     }
     suspend fun proof(challenge: String, binding: String) = packet("PROOF", challenge, "", binding)
@@ -67,17 +75,20 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         if (body.type == "MEDIA" || body.type == "CHUNK") return mediaLock.withLock { receiveMedia(packet) }
         when (body.type) {
             "MESSAGE" -> {
+                var inserted = false
                 db.withTransaction {
                     val old = dao.message(body.id)
                     if (old != null) require(!old.mine && old.payload == packet.encode())
                     else {
-                        require(dao.count() < 10_000) { "พื้นที่คิวแชตเต็ม" }
+                        check(dao.count() < 10_000) { "พื้นที่คิวแชตเต็ม" }
                         val now = System.currentTimeMillis()
                         dao.saveRoom(DirectRoom(body.sender, body.name, now))
                         dao.insert(DirectMessage(body.id, body.sender, body.text, body.createdAt, now,
                             false, packet.encode(), delivered = true, seen = false))
+                        inserted = true
                     }
                 }
+                if (inserted) onChanged()
                 // A receiver ACK is sent only after the message transaction commits, also on retries.
                 return packet("ACK", body.id, body.sender, packet.digest())
             }
@@ -102,11 +113,22 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         val media = requireNotNull(old.media())
         val offset = wireJson.decodeFromString<DirectOffset>(offsetPacket.body.text)
         require(offset.digest == manifest.digest() && offset.offset < media.bytes)
+        return chunk(old, offset.offset, DIRECT_CHUNK_BYTES)
+    }
+    suspend fun chunk(old: DirectMessage, offset: Long, chunkBytes: Int = MESH_CHUNK_BYTES): DirectPacket {
+        require(old.mine && offset >= 0 && chunkBytes in 1..DIRECT_CHUNK_BYTES)
+        val manifest = wireJson.decodeFromString<DirectPacket>(old.payload)
+        val media = requireNotNull(old.media())
+        require(offset < media.bytes)
         val file = attachmentFile(old)
         require(file.isFile && file.length() == media.bytes) { "ไม่พบไฟล์ต้นฉบับ" }
-        val bytes = ByteArray(minOf(DIRECT_CHUNK_BYTES.toLong(), media.bytes - offset.offset).toInt())
-        RandomAccessFile(file, "r").use { it.seek(offset.offset); it.readFully(bytes) }
-        return packet("CHUNK", old.id, peer, wireJson.encodeToString(DirectChunk(manifest.digest(), offset.offset, Base64.getEncoder().encodeToString(bytes))))
+        val bytes = ByteArray(minOf(chunkBytes.toLong(), media.bytes - offset).toInt())
+        RandomAccessFile(file, "r").use { it.seek(offset); it.readFully(bytes) }
+        return packet("CHUNK", old.id, old.peerNodeId, wireJson.encodeToString(DirectChunk(manifest.digest(), offset, Base64.getEncoder().encodeToString(bytes))))
+    }
+    fun receivedBytes(message: DirectMessage): Long {
+        val target = attachmentFile(message)
+        return if (target.isFile) target.length() else File(target.parentFile, "${message.id}.part").length()
     }
     private suspend fun receiveMedia(incoming: DirectPacket): DirectPacket {
         val body = incoming.body
@@ -114,7 +136,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             val old = dao.message(body.id)
             if (old != null) require(!old.mine && old.payload == incoming.encode())
             else {
-                require(files != null && dao.count() < 10_000) { "พื้นที่รับไฟล์ไม่พร้อม" }
+                check(files != null && dao.count() < 10_000) { "พื้นที่รับไฟล์ไม่พร้อม" }
                 val media = wireJson.decodeFromString<DirectMedia>(body.text)
                 val now = System.currentTimeMillis()
                 dao.saveRoom(DirectRoom(body.sender, body.name, now))
@@ -128,6 +150,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         val target = attachmentFile(message)
         if (target.isFile && target.length() == media.bytes && fileDigest(target) == media.sha256) {
             dao.completeFile(message.id)
+            if (!message.delivered) onChanged()
             return packet("ACK", message.id, body.sender, manifest.digest())
         }
         val part = File(target.parentFile, "${message.id}.part")
@@ -136,15 +159,17 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             require(chunk.digest == manifest.digest())
             val data = Base64.getDecoder().decode(chunk.data)
             require(data.size in 1..DIRECT_CHUNK_BYTES && chunk.offset + data.size <= media.bytes)
-            if (chunk.offset == part.length()) {
+            if (chunk.offset <= part.length() && chunk.offset + data.size > part.length()) {
                 check(requireNotNull(files).usableSpace > data.size + 1024 * 1024) { "พื้นที่จัดเก็บไม่พอ" }
-                RandomAccessFile(part, "rw").use { it.seek(chunk.offset); it.write(data); it.fd.sync() }
+                val skip = (part.length() - chunk.offset).toInt()
+                RandomAccessFile(part, "rw").use { it.seek(part.length()); it.write(data, skip, data.size - skip); it.fd.sync() }
             }
         }
         if (part.length() == media.bytes) {
             if (fileDigest(part) == media.sha256) {
                 check(part.renameTo(target)) { "บันทึกไฟล์ไม่สำเร็จ" }
                 dao.completeFile(message.id)
+                onChanged()
                 return packet("ACK", message.id, body.sender, manifest.digest())
             }
             check(part.delete())

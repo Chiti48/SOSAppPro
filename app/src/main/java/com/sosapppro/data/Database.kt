@@ -5,6 +5,8 @@ import com.sosapppro.domain.SignedSos
 import com.sosapppro.domain.wireJson
 import kotlinx.coroutines.flow.Flow
 import com.sosapppro.chat.*
+import com.sosapppro.relay.NearbyNode
+import com.sosapppro.relay.NearbyDao
 
 @Entity(tableName = "users")
 data class UserEntity(
@@ -81,9 +83,12 @@ interface SosDao {
 }
 
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
-    ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class], version = 3, exportSchema = true)
+    ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class, NearbyNode::class,
+    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class], version = 4, exportSchema = true)
 abstract class SosDatabase : RoomDatabase() {
     abstract fun dao(): SosDao
     abstract fun chatDao(): ChatDao
     abstract fun directDao(): DirectDao
+    abstract fun nearbyDao(): NearbyDao
+    abstract fun meshDao(): MeshDao
 }

@@ -1,0 +1,198 @@
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:generateEmulatorDebugBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugResources UP-TO-DATE
+> Task :app:packageEmulatorDebugResources UP-TO-DATE
+> Task :app:parseEmulatorDebugLocalResources UP-TO-DATE
+> Task :app:createEmulatorDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:processEmulatorDebugMainManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifest UP-TO-DATE
+> Task :app:processEmulatorDebugManifestForPackage UP-TO-DATE
+> Task :app:processEmulatorDebugResources UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebug UP-TO-DATE
+> Task :app:preEmulatorDebugAndroidTestBuild SKIPPED
+> Task :app:processEmulatorDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugShaders UP-TO-DATE
+> Task :app:compileEmulatorDebugShaders NO-SOURCE
+> Task :app:generateEmulatorDebugAssets UP-TO-DATE
+> Task :app:mergeEmulatorDebugAssets UP-TO-DATE
+> Task :app:compressEmulatorDebugAssets UP-TO-DATE
+> Task :app:desugarEmulatorDebugFileDependencies UP-TO-DATE
+> Task :app:checkEmulatorDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexEmulatorDebug UP-TO-DATE
+> Task :app:mergeLibDexEmulatorDebug UP-TO-DATE
+> Task :app:mergeEmulatorDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugNativeLibs UP-TO-DATE
+> Task :app:stripEmulatorDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningEmulatorDebug UP-TO-DATE
+> Task :app:writeEmulatorDebugAppMetadata UP-TO-DATE
+> Task :app:writeEmulatorDebugSigningConfigVersions UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestShaders UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:desugarEmulatorDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeLibDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripEmulatorDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:writeEmulatorDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateCloudDebugBuildConfig UP-TO-DATE
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:mergeCloudDebugResources UP-TO-DATE
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest UP-TO-DATE
+> Task :app:processCloudDebugManifest UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage UP-TO-DATE
+> Task :app:processCloudDebugResources UP-TO-DATE
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexCloudDebug UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preOfflineDebugBuild UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateOfflineDebugBuildConfig UP-TO-DATE
+> Task :app:checkOfflineDebugAarMetadata UP-TO-DATE
+> Task :app:processOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:compileOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:generateOfflineDebugResValues UP-TO-DATE
+> Task :app:mapOfflineDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateOfflineDebugResources UP-TO-DATE
+> Task :app:mergeOfflineDebugResources UP-TO-DATE
+> Task :app:packageOfflineDebugResources UP-TO-DATE
+> Task :app:parseOfflineDebugLocalResources UP-TO-DATE
+> Task :app:createOfflineDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksOfflineDebug UP-TO-DATE
+> Task :app:processOfflineDebugMainManifest UP-TO-DATE
+> Task :app:processOfflineDebugManifest UP-TO-DATE
+> Task :app:processOfflineDebugManifestForPackage UP-TO-DATE
+> Task :app:processOfflineDebugResources UP-TO-DATE
+> Task :app:javaPreCompileOfflineDebug UP-TO-DATE
+> Task :app:mergeOfflineDebugShaders UP-TO-DATE
+> Task :app:compileOfflineDebugShaders NO-SOURCE
+> Task :app:generateOfflineDebugAssets UP-TO-DATE
+> Task :app:mergeOfflineDebugAssets UP-TO-DATE
+> Task :app:compressOfflineDebugAssets UP-TO-DATE
+> Task :app:checkOfflineDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarOfflineDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexOfflineDebug UP-TO-DATE
+> Task :app:mergeLibDexOfflineDebug UP-TO-DATE
+> Task :app:mergeOfflineDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeLibs UP-TO-DATE
+> Task :app:stripOfflineDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningOfflineDebug UP-TO-DATE
+> Task :app:writeOfflineDebugAppMetadata UP-TO-DATE
+> Task :app:writeOfflineDebugSigningConfigVersions UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preEmulatorDebugUnitTestBuild UP-TO-DATE
+> Task :app:kspEmulatorDebugKotlin
+> Task :app:kspCloudDebugKotlin
+> Task :app:kspOfflineDebugKotlin
+> Task :app:mergeEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compressEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compileEmulatorDebugKotlin
+> Task :app:compileCloudDebugKotlin
+> Task :app:compileEmulatorDebugJavaWithJavac UP-TO-DATE
+> Task :app:compileOfflineDebugKotlin
+> Task :app:bundleEmulatorDebugClassesToCompileJar
+> Task :app:dexBuilderEmulatorDebug
+> Task :app:mergeEmulatorDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processEmulatorDebugJavaRes UP-TO-DATE
+> Task :app:mergeEmulatorDebugJavaResource UP-TO-DATE
+> Task :app:compileCloudDebugJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderCloudDebug
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes UP-TO-DATE
+> Task :app:mergeCloudDebugJavaResource UP-TO-DATE
+> Task :app:compileOfflineDebugJavaWithJavac UP-TO-DATE
+> Task :app:mergeProjectDexEmulatorDebug
+> Task :app:kspEmulatorDebugAndroidTestKotlin
+> Task :app:dexBuilderOfflineDebug
+> Task :app:mergeProjectDexCloudDebug
+> Task :app:mergeOfflineDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processOfflineDebugJavaRes UP-TO-DATE
+> Task :app:mergeOfflineDebugJavaResource UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestLintModel
+> Task :app:generateEmulatorDebugLintReportModel
+> Task :app:generateEmulatorDebugUnitTestLintModel
+> Task :app:packageEmulatorDebug
+> Task :app:packageCloudDebug
+> Task :app:createEmulatorDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:createCloudDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleCloudDebug
+> Task :app:mergeProjectDexOfflineDebug
+> Task :app:packageOfflineDebug
+> Task :app:createOfflineDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleOfflineDebug
+> Task :app:compileEmulatorDebugAndroidTestKotlin
+> Task :app:compileEmulatorDebugAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderEmulatorDebugAndroidTest
+> Task :app:mergeEmulatorDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:mergeProjectDexEmulatorDebugAndroidTest
+> Task :app:packageEmulatorDebugAndroidTest
+> Task :app:createEmulatorDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:lintAnalyzeEmulatorDebugUnitTest
+> Task :app:lintAnalyzeEmulatorDebug
+> Task :app:lintAnalyzeEmulatorDebugAndroidTest
+
+> Task :app:connectedEmulatorDebugAndroidTest
+Starting 6 tests on V2050 - 13
+
+V2050 - 13 Tests 4/6 completed. (0 skipped) (0 failed)
+Finished 6 tests on V2050 - 13
+
+> Task :app:lintReportEmulatorDebug UP-TO-DATE
+> Task :app:lintEmulatorDebug
+
+BUILD SUCCESSFUL in 1m 50s
+163 actionable tasks: 30 executed, 133 up-to-date

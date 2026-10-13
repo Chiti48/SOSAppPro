@@ -26,6 +26,9 @@ val validateCloudConfig by tasks.registering {
 }
 tasks.configureEach {
     if (name.startsWith("preCloud") && name.endsWith("Build")) dependsOn(validateCloudConfig)
+    // Migration tests must package the schema exported by this build, not the previous schema file.
+    if (name.startsWith("merge") && name.endsWith("AndroidTestAssets"))
+        dependsOn("ksp${name.removePrefix("merge").removeSuffix("AndroidTestAssets")}Kotlin")
 }
 android {
     namespace = "com.sosapppro"
@@ -34,8 +37,8 @@ android {
         applicationId = "th.ac.rmutt.sosapppro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.1"
+        versionCode = 12
+        versionName = "0.9.0"
         resValue("string", "app_name", "SOSAppPro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

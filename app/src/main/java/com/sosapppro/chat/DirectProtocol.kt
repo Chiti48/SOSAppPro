@@ -10,7 +10,7 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import java.util.UUID
 
-/** Private text travels only over an authenticated direct Nearby connection, never SOS flooding. */
+/** Signed chat content: direct authenticated links or encrypted MeshPacket envelopes. */
 @Serializable
 data class DirectBody(val type: String, val id: String, val sender: String, val recipient: String,
     val name: String, val text: String, val createdAt: Long, val protocol: Int = 1)

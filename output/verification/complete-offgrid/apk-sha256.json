@@ -1,0 +1,14 @@
+[
+  {
+    "Path": "C:\\Users\\gtsgr\\SOSAppPro\\output\\apk\\SOSAppPro-0.9.0-cloud-debug.apk",
+    "Hash": "BBF040A131C1D033B553B45F3662E2E9F622B5718A997ECD4D5517E5F51E5854"
+  },
+  {
+    "Path": "C:\\Users\\gtsgr\\SOSAppPro\\output\\apk\\SOSAppPro-0.9.0-emulator-debug.apk",
+    "Hash": "B6BE6C272BFA0C6C4ED5561AE26B25073AF6471C05E0B7834E0AC2A1669B3D2A"
+  },
+  {
+    "Path": "C:\\Users\\gtsgr\\SOSAppPro\\output\\apk\\SOSAppPro-0.9.0-offline-debug.apk",
+    "Hash": "D6BF999CC7EB5412B4C3963C45B7679C6C15040F50AA1EC4E3119E043C276BEA"
+  }
+]
