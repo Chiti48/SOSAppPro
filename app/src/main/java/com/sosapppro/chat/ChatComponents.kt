@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.sosapppro.ui.*
 import kotlinx.coroutines.CancellationException
@@ -64,7 +68,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             ChatAvatar(room.title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(room.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(last?.let { it.text.ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ · ${it.fileName}" else it.fileName } }
+                Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ · ${it.fileName}" else it.fileName } }
                     ?: "${room.memberCount}/2 คน · เริ่มบทสนทนาได้เลย", color = Muted,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -80,6 +84,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 }
 
 @Composable internal fun ChatMessageBubble(message: ChatMessageEntity, mine: Boolean, service: ChatService, enabled: Boolean, onOpen: () -> Unit) {
+    val mapContext = androidx.compose.ui.platform.LocalContext.current
     val foreground = if (mine) Color.White else Ink
     val secondary = if (mine) Color(0xFFD4F0EC) else Muted
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
@@ -90,7 +95,10 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (message.mime.startsWith("image/")) ChatImagePreview(message, service, enabled, onOpen)
-                if (message.text.isNotEmpty()) Text(message.text, color = foreground, style = MaterialTheme.typography.bodyLarge)
+                val point = com.sosapppro.location.decodeLocation(message.text) ?: com.sosapppro.location.legacyLocation(message.text, message.id, message.createdAt)
+                if (point != null) com.sosapppro.location.LocationMessageCard(point, foreground) {
+                    com.sosapppro.location.openLocationMap(mapContext, "cloud", message.roomId, message.senderUid, point, message.senderName)
+                } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
                 if (message.fileName.isNotEmpty()) Surface(onClick = onOpen, enabled = enabled,
                     color = if (mine) Color.White.copy(alpha = .12f) else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
@@ -142,5 +150,26 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             .clickable(enabled = enabled, onClickLabel = "เปิดรูปภาพ", onClick = onOpen), contentScale = ContentScale.Fit) }
             ?: if (failed) TextButton(onClick = { attempt++ }, enabled = enabled) { Text("แตะเพื่อลองโหลดรูปอีกครั้ง") }
             else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    }
+}
+
+@Composable internal fun ChatMessageText(text: String, color: Color) {
+    if (text.startsWith("[สติกเกอร์] ") && text.removePrefix("[สติกเกอร์] ") in CHAT_STICKERS) {
+        val sticker = text.removePrefix("[สติกเกอร์] ")
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
+            Text(sticker.substringBefore(' '), fontSize = 52.sp)
+            Text(sticker.substringAfter(' '), color = color, style = MaterialTheme.typography.titleMedium)
+        }
+    } else {
+        val linked = buildAnnotatedString {
+            var previous = 0
+            Regex("https://maps\\.google\\.com/\\?q=[0-9.,-]+").findAll(text).forEach { match ->
+                append(text.substring(previous, match.range.first))
+                withLink(LinkAnnotation.Url(match.value)) { append(match.value) }
+                previous = match.range.last + 1
+            }
+            append(text.substring(previous))
+        }
+        Text(linked, color = color, style = MaterialTheme.typography.bodyLarge)
     }
 }

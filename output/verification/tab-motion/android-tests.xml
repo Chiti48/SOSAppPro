@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.TabNavigationUiTest" tests="5" failures="0" errors="0" skipped="0" time="46.706" timestamp="2026-10-12T09:32:59" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="swipesFollowTabOrderRespectEdgesAndIgnoreShortOrVerticalDrags" classname="com.sosapppro.TabNavigationUiTest" time="9.388" />
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="7.218" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="4.346" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="8.282" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="4.025" />
+</testsuite>

@@ -1,0 +1,254 @@
+C:\Users\gtsgr\SOSAppPro\app\src\main\AndroidManifest.xml:9: Warning: Attribute usesPermissionFlags is only used in API level 31 and higher (current min is 26) [UnusedAttribute]
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\AndroidManifest.xml:12: Warning: Attribute usesPermissionFlags is only used in API level 31 and higher (current min is 26) [UnusedAttribute]
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedAttribute":
+   This check finds attributes set in XML files that were introduced in a
+   version newer than the oldest version targeted by your application (with
+   the minSdkVersion attribute).
+
+   This is not an error; the application will simply ignore the attribute.
+   However, if the attribute is important to the appearance or functionality
+   of your application, you should consider finding an alternative way to
+   achieve the same result with only available attributes, and then you can
+   optionally create a copy of the layout in a layout-vNN folder which will be
+   used on API NN or higher where you can take advantage of the newer
+   attribute.
+
+   Note: This check does not only apply to attributes. For example, some tags
+   can be unused too, such as the new <tag> element in layouts introduced in
+   API 21.
+
+C:\Users\gtsgr\SOSAppPro\gradle\wrapper\gradle-wrapper.properties:3: Warning: A newer version of Gradle than 8.13 is available: 8.14.5 [AndroidGradlePluginVersion]
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.13-bin.zip
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AndroidGradlePluginVersion":
+   This detector looks for usage of the Android Gradle Plugin where the
+   version you are using is not the current stable release. Using older
+   versions is fine, and there are cases where you deliberately want to stick
+   with an older version. However, you may simply not be aware that a more
+   recent version is available, and that is what this lint check helps find.
+
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:76: Warning: A newer version of androidx.compose:compose-bom than 2025.02.00 is available: 2026.09.00 [GradleDependency]
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:77: Warning: A newer version of androidx.activity:activity-compose than 1.10.1 is available: 1.13.0 [GradleDependency]
+    implementation("androidx.activity:activity-compose:1.10.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:82: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.9.4 is available: 2.11.0 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:83: Warning: A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.9.4 is available: 2.11.0 [GradleDependency]
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:87: Warning: A newer version of androidx.work:work-runtime-ktx than 2.10.1 is available: 2.12.0 [GradleDependency]
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:91: Warning: A newer version of com.google.firebase:firebase-bom than 34.19.0 is available: 35.0.0 [GradleDependency]
+    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:95: Warning: A newer version of androidx.credentials:credentials than 1.5.0 is available: 1.6.0 [GradleDependency]
+    implementation("androidx.credentials:credentials:1.5.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:96: Warning: A newer version of androidx.credentials:credentials-play-services-auth than 1.5.0 is available: 1.6.0 [GradleDependency]
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:97: Warning: A newer version of com.google.android.libraries.identity.googleid:googleid than 1.1.1 is available: 1.2.1 [GradleDependency]
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:98: Warning: A newer version of com.google.android.gms:play-services-nearby than 19.3.0 is available: 19.5.1 [GradleDependency]
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:101: Warning: A newer version of androidx.test.ext:junit than 1.2.1 is available: 1.3.0 [GradleDependency]
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:102: Warning: A newer version of androidx.test:runner than 1.6.2 is available: 1.7.0 [GradleDependency]
+    androidTestImplementation("androidx.test:runner:1.6.2")
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:103: Warning: A newer version of androidx.test:rules than 1.6.1 is available: 1.7.0 [GradleDependency]
+    androidTestImplementation("androidx.test:rules:1.6.1")
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:105: Warning: A newer version of androidx.work:work-testing than 2.10.1 is available: 2.12.0 [GradleDependency]
+    androidTestImplementation("androidx.work:work-testing:2.10.1")
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:106: Warning: A newer version of androidx.compose:compose-bom than 2025.02.00 is available: 2026.09.00 [GradleDependency]
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.02.00"))
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "GradleDependency":
+   This detector looks for usages of libraries where the version you are using
+   is not the current stable release. Using older versions is fine, and there
+   are cases where you deliberately want to stick with an older version.
+   However, you may simply not be aware that a more recent version is
+   available, and that is what this lint check helps find.
+
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:88: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-android than 1.10.2 is available: 1.11.0 [NewerVersionAvailable]
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:89: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-play-services than 1.10.2 is available: 1.11.0 [NewerVersionAvailable]
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:90: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-serialization-json than 1.8.1 is available: 1.11.0 [NewerVersionAvailable]
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\build.gradle.kts:100: Warning: A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-test than 1.10.2 is available: 1.11.0 [NewerVersionAvailable]
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "NewerVersionAvailable":
+   This detector checks with a central repository to see if there are newer
+   versions available for the dependencies used by this project. This is
+   similar to the GradleDependency check, which checks for newer versions
+   available in the Android SDK tools and libraries, but this works with any
+   MavenCentral dependency, and connects to the library every time, which
+   makes it more flexible but also much slower.
+
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\ui\SosAppScreen.kt:405: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
+    modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ~~~~~~~~
+
+   Explanation for issues of type "ModifierParameter":
+   The first (or only) Modifier parameter in a Composable function should
+   follow the following rules:
+   - Be named modifier
+   - Have a type of Modifier
+   - Either have no default value, or have a default value of Modifier
+   - If optional, be the first optional parameter in the parameter list
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.ui
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+C:\Users\gtsgr\SOSAppPro\app\src\main\AndroidManifest.xml:20: Warning: The attribute android:dataExtractionRules only applies for Android 12 and higher; since minSdkVersion is API 26 you should also set android:fullBackupContent [DataExtractionRules]
+        android:icon="@drawable/ic_sos" android:dataExtractionRules="@xml/data_extraction_rules"
+                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "DataExtractionRules":
+   Before Android 12, the attributes android:allowBackup and
+   android:fullBackupContent were used to configure all forms of backup,
+   including cloud backups, device-to-device transfers and adb backup.
+
+   In Android 12 and higher, these attributes have been deprecated and will
+   only apply to cloud backups. You should instead use the attribute
+   android:dataExtractionRules, specifying an @xml resource that configures
+   which files to back up, for cloud backups and for device-to-device
+   transfers, separately. If your minSdkVersion supports older versions,
+   you'll still want to specify an android:fullBackupContent resource if the
+   default behavior is not right for your app.
+
+   https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   https://goo.gle/DataExtractionRules
+
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\chat\DirectChatService.kt:140: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+                check(requireNotNull(files).usableSpace > data.size + 1024 * 1024) { "พื้นที่จัดเก็บไม่พอ" }
+                                            ~~~~~~~~~~~
+
+   Explanation for issues of type "UsableSpace":
+   When you need to allocate disk space for large files, consider using the
+   new allocateBytes(FileDescriptor, long) API, which will automatically clear
+   cached files belonging to other apps (as needed) to meet your request.
+
+   When deciding if the device has enough disk space to hold your new data,
+   call getAllocatableBytes(UUID) instead of using getUsableSpace(), since the
+   former will consider any cached data that the system is willing to clear on
+   your behalf.
+
+   Note that these methods require API level 26. If your app is running on
+   older devices, you will probably need to use both APIs, conditionally
+   switching on Build.VERSION.SDK_INT. Lint only looks in the same compilation
+   unit to see if you are already using both APIs, so if it warns even though
+   you are already using the new API, consider moving the calls to the same
+   file or suppressing the warning.
+
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\data\AccountWorkspaces.kt:29: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val edit = preferences.edit().putBoolean("initialized", true)
+                   ~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\data\AccountWorkspaces.kt:43: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val edit = preferences.edit().putString(key(uid), id)
+                   ~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\data\AppPreferences.kt:13: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        check(store.edit().putBoolean("received-active-only", value).commit()) { "บันทึกการตั้งค่าไม่ได้ กรุณาตรวจสอบพื้นที่" }
+              ~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\location\LiveLocationController.kt:36: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val editor = prefs.edit().putString("target", wireJson.encodeToString(next)).putLong("sequence", sequence)
+                     ~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\location\LiveLocationController.kt:57: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            check(prefs.edit().putLong("sequence", sequence).putString("last", point.encode()).commit())
+                  ~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\location\LiveLocationController.kt:75: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        try { check(prefs.edit().remove("target").commit()) }
+                    ~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\location\LocationControls.kt:62: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        if (error.isNotEmpty()) TextButton(onClick = { context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) }) { Text("เปิดสิทธิ์แอป / การแจ้งเตือน") }
+                                                                                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\location\LocationMapActivity.kt:136: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) { notice = "ไม่พบแอปแผนที่หรือเบราว์เซอร์" }
+                                                                   ~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\MainActivity.kt:59: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            SystemSetting.PERMISSIONS -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\gtsgr\SOSAppPro\app\src\main\java\com\sosapppro\MainActivity.kt:62: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling
+
+   ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+0 errors, 35 warnings

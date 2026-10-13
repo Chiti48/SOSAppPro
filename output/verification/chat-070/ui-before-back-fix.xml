@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.UnifiedChatUiTest" tests="2" failures="1" errors="0" skipped="0" time="11.361" timestamp="2026-10-11T22:14:09" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="5.242">
+    <failure>java.lang.AssertionError: Failed to inject touch input.
+Reason: Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'composer-stickers')
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.ActionsKt.performTouchInput(Actions.kt:402)
+at androidx.compose.ui.test.AndroidActions.performClickImpl(Actions.android.kt:23)
+at androidx.compose.ui.test.ActionsKt.performClick(Actions.kt:60)
+at com.sosapppro.UnifiedChatUiTest.oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions(UnifiedChatUiTest.kt:62)
+</failure>
+  </testcase>
+  <testcase name="pasteSharedInvitationJoinAndSendThroughActualUi" classname="com.sosapppro.ChatInviteUiTest" time="4.063" />
+</testsuite>

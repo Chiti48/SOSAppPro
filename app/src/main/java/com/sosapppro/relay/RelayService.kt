@@ -21,7 +21,7 @@ class RelayService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, RelayService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
         try {
             startForeground(10, Notification.Builder(this, "relay").setContentTitle("SOSAppPro • เปิดเครือข่ายใกล้ตัว")
-                .setContentText("กำลังค้นหาและส่งต่อ SOS • แตะเพื่อยืนยันอุปกรณ์")
+                .setContentText("ค้นหาและเชื่อมต่ออัตโนมัติ • พร้อมรับและส่งต่อ SOS")
                 .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(open).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "หยุด", stop).build()).build())
             scope.launch {

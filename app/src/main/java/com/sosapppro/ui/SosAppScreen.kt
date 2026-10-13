@@ -1,11 +1,16 @@
 package com.sosapppro.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -20,9 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -32,6 +39,8 @@ import com.sosapppro.relay.Peer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.sosapppro.location.*
+import androidx.compose.ui.platform.LocalContext
 
 data class SosActions(
     val relay: (Boolean) -> Unit,
@@ -45,7 +54,6 @@ data class SosActions(
     val emailSignIn: (String, String, Boolean) -> Unit,
     val signOut: () -> Unit,
     val retry: () -> Unit,
-    val approvePeer: (String, Boolean) -> Unit,
     val openDirectChat: (MessageEntity) -> Unit = {},
 )
 
@@ -61,12 +69,18 @@ data class SosActions(
     deviceStatus: DeviceStatus = DeviceStatus(),
     defaultActiveOnly: Boolean = false,
     settingsActions: SettingsActions = SettingsActions(),
+    chatConversationOpen: Boolean = false,
+    sosOpenSignal: Int = 0,
+    notifiedSosId: String? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.displayName.orEmpty()) }
     var rescuer by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.rescuer ?: false) }
     var activeOnly by rememberSaveable { mutableStateOf(defaultActiveOnly) }
+    var sosSearch by rememberSaveable { mutableStateOf("") }
+    var consumedSosSignal by rememberSaveable { mutableIntStateOf(0) }
+    var scrolledSosSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(defaultActiveOnly) { activeOnly = defaultActiveOnly }
     BackHandler(settingsOpen) { settingsOpen = false }
     var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
@@ -74,6 +88,13 @@ data class SosActions(
         if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; settingsOpen = false; tab = 4 }
     }
     val focusManager = LocalFocusManager.current
+    LaunchedEffect(sosOpenSignal) {
+        if (sosOpenSignal != 0 && sosOpenSignal != consumedSosSignal) {
+            consumedSosSignal = sosOpenSignal
+            settingsOpen = false; tab = 0; activeOnly = false; sosSearch = ""
+            focusManager.clearFocus()
+        }
+    }
     val scrolls = remember { List(5) { ScrollState(0) } }
     val savedTabs = rememberSaveableStateHolder()
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -82,24 +103,33 @@ data class SosActions(
     val tabs = listOf("ภาพรวม" to Icons.Outlined.Home, "SOS" to Icons.Outlined.WarningAmber,
         "คิวข้อมูล" to Icons.Outlined.CloudUpload, "โปรไฟล์" to Icons.Outlined.PersonOutline,
         "แชต" to Icons.Outlined.ChatBubbleOutline)
+    // Some keyboards retain the visibility flag after hiding; use the actual occupied inset.
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    fun selectTab(index: Int) {
+        settingsOpen = false
+        focusManager.clearFocus()
+        snackbar.currentSnackbarData?.dismiss()
+        tab = index
+    }
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
             Column {
                 // Reserve space for feedback so it cannot cover SOS actions.
                 SnackbarHost(snackbar)
+            AnimatedVisibility(visible = tab != 4 || settingsOpen || !chatConversationOpen,
+                enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))) {
             Surface(color = Color.White, shadowElevation = 10.dp) {
                 NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
                     tabs.forEachIndexed { index, (label, icon) ->
+                        val iconScale by animateFloatAsState(if (!settingsOpen && tab == index) 1.1f else 1f,
+                            tween(220), label = "tab-icon-$index")
                         NavigationBarItem(
-                            modifier = Modifier.testTag("nav-$index"), selected = !settingsOpen && tab == index, onClick = {
-                                settingsOpen = false
-                                focusManager.clearFocus()
-                                snackbar.currentSnackbarData?.dismiss()
-                                tab = index
-                            },
+                            modifier = Modifier.testTag("nav-$index"), selected = !settingsOpen && tab == index,
+                            onClick = { selectTab(index) },
                             icon = { BadgedBox(badge = { if (index == 4 && unreadChats > 0) Badge { Text(if (unreadChats > 99) "99+" else "$unreadChats") } }) {
-                                Icon(icon, null, Modifier.size(25.dp))
+                                Icon(icon, null, Modifier.size(25.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                             } }, label = { Text(label, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = if (index == 1) SosRed else Teal,
@@ -112,17 +142,21 @@ data class SosActions(
                 }
             }
             }
+            }
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
-            if (settingsOpen) {
+            TabMotion(if (settingsOpen) 5 else tab,
+                swipeEnabled = !settingsOpen && !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
+                selectTab = ::selectTab) { page ->
+            if (page == 5) {
                 SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, outbox.size,
                     signedIn, busy, settingsActions, actions.relay, actions.retry,
                     openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
-            } else if (tab == 4) {
+            } else if (page == 4) {
                 savedTabs.SaveableStateProvider("chat") { chatContent() }
             } else {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[tab])
+            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[page])
                 .padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     IconTile(Icons.Outlined.HealthAndSafety, Teal, TealSoft, 42)
@@ -136,7 +170,7 @@ data class SosActions(
                     if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", Icons.Outlined.Science, Amber, AmberSoft)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Teal)
-                when (tab) {
+                when (page) {
                     0 -> {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("สวัสดี, ${user?.displayName?.takeIf { it.isNotBlank() } ?: "คุณ"}", style = MaterialTheme.typography.headlineMedium)
@@ -157,31 +191,35 @@ data class SosActions(
                                 Switch(checked = running, onCheckedChange = actions.relay, modifier = Modifier.testTag("relay-toggle"))
                             }
                             HorizontalDivider(color = Line)
-                            Text("ส่งต่อผ่าน Bluetooth และ Wi-Fi ได้ แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                            Text("เปิดทั้งสองเครื่องเพื่อเชื่อมต่ออัตโนมัติและรับ SOS ผ่าน Bluetooth / Wi-Fi แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.bodyMedium, color = Muted)
                         }
                         SectionTitle("อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }} เชื่อมต่อ")
                         if (peers.isEmpty()) EmptyCard(Icons.Outlined.Devices, "ยังไม่มีอุปกรณ์เชื่อมต่อ",
-                            if (running) "เปิด SOSAppPro บนอีกเครื่อง แล้วตรวจสอบรหัสเชื่อมต่อให้ตรงกัน" else "เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อเริ่มเชื่อมต่อ")
+                            if (running) "เปิดเครือข่ายใกล้ตัวบนอีกเครื่อง ระบบจะค้นหาและเชื่อมต่อให้อัตโนมัติ" else "เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อเริ่มเชื่อมต่อ")
                         peers.forEach { peer -> Panel {
                             Text(peer.name, style = MaterialTheme.typography.titleMedium)
                             if (peer.connected) StatusPill("เชื่อมต่อแล้ว", Icons.Outlined.CheckCircle, Teal, TealSoft)
-                            else {
-                                Text("ตรวจสอบรหัสให้ตรงกันทั้งสองเครื่อง", color = Muted)
-                                Text(peer.token, style = MaterialTheme.typography.headlineMedium)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { actions.approvePeer(peer.id, false) }) { Text("ปฏิเสธ") }
-                                    Button(onClick = { actions.approvePeer(peer.id, true) }) { Text("รหัสตรงกัน") }
-                                }
-                            }
+                            else StatusPill("กำลังเชื่อมต่ออัตโนมัติ", Icons.Outlined.Sync, Amber, AmberSoft)
                         } }
-                        var sosSearch by rememberSaveable { mutableStateOf("") }
                         OutlinedTextField(sosSearch, { sosSearch = it }, label = { Text("ค้นหา SOS / ชื่อผู้ส่ง") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.active) &&
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
                         if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
-                        received.forEach { message -> SosCard(message, onChat = { actions.openDirectChat(message) }) }
+                        received.forEach { message ->
+                            val requester = remember(message.id) { BringIntoViewRequester() }
+                            Box(Modifier.bringIntoViewRequester(requester).testTag("received-sos-${message.id}")) {
+                                SosCard(message, onChat = { actions.openDirectChat(message) })
+                            }
+                            LaunchedEffect(sosOpenSignal, message.id) {
+                                if (message.id == notifiedSosId && sosOpenSignal != 0 && sosOpenSignal != scrolledSosSignal) {
+                                    withFrameNanos { }
+                                    requester.bringIntoView()
+                                    scrolledSosSignal = sosOpenSignal
+                                }
+                            }
+                        }
                     }
                     1 -> {
                         PageTitle("ขอความช่วยเหลือ", "บอกสิ่งที่ต้องการ เพื่อให้คนใกล้ตัวช่วยได้ตรงจุด")
@@ -200,10 +238,11 @@ data class SosActions(
                                 supportingText = { Text("${draft.length}/240 ตัวอักษร • ไม่ต้องมีเน็ตก็บันทึกได้") })
                             HorizontalDivider(color = Line)
                             val body = active?.signed()?.body
-                            val lat = fix?.latitude ?: body?.latitude
-                            val lon = fix?.longitude ?: body?.longitude
-                            val accuracy = fix?.accuracy ?: body?.accuracy
-                            val capturedAt = fix?.capturedAt ?: body?.capturedAt
+                            val latestFix = fix?.takeIf { it.capturedAt >= (body?.capturedAt ?: 0L) }
+                            val lat = latestFix?.latitude ?: body?.latitude
+                            val lon = latestFix?.longitude ?: body?.longitude
+                            val accuracy = latestFix?.accuracy ?: body?.accuracy
+                            val capturedAt = latestFix?.capturedAt ?: body?.capturedAt
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                                 IconTile(Icons.Outlined.LocationOn, Teal, TealSoft)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -234,6 +273,7 @@ data class SosActions(
                         val mine = messages.filter { it.mine && !it.deleted }
                         SectionTitle("คำขอของคุณ", "${mine.size} รายการ")
                         if (mine.isEmpty()) EmptyCard(Icons.Outlined.History, "ยังไม่มีคำขอ SOS", "คำขอและสถานะการส่งของคุณจะแสดงที่นี่")
+                        if (active != null) Panel { LiveShareControl("sos", active.id) }
                         mine.forEach { message -> SosCard(message, onHide = if (message.active) null else ({
                             confirmation = "ซ่อนประวัตินี้? ระบบยังเก็บข้อมูลยกเลิกเพื่อป้องกัน SOS เก่ากลับมาอีกครั้ง" to { actions.hideSos(message.id) }
                         })) }
@@ -343,6 +383,7 @@ data class SosActions(
                         }) { Icon(Icons.Outlined.DeleteOutline, null, tint = SosRed); Spacer(Modifier.width(8.dp)); Text("ลบโปรไฟล์", color = SosRed) }
                     }
                 }
+            }
             }
             }
         }
@@ -455,6 +496,7 @@ data class SosActions(
 
 @Composable private fun SosCard(message: MessageEntity, onHide: (() -> Unit)? = null, onChat: (() -> Unit)? = null) {
     val body = message.signed().body
+    val mapContext = LocalContext.current
     Panel(if (onChat != null) Modifier.testTag("sos-chat-${message.id}").clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat) else Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(if (message.active) Icons.Outlined.WarningAmber else Icons.Outlined.Cancel,
@@ -473,6 +515,13 @@ data class SosActions(
             }
         }
         HorizontalDivider(color = Line)
+        if (body.latitude != null && body.longitude != null && body.capturedAt != null) {
+            TextButton(onClick = {
+                val point = LocationPoint(body.id, body.latitude, body.longitude, body.accuracy ?: 0f, body.capturedAt,
+                    body.revision, active = body.active)
+                openLocationMap(mapContext, "sos", body.id, body.originNodeId, point, body.authorName)
+            }, modifier = Modifier.testTag("sos-map-${message.id}")) { Text("ดูแผนที่ / นำทางไปยังอุปกรณ์") }
+        }
         when {
             !message.mine -> StatusPill("รับข้อมูลแล้ว • ยังไม่ยืนยันตัวตนผู้ส่ง", Icons.Outlined.Devices, Muted, Canvas)
             message.cloudAckRevision == message.revision -> StatusPill("Synced • Cloud ยืนยันแล้ว", Icons.Outlined.CloudDone, Teal, TealSoft)

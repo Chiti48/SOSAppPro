@@ -2,10 +2,10 @@ package com.sosapppro.chat
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
+
 import androidx.room.withTransaction
 import androidx.work.*
-import com.google.firebase.Timestamp
+
 import com.google.firebase.firestore.*
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageException
@@ -21,16 +21,16 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-const val MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
-val CHAT_MIME_TYPES = arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain")
-data class ChatAttachment(val path: String, val name: String, val mime: String, val bytes: Long)
-
 class ChatService(private val context: Context, private val database: SosDatabase,
     private val cloud: CloudBackend, private val scope: CoroutineScope, private val enqueueWork: Boolean = true,
     private val fileNamespace: String = "legacy", private val ownerUid: (() -> String?)? = null) {
     val dao = database.chatDao()
     val status = MutableStateFlow("")
+    private val watchers = mutableSetOf<String>()
+    fun retain(owner: String) { watchers.add(owner); start() }
+    fun release(owner: String) { watchers.remove(owner); if (watchers.isEmpty()) stop() }
     val canAttach get() = cloud.storage != null
+    val attachments = ChatAttachments(context, fileNamespace)
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private val cursors = mutableMapOf<String, DocumentSnapshot>()
     private var roomsListener: ListenerRegistration? = null
@@ -44,20 +44,37 @@ class ChatService(private val context: Context, private val database: SosDatabas
         check(database.dao().user()?.cloudUid == uid) { "กรุณาใช้บัญชีเดิมของอุปกรณ์นี้" }
         return uid
     }
-    suspend fun createRoom(title: String): String = cloud.accountGate.withLock { createRoomLocked(title) }
+    suspend fun createRoom(title: String): String = invitationAction { createRoomLocked(title) }
     private suspend fun createRoomLocked(title: String): String {
         val uid = checkedUid()
         require(title.trim().length in 1..60) { "ระบุชื่อห้อง 1–60 ตัวอักษร" }
         val id = UUID.randomUUID().toString()
         db.collection("conversations").document(id).set(mapOf("ownerUid" to uid, "memberUids" to listOf(uid),
             "title" to title.trim(), "createdAt" to FieldValue.serverTimestamp())).await()
+        cacheRoom(uid, db.collection("conversations").document(id).get(Source.SERVER).await())
         return id
     }
-    suspend fun joinRoom(code: String): String = cloud.accountGate.withLock { joinRoomLocked(code) }
+    suspend fun joinRoom(code: String): String = invitationAction { joinRoomLocked(code) }
+    private suspend fun <T> invitationAction(block: suspend () -> T): T {
+        try { return withTimeout(20_000) { cloud.accountGate.withLock { block() } } }
+        catch (_: TimeoutCancellationException) { throw IllegalStateException("เชื่อมต่อไม่สำเร็จ การสร้างหรือเข้าร่วมด้วยรหัสต้องใช้อินเทอร์เน็ต กรุณาลองอีกครั้ง") }
+        catch (e: FirebaseFirestoreException) {
+            throw IllegalStateException(when (e.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED -> "เข้าร่วมห้องไม่ได้ รหัสอาจถูกใช้โดยบัญชีอื่นแล้ว หรือสิทธิ์ห้องบนเซิร์ฟเวอร์ยังไม่พร้อม"
+                FirebaseFirestoreException.Code.UNAUTHENTICATED -> "กรุณาเข้าสู่ระบบอีกครั้งก่อนใช้รหัสเชิญ"
+                FirebaseFirestoreException.Code.UNAVAILABLE -> "ยังเชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองเข้าร่วมอีกครั้งเมื่อออนไลน์"
+                else -> "ติดต่อห้องไม่สำเร็จ (${e.code}) กรุณาลองอีกครั้ง"
+            }, e)
+        }
+    }
+    private suspend fun cacheRoom(uid: String, doc: DocumentSnapshot) {
+        check(doc.exists()) { "ไม่พบห้องนี้ กรุณาตรวจรหัสกับผู้เชิญ" }
+        dao.saveRoom(ChatRoomEntity(uid, doc.id, doc.getString("title").orEmpty(), doc.getString("ownerUid").orEmpty(),
+            (doc.get("memberUids") as? List<*>)?.size ?: 0, doc.getTimestamp("createdAt")?.toDate()?.time ?: 0))
+    }
     private suspend fun joinRoomLocked(code: String): String {
         val uid = checkedUid()
-        val id = code.trim().lowercase()
-        require(id.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))) { "รหัสห้องไม่ถูกต้อง" }
+        val id = parseChatInvite(code)
         val ref = db.collection("conversations").document(id)
         db.runTransaction { tx ->
             val room = tx.get(ref)
@@ -68,6 +85,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
                 tx.update(ref, "memberUids", members + uid)
             }
         }.await()
+        cacheRoom(uid, ref.get(Source.SERVER).await())
         return id
     }
     fun start() {
@@ -140,36 +158,19 @@ class ChatService(private val context: Context, private val database: SosDatabas
         val name = database.dao().user()?.displayName.orEmpty().ifBlank { "ผู้ใช้" }
         val id = UUID.randomUUID().toString()
         // The durable message row is also the outbox; one insert atomically queues the send.
+        database.withTransaction {
+        com.sosapppro.location.decodeLocation(trimmed)?.takeIf { it.live && file == null }?.let { dao.removePendingLocation(uid, room, it.prefix() + "%") }
         dao.insert(ChatMessageEntity(uid, id, room, uid, name, trimmed, System.currentTimeMillis(),
             fileName = file?.name.orEmpty(), mime = file?.mime.orEmpty(), bytes = file?.bytes ?: 0,
             localPath = file?.path.orEmpty(), storagePath = if (file == null) "" else "chat/$room/$uid/$id"))
+        }
         schedule(); return id
     }
-    suspend fun importAttachment(uri: Uri): ChatAttachment = withContext(Dispatchers.IO) {
+    suspend fun importAttachment(uri: Uri): ChatAttachment {
         check(canAttach) { "ยังไม่ได้เปิดบริการเก็บไฟล์ Cloud" }
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri).orEmpty()
-        require(mime in CHAT_MIME_TYPES) { "รองรับ JPG, PNG, WebP, PDF และ TXT" }
-        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }.orEmpty().replace(Regex("[\\p{Cntrl}/\\\\]"), "_").take(120).ifBlank { "attachment" }
-        val folder = File(context.filesDir, "chat_uploads/$fileNamespace").apply { mkdirs() }
-        val target = File(folder, UUID.randomUUID().toString())
-        try {
-            var total = 0L
-            requireNotNull(resolver.openInputStream(uri)).use { input -> target.outputStream().use { output ->
-                val buffer = ByteArray(8192)
-                while (true) { val n = input.read(buffer); if (n < 0) break; total += n
-                    require(total <= MAX_ATTACHMENT_BYTES) { "ไฟล์ต้องไม่เกิน 10 MB" }; output.write(buffer, 0, n) }
-            } }
-            require(total > 0) { "ไฟล์ว่างเปล่า" }
-            ChatAttachment(target.absolutePath, name, mime, total)
-        } catch (e: Exception) { target.delete(); throw e }
+        return attachments.import(uri)
     }
-    fun discardAttachment(file: ChatAttachment) {
-        val path = File(file.path)
-        if (path.parentFile?.canonicalFile == File(context.filesDir, "chat_uploads/$fileNamespace").canonicalFile) path.delete()
-    }
+    fun discardAttachment(file: ChatAttachment) = attachments.discard(file)
     suspend fun download(message: ChatMessageEntity): File = cloud.accountGate.withLock { downloadLocked(message) }
     private suspend fun downloadLocked(message: ChatMessageEntity): File = withContext(Dispatchers.IO) {
         val uid = checkedUid(); require(message.accountUid == uid)

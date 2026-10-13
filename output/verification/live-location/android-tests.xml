@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.AccountWorkspaceTest" tests="35" failures="0" errors="0" skipped="0" time="91.938" timestamp="2026-10-12T14:57:29" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="upgradeKeepsBoundLegacyDataWithItsOwnerEvenWhileLoggedOut" classname="com.sosapppro.AccountWorkspaceTest" time="0.131" />
+  <testcase name="interruptedAdoptionKeepsReservedWorkspaceForTheRightAccount" classname="com.sosapppro.AccountWorkspaceTest" time="0.084" />
+  <testcase name="guestAdoptionAndAccountIsolationSurviveReopening" classname="com.sosapppro.AccountWorkspaceTest" time="0.446" />
+  <testcase name="switchAccountsRestoresHistoryAndBlocksActiveSosAndOldUploads" classname="com.sosapppro.AuthSwitchTest" time="1.795" />
+  <testcase name="profileSwitchButtonOpensLoginAndRestoresAccountA" classname="com.sosapppro.AuthSwitchUiTest" time="15.308" />
+  <testcase name="queuedChatAndUnreadStateSurviveDatabaseReopen" classname="com.sosapppro.ChatIntegrationTest" time="0.211" />
+  <testcase name="twoAccountsExchangeTextAndPrivateAttachmentWithoutDuplicateMessages" classname="com.sosapppro.ChatIntegrationTest" time="3.401" />
+  <testcase name="pasteSharedInvitationJoinAndSendThroughActualUi" classname="com.sosapppro.ChatInviteUiTest" time="3.334" />
+  <testcase name="searchUnreadFilterAndComposerAreUsable" classname="com.sosapppro.ChatLayoutTest" time="4.008" />
+  <testcase name="migrationPreservesSosIdentityAndPendingQueue" classname="com.sosapppro.ChatMigrationTest" time="0.185" />
+  <testcase name="migrationFromCloudChatPreservesExistingHistory" classname="com.sosapppro.DirectChatTest" time="0.133" />
+  <testcase name="queueAndReplyRoomSurviveDatabaseReopen" classname="com.sosapppro.DirectChatTest" time="0.082" />
+  <testcase name="signaturesRecipientsAndChallengeReplayAreRejected" classname="com.sosapppro.DirectChatTest" time="0.107" />
+  <testcase name="androidKeystoreSignsChatWithExistingSosIdentity" classname="com.sosapppro.DirectChatTest" time="0.005" />
+  <testcase name="offlineTapTargetRoundTripLostAckReconnectAndNoBroadcast" classname="com.sosapppro.DirectChatTest" time="0.388" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="3.851" />
+  <testcase name="corruptBytesNeverBecomeDeliveredAndAnotherPeerCannotSupplyChunks" classname="com.sosapppro.DirectMediaTest" time="0.336" />
+  <testcase name="fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile" classname="com.sosapppro.DirectMediaTest" time="0.387" />
+  <testcase name="authRoomOutboxWorkerAndServerReceiptsCompleteCrud" classname="com.sosapppro.EmulatorCloudTest" time="1.206" />
+  <testcase name="liveCoordinatesAndStopReachSecondCloudAccountAndOfflineQueueKeepsLatest" classname="com.sosapppro.LocationCloudTest" time="1.812" />
+  <testcase name="nearbyCoalescesOfflineUpdatesAndStopWinsAfterOutOfOrderDelivery" classname="com.sosapppro.LocationFlowTest" time="0.464" />
+  <testcase name="sosFixRevisionsReachReceiverAndNeverReopenClosedSos" classname="com.sosapppro.LocationFlowTest" time="0.337" />
+  <testcase name="controllerRestoresSequenceAndStopQueuesFinalPointWithoutNeedingGpsOrNetwork" classname="com.sosapppro.LocationFlowTest" time="0.544" />
+  <testcase name="mapFollowsNewSosCoordinatesAndRendersRealOnlineWalkingRoute" classname="com.sosapppro.LocationMapUiTest" time="2.847" />
+  <testcase name="locationContinuesInBackgroundAndNotificationActionStopsIt" classname="com.sosapppro.LocationServiceTest" time="18.718" />
+  <testcase name="threeNodeStoreForwardDuplicateAndCancelPropagation" classname="com.sosapppro.OfflineFlowTest" time="0.184" />
+  <testcase name="staleCloudAckCannotEraseNewEditAndCloudBindingPreservesLocalId" classname="com.sosapppro.OfflineFlowTest" time="0.058" />
+  <testcase name="profileAndSosSoftDeleteRemainQueuedUntilAck" classname="com.sosapppro.OfflineFlowTest" time="0.081" />
+  <testcase name="localIdentityAndPendingSosSurviveProcessDatabaseReopen" classname="com.sosapppro.OfflineFlowTest" time="0.082" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="3.633" />
+  <testcase name="largeThaiTextKeepsPrimaryActionsReachable" classname="com.sosapppro.SosLayoutTest" time="3.296" />
+  <testcase name="captureFourScreensAndVerifySuggestionsDoNotSubmit" classname="com.sosapppro.SosLayoutTest" time="4.422" />
+  <testcase name="swipesFollowTabOrderRespectEdgesAndIgnoreShortOrVerticalDrags" classname="com.sosapppro.TabNavigationUiTest" time="4.371" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="6.717" />
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="5.194" />
+</testsuite>

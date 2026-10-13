@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.AccountWorkspaceTest" tests="27" failures="1" errors="0" skipped="0" time="49.417" timestamp="2026-10-11T22:11:41" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="upgradeKeepsBoundLegacyDataWithItsOwnerEvenWhileLoggedOut" classname="com.sosapppro.AccountWorkspaceTest" time="0.024" />
+  <testcase name="interruptedAdoptionKeepsReservedWorkspaceForTheRightAccount" classname="com.sosapppro.AccountWorkspaceTest" time="0.021" />
+  <testcase name="guestAdoptionAndAccountIsolationSurviveReopening" classname="com.sosapppro.AccountWorkspaceTest" time="0.403" />
+  <testcase name="switchAccountsRestoresHistoryAndBlocksActiveSosAndOldUploads" classname="com.sosapppro.AuthSwitchTest" time="1.386" />
+  <testcase name="profileSwitchButtonOpensLoginAndRestoresAccountA" classname="com.sosapppro.AuthSwitchUiTest" time="13.072" />
+  <testcase name="queuedChatAndUnreadStateSurviveDatabaseReopen" classname="com.sosapppro.ChatIntegrationTest" time="0.162" />
+  <testcase name="twoAccountsExchangeTextAndPrivateAttachmentWithoutDuplicateMessages" classname="com.sosapppro.ChatIntegrationTest" time="2.726" />
+  <testcase name="searchUnreadFilterAndComposerAreUsable" classname="com.sosapppro.ChatLayoutTest" time="3.787" />
+  <testcase name="migrationPreservesSosIdentityAndPendingQueue" classname="com.sosapppro.ChatMigrationTest" time="0.108" />
+  <testcase name="migrationFromCloudChatPreservesExistingHistory" classname="com.sosapppro.DirectChatTest" time="0.111" />
+  <testcase name="queueAndReplyRoomSurviveDatabaseReopen" classname="com.sosapppro.DirectChatTest" time="0.06" />
+  <testcase name="signaturesRecipientsAndChallengeReplayAreRejected" classname="com.sosapppro.DirectChatTest" time="0.115" />
+  <testcase name="androidKeystoreSignsChatWithExistingSosIdentity" classname="com.sosapppro.DirectChatTest" time="0.008" />
+  <testcase name="offlineTapTargetRoundTripLostAckReconnectAndNoBroadcast" classname="com.sosapppro.DirectChatTest" time="0.372" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="3.003" />
+  <testcase name="corruptBytesNeverBecomeDeliveredAndAnotherPeerCannotSupplyChunks" classname="com.sosapppro.DirectMediaTest" time="0.187" />
+  <testcase name="fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile" classname="com.sosapppro.DirectMediaTest" time="0.295" />
+  <testcase name="authRoomOutboxWorkerAndServerReceiptsCompleteCrud" classname="com.sosapppro.EmulatorCloudTest" time="1.282" />
+  <testcase name="threeNodeStoreForwardDuplicateAndCancelPropagation" classname="com.sosapppro.OfflineFlowTest" time="0.471" />
+  <testcase name="staleCloudAckCannotEraseNewEditAndCloudBindingPreservesLocalId" classname="com.sosapppro.OfflineFlowTest" time="0.162" />
+  <testcase name="profileAndSosSoftDeleteRemainQueuedUntilAck" classname="com.sosapppro.OfflineFlowTest" time="0.213" />
+  <testcase name="localIdentityAndPendingSosSurviveProcessDatabaseReopen" classname="com.sosapppro.OfflineFlowTest" time="0.109" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="3.198" />
+  <testcase name="largeThaiTextKeepsPrimaryActionsReachable" classname="com.sosapppro.SosLayoutTest" time="3.17" />
+  <testcase name="captureFourScreensAndVerifySuggestionsDoNotSubmit" classname="com.sosapppro.SosLayoutTest" time="3.841" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="5.944" />
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="2.575">
+    <failure>java.lang.AssertionError: Failed to capture a node to bitmap.
+Reason: Expected exactly '1' node but found '2' nodes that satisfy: (isRoot)
+Nodes found:
+1) Node #3662 at (l=0.0, t=88.0, r=1080.0, b=2288.0)px
+Has 12 children
+2) Node #3889 at (l=0.0, t=0.0, r=332.0, b=440.0)px
+Has 1 child
+
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow(SemanticsNodeInteraction.kt:178)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchOneOrThrow$default(SemanticsNodeInteraction.kt:150)
+at androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNode(SemanticsNodeInteraction.kt:84)
+at androidx.compose.ui.test.AndroidImageHelpers_androidKt.captureToImage(AndroidImageHelpers.android.kt:51)
+at com.sosapppro.UnifiedChatUiTest.screenshot(UnifiedChatUiTest.kt:77)
+at com.sosapppro.UnifiedChatUiTest.oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions(UnifiedChatUiTest.kt:61)
+</failure>
+  </testcase>
+</testsuite>

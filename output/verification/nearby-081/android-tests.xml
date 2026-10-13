@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.NearbyAutoConnectTest" tests="16" failures="0" errors="0" skipped="0" time="37.554" timestamp="2026-10-12T22:22:16" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="connectsWithoutConfirmationReceivesSosAndRejectsAfterStop" classname="com.sosapppro.NearbyAutoConnectTest" time="0.067" />
+  <testcase name="failedRequestAcceptAndDisconnectRetryWithoutTogglingNetwork" classname="com.sosapppro.NearbyAutoConnectTest" time="17.257" />
+  <testcase name="alertsAfterCommitDeduplicatesAcrossReopenAndRemovesClosedRequests" classname="com.sosapppro.SosNotificationTest" time="0.543" />
+  <testcase name="clearingOneAccountLeavesOtherAccountNotifications" classname="com.sosapppro.SosNotificationTest" time="0.03" />
+  <testcase name="notificationOpensReceivedSosFromAnotherTabAndAfterRecreate" classname="com.sosapppro.SosNotificationUiTest" time="6.48" />
+  <testcase name="threeNodeStoreForwardDuplicateAndCancelPropagation" classname="com.sosapppro.OfflineFlowTest" time="0.344" />
+  <testcase name="staleCloudAckCannotEraseNewEditAndCloudBindingPreservesLocalId" classname="com.sosapppro.OfflineFlowTest" time="0.083" />
+  <testcase name="profileAndSosSoftDeleteRemainQueuedUntilAck" classname="com.sosapppro.OfflineFlowTest" time="0.11" />
+  <testcase name="localIdentityAndPendingSosSurviveProcessDatabaseReopen" classname="com.sosapppro.OfflineFlowTest" time="0.111" />
+  <testcase name="migrationFromCloudChatPreservesExistingHistory" classname="com.sosapppro.DirectChatTest" time="0.162" />
+  <testcase name="queueAndReplyRoomSurviveDatabaseReopen" classname="com.sosapppro.DirectChatTest" time="0.083" />
+  <testcase name="signaturesRecipientsAndChallengeReplayAreRejected" classname="com.sosapppro.DirectChatTest" time="0.08" />
+  <testcase name="androidKeystoreSignsChatWithExistingSosIdentity" classname="com.sosapppro.DirectChatTest" time="0.004" />
+  <testcase name="offlineTapTargetRoundTripLostAckReconnectAndNoBroadcast" classname="com.sosapppro.DirectChatTest" time="0.338" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="4.64" />
+  <testcase name="swipesFollowTabOrderRespectEdgesAndIgnoreShortOrVerticalDrags" classname="com.sosapppro.TabNavigationUiTest" time="5.192" />
+</testsuite>

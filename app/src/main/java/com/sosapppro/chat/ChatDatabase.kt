@@ -19,6 +19,8 @@ data class ChatMessageEntity(
 )
 
 @Dao interface ChatDao {
+    @Query("DELETE FROM chat_messages WHERE accountUid = :uid AND senderUid = :uid AND roomId = :room AND state = 'PENDING' AND fileName = '' AND text LIKE :prefix")
+    suspend fun removePendingLocation(uid: String, room: String, prefix: String)
     @Query("SELECT * FROM chat_rooms WHERE accountUid = :uid ORDER BY createdAt DESC") fun rooms(uid: String): Flow<List<ChatRoomEntity>>
     @Query("SELECT * FROM chat_messages WHERE accountUid = :uid ORDER BY createdAt, id") fun messages(uid: String): Flow<List<ChatMessageEntity>>
     @Query("SELECT * FROM chat_rooms WHERE accountUid = :uid AND id = :id") suspend fun room(uid: String, id: String): ChatRoomEntity?

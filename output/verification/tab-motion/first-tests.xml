@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.TabNavigationUiTest" tests="5" failures="1" errors="0" skipped="0" time="34.34" timestamp="2026-10-12T09:28:15" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="swipesFollowTabOrderRespectEdgesAndIgnoreShortOrVerticalDrags" classname="com.sosapppro.TabNavigationUiTest" time="3.665">
+    <failure>java.lang.AssertionError: Failed to assert the following: (Selected = 'true')
+Semantics of the node:
+Node #26 at (l=221.0, t=2068.0, r=420.0, b=2288.0)px, Tag: 'nav-1'
+Focused = 'false'
+Role = 'Tab'
+Selected = 'false'
+Text = '[SOS]'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 4 siblings
+Selector used: (TestTag = 'nav-1')
+
+at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+at androidx.compose.ui.test.AssertionsKt.assertIsSelected(Assertions.kt:88)
+at com.sosapppro.TabNavigationUiTest.swipesFollowTabOrderRespectEdgesAndIgnoreShortOrVerticalDrags(TabNavigationUiTest.kt:37)
+</failure>
+  </testcase>
+  <testcase name="oneInboxShowsBothTransportsAndComposerOffersDraftFirstActions" classname="com.sosapppro.UnifiedChatUiTest" time="8.085" />
+  <testcase name="tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin" classname="com.sosapppro.DirectChatUiTest" time="5.706" />
+  <testcase name="profileFormWritesRoomAndSosQueuesWithoutCloudSignIn" classname="com.sosapppro.UiFlowTest" time="9.086" />
+  <testcase name="displayPreferencePersistsAndSettingsReturnsToPreviousPage" classname="com.sosapppro.SettingsUiTest" time="4.547" />
+</testsuite>

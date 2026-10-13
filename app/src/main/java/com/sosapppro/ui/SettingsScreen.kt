@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.sosapppro.BuildConfig
+import com.sosapppro.relay.SosNotifications
 
 enum class SystemSetting { BLUETOOTH, WIFI, LOCATION, PERMISSIONS, NOTIFICATIONS, BATTERY }
 data class DeviceStatus(
@@ -54,7 +55,9 @@ data class DeviceStatus(
                 if (wifi?.isWifiEnabled == true) "เปิดอยู่" else "ปิดอยู่",
                 if (location.isProviderEnabled(LocationManager.GPS_PROVIDER)) "GPS เปิดอยู่" else "GPS ปิดอยู่",
                 if (permissions.all(::granted)) "สิทธิ์เชื่อมต่อครบแล้ว" else "ยังขาดสิทธิ์สำหรับเชื่อมต่อ",
-                if (NotificationManagerCompat.from(context).areNotificationsEnabled()) "อนุญาตแล้ว" else "ปิดการแจ้งเตือนของแอป",
+                if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) "ปิดการแจ้งเตือนของแอป"
+                else if (context.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(SosNotifications.CHANNEL)?.importance == android.app.NotificationManager.IMPORTANCE_NONE)
+                    "ปิดหมวดคำขอความช่วยเหลือ SOS" else "อนุญาตแล้ว",
                 when { power.isPowerSaveMode -> "เปิดโหมดประหยัดพลังงานอยู่"
                     power.isIgnoringBatteryOptimizations(context.packageName) -> "ไม่จำกัดการประหยัดแบตเตอรี่"
                     else -> "ใช้การจัดการแบตเตอรี่ของระบบ" },
@@ -90,7 +93,7 @@ data class SettingsActions(
                 }
                 Switch(running, relay, enabled = !busy, modifier = Modifier.testTag("settings-relay"))
             }
-            Text("เปิดทั้งสองเครื่องและตรวจรหัสให้ตรงกัน ใช้ส่ง SOS และแชตได้โดยไม่ต้องมีอินเทอร์เน็ต", color = Muted)
+            Text("เปิดทั้งสองเครื่อง ระบบจะค้นหาและเชื่อมต่ออัตโนมัติ ใช้ส่ง SOS และแชตได้โดยไม่ต้องมีอินเทอร์เน็ต", color = Muted)
             SystemRow("Bluetooth", status.bluetooth) { actions.system(SystemSetting.BLUETOOTH) }
             SystemRow("Wi-Fi", status.wifi) { actions.system(SystemSetting.WIFI) }
             SystemRow("ตำแหน่ง", status.location) { actions.system(SystemSetting.LOCATION) }
@@ -114,12 +117,12 @@ data class SettingsActions(
         }
         SettingsCard("การแจ้งเตือนและแบตเตอรี่") {
             SystemRow("การแจ้งเตือน", status.notifications) { actions.system(SystemSetting.NOTIFICATIONS) }
-            Text("ใช้แสดงบริการเครือข่ายใกล้ตัว รุ่นนี้ยังไม่มีการแจ้งเตือนข้อความใหม่เมื่อปิดแอป", color = Muted)
+            Text("แจ้งเมื่อรับ SOS ใหม่หรือข้อความขอความช่วยเหลือเปลี่ยน ขณะเปิดเครือข่ายใกล้ตัว แม้อยู่หน้าอื่นหรือพักแอป แตะการแจ้งเตือนเพื่อดูคำขอ", color = Muted)
             SystemRow("แบตเตอรี่", status.battery) { actions.system(SystemSetting.BATTERY) }
             Text("เปิดเครือข่ายเฉพาะช่วงที่ต้องการรับส่งข้อมูล หากระบบจำกัดการทำงานเบื้องหลัง ให้ตรวจการตั้งค่าแบตเตอรี่ของเครื่อง", color = Muted)
         }
         SettingsCard("คู่มือออฟไลน์") {
-            Text("1. เปิดเครือข่ายใกล้ตัวทั้งสองเครื่อง และยืนยันรหัสที่ตรงกัน\n2. แตะ SOS ที่ได้รับ เพื่อแชตส่วนตัวกับเครื่องต้นทาง\n3. ไอคอนกากบาทหมายถึงคำขอถูกปิดแล้ว\n4. ปิด SOS ของคุณก่อนออกจากบัญชีหรือเปลี่ยนบัญชี", color = Muted)
+            Text("1. เปิดเครือข่ายใกล้ตัวทั้งสองเครื่อง ระบบเชื่อมต่อให้อัตโนมัติ\n2. แตะ SOS ที่ได้รับหรือการแจ้งเตือนเพื่อดูคำขอ แล้วเปิดแชตกับเครื่องต้นทาง\n3. ไอคอนกากบาทหมายถึงคำขอถูกปิดแล้ว\n4. ปิด SOS ของคุณก่อนออกจากบัญชีหรือเปลี่ยนบัญชี", color = Muted)
             Text("รอส่ง = เก็บในเครื่อง • Sent = เครื่องใกล้ตัวบันทึกแล้ว • Synced = Cloud ยืนยันแล้ว สถานะเหล่านี้ไม่ได้แปลว่ามีเจ้าหน้าที่รับเรื่อง")
         }
         SettingsCard("เกี่ยวกับแอป") {

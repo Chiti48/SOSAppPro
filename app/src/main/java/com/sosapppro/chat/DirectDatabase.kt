@@ -14,6 +14,9 @@ data class DirectMessage(@PrimaryKey val id: String, val peerNodeId: String, val
     val delivered: Boolean = false, val seen: Boolean = true)
 
 @Dao interface DirectDao {
+    @Query("DELETE FROM direct_messages WHERE peerNodeId = :peer AND mine = 1 AND delivered = 0 AND text LIKE :prefix")
+    suspend fun removePendingLocation(peer: String, prefix: String)
+    @Query("SELECT * FROM direct_messages ORDER BY receivedAt, id") fun allMessages(): Flow<List<DirectMessage>>
     @Query("SELECT * FROM direct_rooms ORDER BY updatedAt DESC") fun rooms(): Flow<List<DirectRoom>>
     @Query("SELECT * FROM direct_messages WHERE peerNodeId = :peer ORDER BY receivedAt, id") fun messages(peer: String): Flow<List<DirectMessage>>
     @Query("SELECT COUNT(*) FROM direct_messages WHERE seen = 0") fun unread(): Flow<Int>
@@ -23,6 +26,7 @@ data class DirectMessage(@PrimaryKey val id: String, val peerNodeId: String, val
     @Insert suspend fun insert(message: DirectMessage)
     @Query("SELECT * FROM direct_messages WHERE peerNodeId = :peer AND mine = 1 AND delivered = 0 ORDER BY receivedAt, id LIMIT 50") suspend fun pending(peer: String): List<DirectMessage>
     @Query("UPDATE direct_messages SET delivered = 1 WHERE id = :id AND peerNodeId = :peer AND mine = 1") suspend fun acknowledge(id: String, peer: String)
+    @Query("UPDATE direct_messages SET delivered = 1 WHERE id = :id AND mine = 0") suspend fun completeFile(id: String)
     @Query("UPDATE direct_messages SET seen = 1 WHERE peerNodeId = :peer") suspend fun markRead(peer: String)
     @Query("SELECT COUNT(*) FROM direct_messages") suspend fun count(): Int
 }

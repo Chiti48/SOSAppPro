@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.LocationMapUiTest" tests="5" failures="0" errors="0" skipped="0" time="28.833" timestamp="2026-10-12T15:07:16" hostname="localhost">
+  <properties>
+    <property name="device" value="V2050 - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="mapFollowsNewSosCoordinatesAndRendersRealOnlineWalkingRoute" classname="com.sosapppro.LocationMapUiTest" time="6.027" />
+  <testcase name="nearbyCoalescesOfflineUpdatesAndStopWinsAfterOutOfOrderDelivery" classname="com.sosapppro.LocationFlowTest" time="0.443" />
+  <testcase name="sosFixRevisionsReachReceiverAndNeverReopenClosedSos" classname="com.sosapppro.LocationFlowTest" time="0.131" />
+  <testcase name="controllerRestoresSequenceAndStopQueuesFinalPointWithoutNeedingGpsOrNetwork" classname="com.sosapppro.LocationFlowTest" time="0.2" />
+  <testcase name="locationContinuesInBackgroundAndNotificationActionStopsIt" classname="com.sosapppro.LocationServiceTest" time="19.95" />
+</testsuite>
