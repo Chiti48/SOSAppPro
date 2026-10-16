@@ -103,7 +103,7 @@ data class SettingsActions(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("เริ่มต้นแสดงเฉพาะคำขอที่เปิดอยู่", style = MaterialTheme.typography.titleMedium)
-                    Text("ยังดูคำขอที่ปิดแล้วได้จากตัวกรองในหน้าภาพรวม การตั้งค่านี้ใช้ร่วมกันบนเครื่องนี้", color = Muted)
+                    Text("ซ่อนคำขอที่ปิดแล้วหรือหมดอายุ ดูข้อมูลเดิมได้โดยปิดตัวกรองในหน้าภาพรวม การตั้งค่านี้ใช้ร่วมกันบนเครื่องนี้", color = Muted)
                 }
                 Switch(activeOnly, actions.activeOnly, enabled = !busy, modifier = Modifier.testTag("settings-active-only"))
             }

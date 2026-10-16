@@ -79,6 +79,7 @@ data class SosActions(
     notifiedSosId: String? = null,
     nearbyNodes: List<com.sosapppro.relay.NearbyNode> = emptyList(),
     pendingBackups: Int = 0,
+    connectedNodeIds: Set<String> = emptySet(),
 ) {
     val pendingSync = outbox.size + pendingBackups
     val currentTime by produceState(System.currentTimeMillis()) {
@@ -213,14 +214,15 @@ data class SosActions(
                         }
                         OutlinedTextField(sosSearch, { sosSearch = it }, label = { Text("ค้นหา SOS / ชื่อผู้ส่ง") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
-                        val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.active) &&
+                        val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.isCurrentRequest(currentTime)) &&
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
                         if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
                         received.forEach { message ->
                             val requester = remember(message.id) { BringIntoViewRequester() }
                             Box(Modifier.bringIntoViewRequester(requester).testTag("received-sos-${message.id}")) {
-                                SosCard(message, onChat = { actions.openDirectChat(message) })
+                                SosCard(message, currentTime, if (running) connectedNodeIds else emptySet(),
+                                    onChat = { actions.openDirectChat(message) })
                             }
                             LaunchedEffect(sosOpenSignal, message.id) {
                                 if (message.id == notifiedSosId && sosOpenSignal != 0 && sosOpenSignal != scrolledSosSignal) {
@@ -309,7 +311,7 @@ data class SosActions(
                         SectionTitle("คำขอของคุณ", "${mine.size} รายการ")
                         if (mine.isEmpty()) EmptyCard(Icons.Outlined.History, if (showClosed) "ยังไม่มีประวัติที่ปิดแล้ว" else "ยังไม่มีคำขอ SOS", "คำขอและสถานะการส่งของคุณจะแสดงที่นี่")
                         if (active != null && !showClosed) Panel { LiveShareControl("sos", active.id) }
-                        mine.forEach { message -> SosCard(message, onHide = if (message.active) null else ({
+                        mine.forEach { message -> SosCard(message, currentTime, onHide = if (message.active) null else ({
                             confirmation = "ซ่อนประวัตินี้? ระบบยังเก็บข้อมูลยกเลิกเพื่อป้องกัน SOS เก่ากลับมาอีกครั้ง" to { actions.hideSos(message.id) }
                         })) }
                     }
@@ -522,10 +524,16 @@ data class SosActions(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun SosCard(message: MessageEntity, onHide: (() -> Unit)? = null, onChat: (() -> Unit)? = null) {
+@Composable private fun SosCard(message: MessageEntity, now: Long, connectedNodeIds: Set<String> = emptySet(),
+    onHide: (() -> Unit)? = null, onChat: (() -> Unit)? = null) {
     val body = message.signed().body
     val mapContext = LocalContext.current
-    val accent = if (message.active) Coral else Line
+    val status = message.displayStatus(now, connectedNodeIds)
+    val accent = when (status) {
+        SosStatus.ACTIVE -> SosRed
+        SosStatus.UNCONFIRMED -> Amber
+        else -> Muted
+    }
     val cardModifier = Modifier.drawWithContent {
         drawContent()
         drawLine(accent, Offset(2.dp.toPx(), 22.dp.toPx()), Offset(2.dp.toPx(), size.height - 22.dp.toPx()),
@@ -533,14 +541,28 @@ data class SosActions(
     }
     Panel(cardModifier.then(if (onChat != null) Modifier.testTag("sos-chat-${message.id}").clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat) else Modifier)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(if (message.active) Icons.Outlined.WarningAmber else Icons.Outlined.Cancel,
-                if (message.active) SosRed else Muted, if (message.active) RedSoft else Canvas)
+            IconTile(when (status) {
+                SosStatus.ACTIVE -> Icons.Outlined.WarningAmber
+                SosStatus.UNCONFIRMED -> Icons.Outlined.WifiOff
+                SosStatus.EXPIRED -> Icons.Outlined.Schedule
+                SosStatus.CLOSED -> Icons.Outlined.Cancel
+            }, accent, if (status == SosStatus.ACTIVE) RedSoft else Canvas)
             Column(Modifier.weight(1f)) {
                 Text(body.authorName, style = MaterialTheme.typography.titleMedium)
-                Text(if (message.active) "กำลังขอความช่วยเหลือ" else "ปิดคำขอแล้ว", style = MaterialTheme.typography.bodySmall, color = if (message.active) SosRed else Muted)
+                Text(when (status) {
+                    SosStatus.ACTIVE -> "กำลังขอความช่วยเหลือ"
+                    SosStatus.UNCONFIRMED -> "รอยืนยันสถานะล่าสุด"
+                    SosStatus.EXPIRED -> if (message.mine) "คำขอยังเปิดอยู่ • หมดเวลาส่งต่อ" else "ข้อมูล SOS หมดอายุ • รออัปเดตจากผู้ส่ง"
+                    SosStatus.CLOSED -> "ปิดคำขอแล้ว"
+                }, style = MaterialTheme.typography.bodySmall, color = accent)
             }
         }
         Text(body.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        if (!message.mine) {
+            Text("ข้อมูลล่าสุด ${timeLabel(message.updatedAt)}", style = MaterialTheme.typography.bodySmall, color = Muted)
+            if (status == SosStatus.UNCONFIRMED) Text("ไม่ได้เชื่อมต่อกับผู้ส่งโดยตรง • คำขอยังไม่ถูกปิด",
+                style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.LocationOn, null, Modifier.size(18.dp), tint = Muted)
             Column(Modifier.weight(1f)) {
@@ -568,7 +590,9 @@ data class SosActions(
                 Icons.Outlined.CloudDone, if (message.cloudAckRevision == message.revision) SafeGreen else Muted,
                 if (message.cloudAckRevision == message.revision) GreenSoft else Canvas)
         }
-        if (message.expiresAt < System.currentTimeMillis()) Text("หมดเวลาส่งต่อ • อัปเดต SOS เพื่อส่งอีกครั้ง", style = MaterialTheme.typography.bodySmall, color = SosRed)
+        if (status == SosStatus.EXPIRED) Text(if (message.mine) "หมดเวลาส่งต่อ • อัปเดต SOS เพื่อส่งอีกครั้ง"
+            else "เก็บไว้เป็นข้อมูลเดิม • ยังไม่ทราบว่าผู้ส่งได้รับความช่วยเหลือแล้วหรือไม่",
+            style = MaterialTheme.typography.bodySmall, color = Muted)
         onHide?.let { TextButton(onClick = it) { Text("ซ่อนประวัติ") } }
     }
 }

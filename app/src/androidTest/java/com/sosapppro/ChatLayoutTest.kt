@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -64,6 +63,15 @@ class ChatLayoutTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat-image-image").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("chat-image-image").assertIsDisplayed()
             screenshot("chat-attachments")
+            // Cached Cloud-room photos also open locally, without an Android app chooser.
+            compose.onNodeWithTag("chat-image-image").performClick()
+            compose.onNodeWithTag("image-viewer").assertIsDisplayed()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("image-viewer-content").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("ขยายรูปภาพ").performClick()
+            compose.onNodeWithText("150%").assertIsDisplayed()
+            screenshot("cloud-image-in-app")
+            compose.onNodeWithTag("image-viewer-close").performClick()
+            compose.onNodeWithTag("image-viewer").assertDoesNotExist()
             compose.onNodeWithTag("chat-send").assertIsNotEnabled()
             compose.onNodeWithTag("chat-toggle-search").performClick()
             compose.onNodeWithTag("chat-search").performTextReplacement("ประสานงาน")
@@ -84,7 +92,7 @@ class ChatLayoutTest {
         compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
         val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "chat-review").apply { mkdirs() }
         File(folder, "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 }

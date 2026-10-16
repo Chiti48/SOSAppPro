@@ -1,0 +1,13 @@
+
+com.sosapppro.DirectMediaTest:...
+com.sosapppro.DirectChatTest:.....
+com.sosapppro.MeshChatTest:......
+com.sosapppro.DirectChatUiTest:..
+com.sosapppro.ChatLayoutTest:.
+com.sosapppro.UnifiedChatUiTest:.
+
+Time: 43.741
+
+OK (18 tests)
+
+

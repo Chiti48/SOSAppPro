@@ -33,6 +33,7 @@ import com.sosapppro.location.*
 
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ChatScreen(service: ChatService, uid: String?, direct: DirectChatService? = null,
@@ -55,6 +56,7 @@ import kotlinx.coroutines.launch
     var search by rememberSaveable(roomId) { mutableStateOf("") }
     var filter by rememberSaveable(roomId) { mutableStateOf("ทั้งหมด") }
     var showSearch by rememberSaveable(roomId) { mutableStateOf(false) }
+    var viewingImage by remember(uid, roomId) { mutableStateOf<Pair<File, String>?>(null) }
 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -211,10 +213,14 @@ import kotlinx.coroutines.launch
                     }
                     ChatMessageBubble(message, message.senderUid == uid, service, !busy) {
                         runAction {
-                                val file = service.download(message)
-                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, message.fileName)
-                                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, message.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(Intent.createChooser(intent, "เปิดไฟล์แนบ"))
+                                val file = File(message.localPath).takeIf { message.localPath.isNotEmpty() && it.isFile }
+                                    ?: service.download(message)
+                                if (message.mime.startsWith("image/")) viewingImage = file to message.fileName
+                                else {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, message.fileName)
+                                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, message.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(intent, "เปิดไฟล์แนบ"))
+                                }
                         }
                     }
                 }
@@ -226,6 +232,7 @@ import kotlinx.coroutines.launch
             }
         }
     }
+    viewingImage?.let { (file, name) -> LocalImageViewer(file, name) { viewingImage = null } }
     if (dialog.isNotEmpty()) AlertDialog(onDismissRequest = { if (!busy) dialog = "" }, title = { Text(dialog) },
         text = { Column { OutlinedTextField(input, { input = it.take(if (dialog == "สร้างห้อง") 60 else 500) }, modifier = Modifier.testTag("chat-invite-input"), label = { Text(if (dialog == "สร้างห้อง") "ชื่อห้อง" else "รหัสเชิญหรือข้อความเชิญ") })
             if (error.isNotEmpty()) Text(error, color = SosRed) } },

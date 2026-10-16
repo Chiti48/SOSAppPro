@@ -17,6 +17,59 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class DirectMediaTest {
+    @Test fun meshCapablePeersResumeLargeOfflinePhotoDirectlyAfterDisconnectAndLostAck() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<SOSApplication>()
+        val root = File(app.cacheDir, "media-link-${UUID.randomUUID()}").apply { mkdirs() }
+        val dbs = (0..1).map { Room.inMemoryDatabaseBuilder(app, SosDatabase::class.java).build() }
+        try {
+            val keys = (0..1).map { DirectTestSigner() }
+            dbs.forEachIndexed { index, db -> SosRepository(db, keys[index]).initialize() }
+            val chats = dbs.mapIndexed { index, db -> DirectChatService(db, keys[index], File(root, "$index")) }
+            val sender = chats[0]; val receiver = chats[1]
+            sender.dao.saveRoom(DirectRoom(receiver.nodeId, "Receiver", 1))
+            val input = File(root, "offline.jpg").apply { writeBytes(ByteArray(2_400_013) { (it % 251).toByte() }) }
+            sender.send(receiver.nodeId, "offline photo", ChatAttachment(input.path, "offline.jpg", "image/jpeg", input.length()))
+            val message = sender.dao.pending(receiver.nodeId).single()
+            val wire = ArrayDeque<Triple<Int, Int, String>>()
+            var clock = 1000L
+            val links = chats.mapIndexed { index, chat -> DirectChatLink(chat,
+                { endpoint, payload -> wire.add(Triple(index, endpoint.toInt(), payload)) }, { clock }, meshEnabled = { true }) }
+            suspend fun drain(limit: Int = 1000, dropAck: Boolean = false) {
+                var count = 0
+                while (wire.isNotEmpty() && count++ < limit) {
+                    val (from, to, payload) = wire.removeFirst()
+                    if (dropAck && wireJson.decodeFromString<DirectPacket>(payload).body.type == "ACK") continue
+                    links[to].receive(from.toString(), payload)
+                }
+            }
+            fun connect() {
+                links[0].connected("1", "a".repeat(64)); links[1].connected("0", "a".repeat(64))
+            }
+            connect(); links.forEach { it.flush() }; drain()
+            links.forEach { it.flush() }; drain(limit = 50)
+            val partial = receiver.dao.message(message.id)
+            assertNotNull("Mesh support must not disable a connected file transfer", partial)
+            val savedBytes = receiver.receivedBytes(partial!!)
+            assertTrue(savedBytes in 1 until input.length())
+            assertFalse(partial.delivered)
+            // Disconnect with an in-flight offset/chunk; neither device has a Cloud account.
+            links[0].disconnected("1"); links[1].disconnected("0"); wire.clear()
+            clock += 20_000
+            connect(); links.forEach { it.flush() }; drain()
+            // Only the receiver pumps: older senders may wait for an OFFSET instead of
+            // restarting MEDIA themselves once they know a recipient supports Mesh.
+            links[1].flush(); drain(dropAck = true)
+            assertTrue(receiver.dao.message(message.id)!!.delivered)
+            assertFalse(sender.dao.message(message.id)!!.delivered)
+            assertArrayEquals(input.readBytes(), receiver.attachmentFile(partial).readBytes())
+            clock += 20_000
+            links.forEach { it.flush() }; drain()
+            assertTrue(sender.dao.pending(receiver.nodeId).isEmpty())
+            assertEquals(1, receiver.dao.count())
+            dbs.forEach { assertNull(it.dao().user()!!.cloudUid) }
+        } finally { dbs.forEach { it.close() }; root.deleteRecursively() }
+    }
+
     @Test fun fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<SOSApplication>()
         val root = File(app.cacheDir, "media-test-${UUID.randomUUID()}").apply { mkdirs() }

@@ -1,0 +1,10 @@
+
+com.sosapppro.SosStatusUiTest:..
+com.sosapppro.SosLayoutTest:...
+com.sosapppro.SosNotificationUiTest:.
+
+Time: 48.969
+
+OK (6 tests)
+
+

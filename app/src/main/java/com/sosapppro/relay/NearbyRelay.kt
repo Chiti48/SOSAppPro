@@ -164,6 +164,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 var round = 0
                 while (isActive) {
                     discovered.forEach(::requestPeer)
+                    direct.flush()
                     try {
                         if (urgent || round++ % 5 == 0) { urgent = false; flush() }
                         presence?.refresh()
@@ -179,7 +180,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         try { mesh?.processIncoming() }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notices.tryEmit("แชตที่รับไว้ยังประมวลผลไม่สำเร็จ ข้อมูลยังอยู่ในคิว") }
-                        try { mesh?.prepare() }
+                        try { mesh?.prepare(direct.nodes.value.values.toSet()) }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notices.tryEmit("ยังเตรียมไฟล์แชตไม่สำเร็จ ตรวจสอบพื้นที่เก็บข้อมูล") }
                         if (mesh != null) for ((endpoint, node) in direct.nodes.value) {
@@ -194,7 +195,6 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { notices.tryEmit("ส่งต่อยังไม่สำเร็จ ระบบจะลองใหม่") }
-                    direct.flush()
                     delay(1_000)
                 }
             }

@@ -1,9 +1,9 @@
 package com.sosapppro.chat
 
 import android.content.Intent
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +26,7 @@ import androidx.core.content.FileProvider
 import com.sosapppro.ui.*
 import kotlinx.coroutines.*
 import com.sosapppro.location.*
+import java.io.File
 
 @Composable internal fun DirectConversation(chat: DirectChatService, peer: String, name: String,
     running: Boolean, connected: Boolean, startNetwork: () -> Unit, attachments: ChatAttachments, back: () -> Unit) {
@@ -52,6 +52,7 @@ import com.sosapppro.location.*
         ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send", locationTarget = ShareTarget("nearby", peer)) { text, file ->
             withContext(Dispatchers.IO) { chat.send(peer, text, file) }
             file?.let(attachments::discard)
+            if (!running) startNetwork()
         }
     }
 }
@@ -61,6 +62,7 @@ import com.sosapppro.location.*
     val media = remember(message.payload) { message.media() }
     var error by remember(message.id) { mutableStateOf("") }
     var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
+    var viewing by remember(message.id) { mutableStateOf<File?>(null) }
     var showStatus by remember(message.id) { mutableStateOf(false) }
     val delivery = if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ"
     val backup = when {
@@ -72,12 +74,7 @@ import com.sosapppro.location.*
         if (media?.mime?.startsWith("image/") == true && (message.mine || message.delivered)) {
             image = withContext(Dispatchers.IO) {
                 runCatching {
-                    val file = chat.attachmentFile(message)
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.path, bounds)
-                    var sample = 1
-                    while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
-                    BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                    readChatImage(chat.attachmentFile(message), 1024)
                 }.getOrNull()
             }
         }
@@ -90,7 +87,8 @@ import com.sosapppro.location.*
                 if (point != null) LocationMessageCard(point, foreground) {
                     openLocationMap(context, "nearby", message.peerNodeId, if (message.mine) chat.nodeId else message.peerNodeId, point, "ตำแหน่งคู่สนทนา")
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
-                image?.let { Image(it, media?.fileName, Modifier.size(220.dp, 150.dp), contentScale = ContentScale.Fit) }
+                image?.let { Image(it, media?.fileName, Modifier.size(220.dp, 150.dp).testTag("direct-image-${message.id}")
+                    .clickable(onClickLabel = "ดูรูปภาพในแอป") { viewing = chat.attachmentFile(message) }, contentScale = ContentScale.Fit) }
                 if (media != null) {
                     if (!message.mine && !message.delivered) {
                         val received by produceState(0L, message.id, message.delivered) {
@@ -107,7 +105,7 @@ import com.sosapppro.location.*
                                 Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
                                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = NearbyBlue)
                                 if (!running) TextButton(onClick = startNetwork) { Text("เชื่อมต่อเพื่อรับต่อ") }
-                                else Text("รับต่อเมื่อมีเส้นทางเชื่อมต่อ", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                else Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -117,11 +115,14 @@ import com.sosapppro.location.*
                         try {
                             val file = chat.attachmentFile(message)
                             check(file.isFile) { "ไม่พบไฟล์ในเครื่อง" }
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, media.fileName)
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, media.mime)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "เปิดไฟล์แนบ"))
+                            if (media.mime.startsWith("image/")) viewing = file
+                            else {
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, media.fileName)
+                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, media.mime)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "เปิดไฟล์แนบ"))
+                            }
                         } catch (_: Exception) { error = "เปิดไฟล์ไม่ได้ ตรวจว่ามีแอปที่รองรับไฟล์ชนิดนี้" }
-                    }) { Text("เปิดไฟล์แนบ", color = foreground) }
+                    }) { Text(if (media.mime.startsWith("image/")) "ดูรูปภาพ" else "เปิดไฟล์แนบ", color = foreground) }
                 }
                 TextButton(onClick = { showStatus = true }, modifier = Modifier.align(Alignment.End).testTag("direct-status-${message.id}"),
                     contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = foreground)) {
@@ -140,6 +141,7 @@ import com.sosapppro.location.*
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }
+    viewing?.let { LocalImageViewer(it, media?.fileName.orEmpty()) { viewing = null } }
     if (showStatus) AlertDialog(onDismissRequest = { showStatus = false }, title = { Text("สถานะข้อความ") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("บันทึกในเครื่อง • ${chatTime(message.createdAt, "dd/MM HH:mm")}")

@@ -63,6 +63,8 @@ class DirectChatLink(private val chat: DirectChatService,
                 return true
             }
             val ack = chat.receive(packet, peer)
+            if (packet.body.type == "MEDIA" || packet.body.type == "CHUNK")
+                attempts["$endpoint/receive/${packet.body.id}"] = now()
             if (packet.body.type == "ACK" && chat.dao.message(packet.body.id)?.delivered == true)
                 attempts.remove("$endpoint/${packet.body.id}")
             if (ack != null && challenges[endpoint] == challenge) transmit(endpoint, ack.encode())
@@ -78,10 +80,23 @@ class DirectChatLink(private val chat: DirectChatService,
                     val key = "$endpoint/hello"
                     if (due(key, 5_000)) transmit(endpoint, wireJson.encodeToString(Packet("CHAT_HELLO", messageId = challenge)))
                 } else {
-                    if (meshEnabled(peer)) continue
+                    val useMesh = meshEnabled(peer)
                     for (message in chat.dao.pending(peer)) {
                         if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
+                        // Resume media directly over the authenticated Nearby link even when
+                        // this peer also supports store-and-forward. The receiver's OFFSET
+                        // comes from its durable partial file; Cloud is never involved.
+                        if (useMesh && message.media() == null) continue
                         if (due("$endpoint/${message.id}", 10_000)) transmit(endpoint, message.payload)
+                    }
+                    // Ask for the next missing bytes after reconnection even if the sender
+                    // is an older Mesh-capable build that no longer retries MEDIA directly.
+                    for (message in chat.dao.incompleteFiles(peer)) {
+                        if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
+                        if (due("$endpoint/receive/${message.id}", 10_000)) {
+                            val reply = chat.receive(wireJson.decodeFromString<DirectPacket>(message.payload), peer)
+                            if (reply != null && challenges[endpoint] == challenge) transmit(endpoint, reply.encode())
+                        }
                     }
                 }
             } catch (e: CancellationException) { throw e }

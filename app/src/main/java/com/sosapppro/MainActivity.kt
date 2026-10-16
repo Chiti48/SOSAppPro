@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity() {
             sosOpenSignal = if (notifiedSessionId == session.id) sosOpenSignal else 0,
             notifiedSosId = notifiedSosId,
             nearbyNodes = nearbyNodes,
+            connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,

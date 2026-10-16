@@ -49,12 +49,15 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
     suspend fun outgoing(peer: String): List<MeshPacket> = dao.outgoing(nodeId, peer, now()).map {
         wireJson.decodeFromString<MeshPacket>(it.payload).copy(hops = it.hops - 1)
     }
-    suspend fun prepare() = lock.withLock {
+    suspend fun prepare(directPeers: Set<String> = emptySet()) = lock.withLock {
         db.withTransaction { dao.expire(now()); dao.releaseDelivered(); dao.expireProgress(now()); dao.pruneReceipts() }
         // Queue the complete file in bounded batches, so a carrier can leave before the recipient is online.
         var budget = 16
         for (message in direct.dao.pendingMesh()) {
             try {
+            // Connected recipients can resume files with OFFSETs without building hundreds
+            // of encrypted carrier frames. Fall back to Mesh as soon as they disconnect.
+            if (message.peerNodeId in directPeers && message.media() != null) continue
             val key = db.nearbyDao().node(message.peerNodeId)?.encryptionKey?.takeIf { it.isNotEmpty() } ?: continue
             val manifest = wireJson.decodeFromString<DirectPacket>(message.payload)
             val source = "${message.id}/manifest"

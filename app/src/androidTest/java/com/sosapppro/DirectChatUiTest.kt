@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sosapppro.chat.*
 import com.sosapppro.data.*
+import com.sosapppro.domain.wireJson
 import com.sosapppro.ui.*
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -23,6 +24,64 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class DirectChatUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Test fun partialOfflinePhotoBecomesTappableAndOpensInsideTheApp() {
+        val context = ApplicationProvider.getApplicationContext<SOSApplication>()
+        val dbs = (0..1).map { Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build() }
+        val root = File(context.cacheDir, "image-viewer-${java.util.UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val keys = (0..1).map { DirectTestSigner() }
+            val chats = dbs.mapIndexed { index, db -> DirectChatService(db, keys[index], File(root, "$index")) }
+            val sender = chats[0]; val receiver = chats[1]
+            val photo = File(root, "photo.png")
+            Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply {
+                val random = java.util.Random(7)
+                setPixels(IntArray(400 * 300) { 0xff000000.toInt() or random.nextInt(0xffffff) }, 0, 400, 0, 0, 400, 300)
+                photo.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }; recycle()
+            }
+            val message = runBlocking {
+                dbs.forEachIndexed { index, db -> SosRepository(db, keys[index]).initialize() }
+                sender.dao.saveRoom(DirectRoom(receiver.nodeId, "Receiver", 1))
+                sender.send(receiver.nodeId, "ภาพออฟไลน์", ChatAttachment(photo.path, photo.name, "image/png", photo.length()))
+                sender.dao.pending(receiver.nodeId).single()
+            }
+            var response = runBlocking {
+                val offset = receiver.receive(wireJson.decodeFromString<DirectPacket>(message.payload), sender.nodeId)!!
+                receiver.receive(sender.nextChunk(offset, receiver.nodeId)!!, sender.nodeId)!!
+            }
+            var networkRequests = 0
+            compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
+            compose.setContent { SosTheme {
+                ChatScreen(context.graph.chat, null, receiver, sender.nodeId, running = false,
+                    startNetwork = { networkRequests++ })
+            } }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("รับไฟล์แล้ว", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("direct-image-${message.id}").assertDoesNotExist()
+            compose.onNodeWithText("เชื่อมต่อเพื่อรับต่อ").performClick()
+            assertEquals(1, networkRequests)
+            runBlocking {
+                while (response.body.type == "OFFSET") response = receiver.receive(sender.nextChunk(response, receiver.nodeId)!!, sender.nodeId)!!
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("direct-image-${message.id}").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("direct-image-${message.id}").performClick()
+            compose.onNodeWithTag("image-viewer").assertIsDisplayed()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("image-viewer-content").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("ขยายรูปภาพ").performClick()
+            compose.onNodeWithText("150%").assertIsDisplayed()
+            val output = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+            if (output != null) File(output, "offline-image-viewer.png").apply { parentFile!!.mkdirs() }.outputStream().use {
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithTag("image-viewer").assertDoesNotExist()
+            compose.onNodeWithText("ดูรูปภาพ").performClick()
+            compose.onNodeWithTag("image-viewer-close").performClick()
+            compose.onNodeWithTag("direct-input").performTextInput("ได้รับรูปแล้ว")
+            compose.onNodeWithTag("direct-send").performClick()
+            compose.waitUntil(5_000) { networkRequests == 2 }
+            assertNull(runBlocking { dbs[1].dao().user()!!.cloudUid })
+        } finally { dbs.forEach { it.close() }; root.deleteRecursively() }
+    }
+
     @Test fun tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin() {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

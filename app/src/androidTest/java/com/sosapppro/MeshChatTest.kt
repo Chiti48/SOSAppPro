@@ -49,6 +49,9 @@ class MeshChatTest {
             val input = File(root, "photo.png").apply { writeBytes(ByteArray(90_001) { (it % 251).toByte() }) }
             a.send(c.nodeId, "ภาพออฟไลน์", ChatAttachment(input.path, "photo.png", "image/png", input.length()))
             val pending = a.dao.pending(c.nodeId)
+            meshes[0].prepare(setOf(c.nodeId))
+            assertNull(meshes[0].dao.source("${pending.single { it.media() != null }.id}/manifest"))
+            // Recipient disconnects: the same pending photo must now be queued for a carrier.
             meshes[0].prepare()
             val frames = meshes[0].outgoing(signers[1].nodeId)
             assertTrue(frames.size > 3)
