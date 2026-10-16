@@ -1,0 +1,14 @@
+
+com.sosapppro.UiFlowTest:.
+com.sosapppro.SosLayoutTest:...
+com.sosapppro.TabNavigationUiTest:.
+com.sosapppro.DirectChatUiTest:.
+com.sosapppro.UnifiedChatUiTest:.
+com.sosapppro.ChatLayoutTest:.
+com.sosapppro.SettingsUiTest:.
+
+Time: 47.163
+
+OK (9 tests)
+
+

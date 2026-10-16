@@ -26,7 +26,7 @@ import java.io.File
 class SosLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {})
-    private fun render(fontScale: Float) {
+    private fun render(fontScale: Float, ownedHistory: Boolean = false) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             it.setTurnScreenOn(true)
@@ -38,7 +38,7 @@ class SosLayoutTest {
             localUuid = java.util.UUID.randomUUID().toString(), authorName = "Hello World", text = "ช่วยด้วยยยย",
             revision = 2, createdAt = now, updatedAt = now, expiresAt = now + DAY_MS, active = false)
         val closed = MessageEntity(body.id, body.originNodeId, body.revision, wireJson.encodeToString(signer.sign(body)),
-            false, false, false, now, now, body.expiresAt, 7)
+            ownedHistory, false, false, now, now, body.expiresAt, 7)
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
@@ -94,5 +94,17 @@ class SosLayoutTest {
         screenshot("07-settings-large-text")
         compose.onNodeWithContentDescription("ตั้งค่า การแจ้งเตือน").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("SOSAppPro ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun closedRequestsOnlyAppearInHistoryAndSosTabDoesNotSubmit() {
+        render(1f, ownedHistory = true)
+        compose.onNodeWithTag("nav-1").performClick()
+        compose.onNodeWithText("ปิดคำขอแล้ว").assertDoesNotExist()
+        compose.onNodeWithTag("sos-history-1").performScrollTo().performClick()
+        compose.onNodeWithText("ปิดคำขอแล้ว").performScrollTo().assertIsDisplayed()
+        screenshot("09-sos-history")
+        compose.onNodeWithTag("sos-history-0").performScrollTo().performClick()
+        compose.onNodeWithText("ปิดคำขอแล้ว").assertDoesNotExist()
+        compose.onNodeWithTag("save-sos").performScrollTo().assertIsNotEnabled()
     }
 }

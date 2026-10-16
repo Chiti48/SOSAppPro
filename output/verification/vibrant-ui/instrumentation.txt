@@ -1,0 +1,26 @@
+
+com.sosapppro.SosLayoutTest:...
+com.sosapppro.TabNavigationUiTest:.
+com.sosapppro.DirectChatUiTest:.
+com.sosapppro.UnifiedChatUiTest:.
+com.sosapppro.UiFlowTest:
+Error in profileFormWritesRoomAndSosQueuesWithoutCloudSignIn(com.sosapppro.UiFlowTest):
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:755)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+	at com.sosapppro.UiFlowTest.profileFormWritesRoomAndSosQueuesWithoutCloudSignIn(UiFlowTest.kt:34)
+
+com.sosapppro.SettingsUiTest:.
+
+Time: 59.699
+There was 1 failure:
+1) profileFormWritesRoomAndSosQueuesWithoutCloudSignIn(com.sosapppro.UiFlowTest)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:755)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+	at com.sosapppro.UiFlowTest.profileFormWritesRoomAndSosQueuesWithoutCloudSignIn(UiFlowTest.kt:34)
+
+FAILURES!!!
+Tests run: 8,  Failures: 1
+
+

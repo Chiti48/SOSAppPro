@@ -14,14 +14,23 @@ import com.sosapppro.R
 
 val Ink = Color(0xFF142D40)
 val Muted = Color(0xFF566C7B)
-val Teal = Color(0xFF087F79)
-val TealSoft = Color(0xFFE5F4EF)
-val Canvas = Color(0xFFF3F6F8)
+val NearbyBlue = Color(0xFF0066FF)
+val BlueInk = Color(0xFF0052CC)
+val BlueSoft = Color(0xFFEBF3FF)
+// Compatibility names for existing controls; semantic statuses use their own tokens.
+val Teal = NearbyBlue
+val TealSoft = BlueSoft
+val Canvas = Color(0xFFF4F7FA)
 val Line = Color(0xFFE0E8ED)
-val SosRed = Color(0xFFBF3446)
-val RedSoft = Color(0xFFFFEEF0)
-val Amber = Color(0xFF815300)
-val AmberSoft = Color(0xFFFFF3D9)
+val Coral = Color(0xFFFF2E4C)
+val SosRed = Color(0xFFD7193F)
+val RedSoft = Color(0xFFFFF0F2)
+val ReadyGreen = Color(0xFF00C853)
+val SafeGreen = Color(0xFF007A35)
+val GreenSoft = Color(0xFFE8FAF0)
+val WarningOrange = Color(0xFFFF9100)
+val Amber = Color(0xFF945000)
+val AmberSoft = Color(0xFFFFF8EB)
 
 @OptIn(ExperimentalTextApi::class)
 private val ThaiFont = FontFamily(
@@ -36,8 +45,8 @@ private fun type(size: Int, height: Int, weight: FontWeight = FontWeight.Normal)
 @Composable fun SosTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Teal, onPrimary = Color.White, primaryContainer = TealSoft, onPrimaryContainer = Teal,
-            secondary = Ink, onSecondary = Color.White, secondaryContainer = TealSoft, onSecondaryContainer = Teal,
+            primary = Teal, onPrimary = Color.White, primaryContainer = TealSoft, onPrimaryContainer = BlueInk,
+            secondary = Ink, onSecondary = Color.White, secondaryContainer = TealSoft, onSecondaryContainer = BlueInk,
             background = Canvas, onBackground = Ink, surface = Color.White, onSurface = Ink,
             surfaceVariant = Canvas, onSurfaceVariant = Muted, outline = Color(0xFF8296A3), outlineVariant = Line,
             error = SosRed, onError = Color.White, errorContainer = RedSoft, onErrorContainer = SosRed,

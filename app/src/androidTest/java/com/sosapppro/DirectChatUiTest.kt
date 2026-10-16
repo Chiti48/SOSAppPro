@@ -62,7 +62,14 @@ class DirectChatUiTest {
             compose.onNodeWithTag("direct-input").assertIsDisplayed().performTextInput("กำลังไปช่วย อยู่ตรงไหนครับ")
             compose.onNodeWithTag("direct-send").performClick()
             compose.waitUntil(5000) { runBlocking { service.dao.pending(remoteSigner.nodeId).size == 1 } }
+            compose.onNodeWithContentDescription("รอส่งถึงอุปกรณ์ผู้รับ").assertExists()
+            val pending = runBlocking { service.dao.pending(remoteSigner.nodeId).single() }
+            // A cloud backup must never imply delivery to the recipient.
+            runBlocking { service.dao.backupAck(pending.id, pending.payload) }
+            compose.onNodeWithTag("direct-status-${pending.id}").performClick()
             compose.onNodeWithText("รอส่งถึงอุปกรณ์ผู้รับ").assertIsDisplayed()
+            compose.onNodeWithText("สำรอง Cloud แล้ว").assertIsDisplayed()
+            compose.onNodeWithText("ปิด").performClick()
             compose.waitUntil(5_000) {
                 compose.onNodeWithTag("direct-input").fetchSemanticsNode().config[
                     androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isEmpty()

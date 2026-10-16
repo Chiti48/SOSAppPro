@@ -3,6 +3,7 @@ package com.sosapppro.chat
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -40,9 +41,24 @@ internal fun chatTime(time: Long, pattern: String = "HH:mm") =
 internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 1024).coerceAtLeast(1)} KB"
     else String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
 
-@Composable internal fun ChatAvatar(title: String, small: Boolean = false) {
-    Box(Modifier.size(if (small) 40.dp else 52.dp).background(TealSoft, RoundedCornerShape(if (small) 14.dp else 18.dp)), contentAlignment = Alignment.Center) {
-        Text(title.trim().take(1).ifEmpty { "ค" }, color = Teal,
+@Composable internal fun NearbyBanner(running: Boolean, connected: Int, startNetwork: () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), color = BlueSoft, shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.WifiTethering, null, tint = NearbyBlue)
+            Column(Modifier.weight(1f)) {
+                Text(if (running) "เครือข่ายใกล้ตัวเปิดอยู่" else "แชตได้แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.titleSmall, color = BlueInk)
+                Text(if (running) "เชื่อมต่อตรง $connected เครื่อง" else "เปิดทั้งสองเครื่องเพื่อค้นหาและเชื่อมต่อ", style = MaterialTheme.typography.bodySmall, color = Ink)
+            }
+            if (!running) Button(onClick = startNetwork) { Text("เปิด", maxLines = 1) }
+        }
+    }
+}
+
+@Composable internal fun ChatAvatar(title: String, small: Boolean = false, connectionColor: Color? = null) {
+    Box(Modifier.size(if (small) 40.dp else 52.dp)
+        .then(if (connectionColor != null) Modifier.border(2.dp, connectionColor, CircleShape) else Modifier)
+        .padding(4.dp).background(BlueSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Text(title.trim().take(1).ifEmpty { "ค" }, color = BlueInk,
             style = if (small) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
     }
 }
@@ -86,7 +102,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 @Composable internal fun ChatMessageBubble(message: ChatMessageEntity, mine: Boolean, service: ChatService, enabled: Boolean, onOpen: () -> Unit) {
     val mapContext = androidx.compose.ui.platform.LocalContext.current
     val foreground = if (mine) Color.White else Ink
-    val secondary = if (mine) Color(0xFFD4F0EC) else Muted
+    val secondary = if (mine) Color.White else Muted
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!mine) Text(message.senderName, Modifier.padding(start = 12.dp), color = Muted, style = MaterialTheme.typography.labelMedium)

@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,9 +21,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.sosapppro.ui.Teal
+import com.sosapppro.ui.*
 import kotlinx.coroutines.*
 import com.sosapppro.location.*
 
@@ -37,14 +40,14 @@ import com.sosapppro.location.*
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = back) { Text("‹ กลับ") }
-            ChatAvatar(name, small = true)
+            ChatAvatar(name, small = true, connectionColor = if (connected) NearbyBlue else Muted)
             Text(name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
         Text(if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • ส่งผ่านตัวกลางได้เมื่อมีเส้นทาง", style = MaterialTheme.typography.bodySmall)
-        if (!running) TextButton(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
+        if (!running) NearbyBanner(false, 0, startNetwork)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }, state = scroll,
             verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(messages, key = { it.id }) { DirectBubble(it, chat) }
+            items(messages, key = { it.id }) { DirectBubble(it, chat, running, startNetwork) }
         }
         ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send", locationTarget = ShareTarget("nearby", peer)) { text, file ->
             withContext(Dispatchers.IO) { chat.send(peer, text, file) }
@@ -53,11 +56,18 @@ import com.sosapppro.location.*
     }
 }
 
-@Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService) {
+@Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService, running: Boolean, startNetwork: () -> Unit) {
     val context = LocalContext.current
     val media = remember(message.payload) { message.media() }
     var error by remember(message.id) { mutableStateOf("") }
     var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
+    var showStatus by remember(message.id) { mutableStateOf(false) }
+    val delivery = if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ"
+    val backup = when {
+        message.cloudSynced -> "สำรอง Cloud แล้ว"
+        message.cloudError.isNotEmpty() -> "สำรองไม่สำเร็จ • กดลองซิงก์ใหม่ที่หน้าคิวซิงก์"
+        else -> "รอสำรองเมื่อออนไลน์และลงชื่อเข้าใช้"
+    }
     LaunchedEffect(message.id, message.delivered) {
         if (media?.mime?.startsWith("image/") == true && (message.mine || message.delivered)) {
             image = withContext(Dispatchers.IO) {
@@ -82,6 +92,25 @@ import com.sosapppro.location.*
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
                 image?.let { Image(it, media?.fileName, Modifier.size(220.dp, 150.dp), contentScale = ContentScale.Fit) }
                 if (media != null) {
+                    if (!message.mine && !message.delivered) {
+                        val received by produceState(0L, message.id, message.delivered) {
+                            while (true) {
+                                value = withContext(Dispatchers.IO) { chat.receivedBytes(message) }
+                                delay(750)
+                            }
+                        }
+                        val progress = if (media.bytes > 0) (received.toFloat() / media.bytes).coerceIn(0f, 1f) else 0f
+                        Surface(color = BlueSoft, shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.widthIn(max = 240.dp).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(if (media.mime.startsWith("image/")) Icons.Outlined.Image else Icons.Outlined.Description,
+                                    null, tint = NearbyBlue, modifier = Modifier.size(38.dp))
+                                Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
+                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = NearbyBlue)
+                                if (!running) TextButton(onClick = startNetwork) { Text("เชื่อมต่อเพื่อรับต่อ") }
+                                else Text("รับต่อเมื่อมีเส้นทางเชื่อมต่อ", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     Text(media.fileName, color = foreground, style = MaterialTheme.typography.labelMedium)
                     Text(attachmentSize(media.bytes), color = foreground, style = MaterialTheme.typography.labelSmall)
                     if (message.mine || message.delivered) TextButton(onClick = {
@@ -93,18 +122,29 @@ import com.sosapppro.location.*
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "เปิดไฟล์แนบ"))
                         } catch (_: Exception) { error = "เปิดไฟล์ไม่ได้ ตรวจว่ามีแอปที่รองรับไฟล์ชนิดนี้" }
                     }) { Text("เปิดไฟล์แนบ", color = foreground) }
-                    else Text("กำลังรับไฟล์ • กลับมาเชื่อมต่อเพื่อรับต่อ", color = foreground, style = MaterialTheme.typography.labelSmall)
                 }
-                Text(chatTime(message.createdAt), color = foreground, style = MaterialTheme.typography.labelSmall)
-                if (message.mine) Text(if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ",
-                    color = foreground, style = MaterialTheme.typography.labelSmall)
-                Text(when {
-                    message.cloudSynced -> "สำรอง Cloud แล้ว"
-                    message.cloudError.isNotEmpty() -> "สำรองไม่สำเร็จ • กดลองซิงก์ใหม่ที่หน้าภาพรวม"
-                    else -> "รอสำรองเมื่อออนไลน์และลงชื่อเข้าใช้"
-                }, color = foreground, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = { showStatus = true }, modifier = Modifier.align(Alignment.End).testTag("direct-status-${message.id}"),
+                    contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = foreground)) {
+                    Text(chatTime(message.createdAt), style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.width(8.dp))
+                    if (message.mine) {
+                        Icon(if (message.delivered) Icons.Outlined.Done else Icons.Outlined.Schedule,
+                            delivery, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Icon(if (message.cloudSynced) Icons.Outlined.CloudDone else if (message.cloudError.isNotEmpty()) Icons.Outlined.ErrorOutline else Icons.Outlined.CloudUpload,
+                        backup, Modifier.size(18.dp))
+                }
+                if (message.cloudError.isNotEmpty()) Text("สำรองไม่สำเร็จ • แตะสถานะเพื่อดูรายละเอียด", color = foreground, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }
+    if (showStatus) AlertDialog(onDismissRequest = { showStatus = false }, title = { Text("สถานะข้อความ") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("บันทึกในเครื่อง • ${chatTime(message.createdAt, "dd/MM HH:mm")}")
+            if (message.mine) Text(delivery)
+            Text(backup)
+            Text("การสำรอง Cloud ไม่ได้ยืนยันว่าผู้รับอ่านแล้ว", style = MaterialTheme.typography.bodySmall)
+        } }, confirmButton = { TextButton(onClick = { showStatus = false }) { Text("ปิด") } })
 }

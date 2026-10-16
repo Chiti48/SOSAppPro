@@ -127,7 +127,7 @@ import kotlinx.coroutines.launch
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("สร้างห้อง") }
                 OutlinedButton(onClick = { dialog = "เข้าร่วมด้วยรหัส"; input = "" }, enabled = !busy && uid != null, modifier = Modifier.testTag("chat-join")) { Text("เข้าร่วมด้วยรหัส") }
             }
-            if (direct != null && !running) TextButton(onClick = startNetwork) { Text("เปิดเครือข่ายใกล้ตัว") }
+            if (direct != null) NearbyBanner(running, connectedNodes.size, startNetwork)
             val visible = rooms.filter { r ->
                 val roomMessages = messages.filter { it.roomId == r.id }
                 (filter != "ยังไม่อ่าน" || roomMessages.any { !it.seen }) &&
@@ -146,9 +146,10 @@ import kotlinx.coroutines.launch
                     if (entry.third) {
                         val r = nearbyVisible.first { "nearby:" + it.nodeId == entry.first }
                         val history = directMessages.filter { it.peerNodeId == r.nodeId }
-                        Card(onClick = { roomId = null; selectDirect(r.nodeId); focus.clearFocus() }, modifier = Modifier.fillMaxWidth().testTag("direct-room-${r.nodeId}")) {
+                        Card(onClick = { roomId = null; selectDirect(r.nodeId); focus.clearFocus() }, modifier = Modifier.fillMaxWidth().testTag("direct-room-${r.nodeId}"),
+                            colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
                             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                ChatAvatar(r.name)
+                                ChatAvatar(r.name, connectionColor = if (r.nodeId in connectedNodes) NearbyBlue else Muted)
                                 Column(Modifier.weight(1f)) {
                                     Text(r.name, style = MaterialTheme.typography.titleMedium)
                                     Text(history.lastOrNull()?.let { locationPreview(it.text).ifBlank { it.media()?.fileName ?: "ไฟล์แนบ" } } ?: "เริ่มสนทนา", maxLines = 1, overflow = TextOverflow.Ellipsis)

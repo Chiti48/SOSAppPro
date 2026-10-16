@@ -37,13 +37,13 @@ class TabNavigationUiTest {
         compose.onNodeWithTag("nav-0").assertIsSelected()
         content.performTouchInput { swipeUp() }
         compose.onNodeWithTag("nav-0").assertIsSelected()
-        for (page in 1..4) {
+        for (page in listOf(4, 1, 2, 3)) {
             content.performTouchInput { swipeLeft() }
             compose.onNodeWithTag("nav-$page").assertIsSelected()
         }
         content.performTouchInput { swipeLeft() }
-        compose.onNodeWithTag("nav-4").assertIsSelected()
-        for (page in 3 downTo 0) {
+        compose.onNodeWithTag("nav-3").assertIsSelected()
+        for (page in listOf(2, 1, 4, 0)) {
             content.performTouchInput { swipeRight() }
             compose.onNodeWithTag("nav-$page").assertIsSelected()
         }
