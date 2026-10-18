@@ -79,16 +79,19 @@ interface SosDao {
     @Query("SELECT COUNT(*) FROM peer_receipts WHERE messageId = :id AND revision = :revision AND peerId = :peer") suspend fun hasReceipt(id: String, revision: Long, peer: String): Int
     @Query("SELECT * FROM messages m WHERE hops > 0 AND expiresAt > :now AND NOT EXISTS (SELECT 1 FROM peer_receipts r WHERE r.messageId = m.id AND r.revision = m.revision AND r.peerId = :peer) ORDER BY active DESC, updatedAt DESC LIMIT 100") suspend fun relayCandidates(now: Long, peer: String): List<MessageEntity>
     @Query("SELECT COUNT(*) FROM messages") suspend fun messageCount(): Int
+    @Query("SELECT * FROM messages WHERE mine = 0 AND active = 1 AND deleted = 0 AND expiresAt > :now")
+    suspend fun pushSubscriptions(now: Long): List<MessageEntity>
     // A tombstone retains signed IDs/revisions to prevent replay. No automatic destructive TTL for SOS.
 }
 
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
     ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class, NearbyNode::class,
-    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class], version = 4, exportSchema = true)
+    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class], version = 5, exportSchema = true)
 abstract class SosDatabase : RoomDatabase() {
     abstract fun dao(): SosDao
     abstract fun chatDao(): ChatDao
     abstract fun directDao(): DirectDao
     abstract fun nearbyDao(): NearbyDao
     abstract fun meshDao(): MeshDao
+    abstract fun rescueDao(): RescueDao
 }

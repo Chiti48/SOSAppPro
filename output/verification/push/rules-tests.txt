@@ -1,0 +1,224 @@
+[2026-10-17T12:05:16.834Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152b0 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L125:24 for 'update' @ L125, false for 'update' @ L150, false for 'update' @ L125, false for 'update' @ L150
+✔ single-use invitation, member query and message read/write (2957.7941ms)
+[2026-10-17T12:05:17.164Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152b7 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L121:24 for 'create' @ L121, false for 'create' @ L150, evaluation error at L125:24 for 'update' @ L125, false for 'update' @ L150, false for 'create' @ L121, false for 'create' @ L150
+[2026-10-17T12:05:17.238Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152b9 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L125:24 for 'update' @ L125, false for 'update' @ L150, false for 'update' @ L125, false for 'update' @ L150
+[2026-10-17T12:05:17.269Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152ba error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L125:24 for 'update' @ L125, false for 'update' @ L150, false for 'update' @ L125, false for 'update' @ L150
+[2026-10-17T12:05:17.300Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152bb error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L125:24 for 'update' @ L125, false for 'update' @ L150, false for 'update' @ L125, false for 'update' @ L150
+[2026-10-17T12:05:17.360Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152bd error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.386Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152be error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.415Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152bf error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.451Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c0 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.487Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c1 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.519Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c2 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.553Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c3 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:17.611Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c5 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L147, false for 'update' @ L150
+[2026-10-17T12:05:17.632Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152c6 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L147, false for 'delete' @ L150
+✔ reject forged ownership, membership changes, content edits and invalid schema (518.0409ms)
+✔ private attachments: allowed types, immutable bytes, no cross-room reads (1164.6412ms)
+[2026-10-17T12:05:18.986Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152cd error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L147, false for 'update' @ L150
+[2026-10-17T12:05:19.117Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152cf error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L147, false for 'update' @ L150
+[2026-10-17T12:05:19.247Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152d1 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L147, false for 'update' @ L150
+[2026-10-17T12:05:19.373Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152d3 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L147, false for 'update' @ L150
+[2026-10-17T12:05:19.425Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152d4 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:19.472Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152d5 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+[2026-10-17T12:05:19.519Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x46c152d6 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L146:26 for 'create' @ L146, false for 'create' @ L150, false for 'update' @ L147, false for 'update' @ L150, false for 'create' @ L146, false for 'create' @ L150
+✔ video, voice, contact and office files preserve membership and immutable access (722.5842ms)
+[2026-10-17T12:05:20.338Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed271 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L60, false for 'delete' @ L150
+✔ profile create/read/update/tombstone/restore (443.3312ms)
+[2026-10-17T12:05:20.442Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed275 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L57, false for 'create' @ L150, false for 'update' @ L58, false for 'update' @ L150
+[2026-10-17T12:05:20.488Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed277 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L57, false for 'create' @ L150, false for 'update' @ L58, false for 'update' @ L150
+✔ anonymous and cross-account access denied (147.6464ms)
+[2026-10-17T12:05:20.544Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed278 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+[2026-10-17T12:05:20.589Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed279 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+[2026-10-17T12:05:20.626Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+[2026-10-17T12:05:20.655Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+[2026-10-17T12:05:20.684Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27c error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+[2026-10-17T12:05:20.714Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L57:24 for 'create' @ L57, false for 'create' @ L150, evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'create' @ L57, false for 'create' @ L150
+✔ reject privilege injection, oversize, invalid type and forged ownership (225.7648ms)
+[2026-10-17T12:05:20.759Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'update' @ L58, false for 'update' @ L150
+[2026-10-17T12:05:20.782Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed27f error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'update' @ L58, false for 'update' @ L150
+[2026-10-17T12:05:20.800Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed280 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'update' @ L58, false for 'update' @ L150
+[2026-10-17T12:05:20.817Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed281 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L58:24 for 'update' @ L58, false for 'update' @ L150, false for 'update' @ L58, false for 'update' @ L150
+✔ immutable identity, timestamp, and monotonic revisions (102.8753ms)
+[2026-10-17T12:05:20.929Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed282 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'update' @ L97, false for 'update' @ L150
+[2026-10-17T12:05:20.949Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed284 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'update' @ L97, false for 'update' @ L150
+[2026-10-17T12:05:20.967Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed285 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L101, false for 'delete' @ L150
+✔ SOS CRUD and cancellation cannot be resurrected (149.0212ms)
+[2026-10-17T12:05:21.004Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed286 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, Null value error. for 'create' @ L96, false for 'create' @ L150
+[2026-10-17T12:05:21.027Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed287 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'create' @ L96, false for 'create' @ L150
+[2026-10-17T12:05:21.051Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed288 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'create' @ L96, false for 'create' @ L150
+[2026-10-17T12:05:21.062Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed289 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'create' @ L96, false for 'create' @ L150
+[2026-10-17T12:05:21.073Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed28a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'create' @ L96, false for 'create' @ L150
+[2026-10-17T12:05:21.085Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x153ed28b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L96:26 for 'create' @ L96, false for 'create' @ L150, evaluation error at L97:26 for 'update' @ L97, false for 'update' @ L150, false for 'create' @ L96, false for 'create' @ L150
+✔ SOS requires owned registered device and bounded payload (150.5144ms)
+[2026-10-17T12:05:22.079Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c4f error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.086Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c50 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L84, false for 'delete' @ L150
+[2026-10-17T12:05:22.139Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c52 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.152Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c53 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L84, false for 'delete' @ L150
+[2026-10-17T12:05:22.185Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c54 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.202Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c55 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.222Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c56 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.241Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c57 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.263Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c58 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'update' @ L84, false for 'update' @ L150
+[2026-10-17T12:05:22.291Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c59 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L84, false for 'delete' @ L150
+✔ private immutable owner backup and owner list query (826.646ms)
+[2026-10-17T12:05:22.325Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c5a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, Null value error. for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.359Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c5c error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.380Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c5d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.407Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c5e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.435Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c5f error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.454Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c60 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.475Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c61 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.498Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c62 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.517Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c63 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.545Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c64 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.575Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c65 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.599Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c66 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.618Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c67 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.638Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c68 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.658Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c69 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.680Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.700Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.719Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6c error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.745Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.767Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.786Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c6f error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.809Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c70 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.827Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c71 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.851Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c72 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.877Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c73 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.901Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c74 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.919Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c75 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.935Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c76 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.952Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c77 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L83:26 for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150, false for 'create' @ L83, false for 'create' @ L150
+[2026-10-17T12:05:22.970Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x17ba5c78 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L83, false for 'create' @ L150, false for 'update' @ L84, false for 'update' @ L150
+✔ reject missing parent, forged identity, types, bounds, omitted fields, extra fields and foreign file paths (678.3039ms)
+✔ attachment bytes and metadata are private, immutable and bounded (878.8472ms)
+[2026-10-17T12:05:24.483Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e66a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L17, false for 'create' @ L150, false for 'update' @ L17, false for 'update' @ L150
+[2026-10-17T12:05:24.503Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e66b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L16, false for 'delete' @ L150
+[2026-10-17T12:05:24.583Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e66d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L17, false for 'create' @ L150, false for 'update' @ L17, false for 'update' @ L150
+[2026-10-17T12:05:24.610Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e66e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'delete' @ L16, false for 'delete' @ L150
+✔ only token owner can register, refresh, read or delete (424.3415ms)
+[2026-10-17T12:05:24.653Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e670 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L17, false for 'create' @ L150, false for 'update' @ L17, false for 'update' @ L150
+[2026-10-17T12:05:24.676Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e671 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L17:32 for 'create' @ L17, false for 'create' @ L150, evaluation error at L17:32 for 'update' @ L17, false for 'update' @ L150, false for 'create' @ L17, false for 'create' @ L150
+[2026-10-17T12:05:24.695Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e672 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L17:32 for 'create' @ L17, false for 'create' @ L150, evaluation error at L17:32 for 'update' @ L17, false for 'update' @ L150, false for 'create' @ L17, false for 'create' @ L150
+[2026-10-17T12:05:24.715Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e673 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L17, false for 'create' @ L150, false for 'update' @ L17, false for 'update' @ L150
+[2026-10-17T12:05:24.733Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e674 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L17, false for 'create' @ L150, false for 'update' @ L17, false for 'update' @ L150
+[2026-10-17T12:05:24.772Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e676 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L17:32 for 'update' @ L17, false for 'update' @ L150, false for 'update' @ L17, false for 'update' @ L150
+✔ reject missing fields, extra fields, invalid token IDs and stale timestamp (142.5867ms)
+[2026-10-17T12:05:24.840Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e679 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L32, false for 'create' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:24.912Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e67b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L32, false for 'create' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:24.930Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e67c error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L32:32 for 'create' @ L32, false for 'create' @ L150, evaluation error at L32:32 for 'update' @ L32, false for 'update' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:24.953Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e67d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L32:32 for 'create' @ L32, false for 'create' @ L150, evaluation error at L32:32 for 'update' @ L32, false for 'update' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:24.971Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e67e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L32:32 for 'create' @ L32, false for 'create' @ L150, evaluation error at L32:32 for 'update' @ L32, false for 'update' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:24.990Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e67f error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L32:32 for 'create' @ L32, false for 'create' @ L150, evaluation error at L32:32 for 'update' @ L32, false for 'update' @ L150, false for 'update' @ L32, false for 'update' @ L150
+[2026-10-17T12:05:25.007Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x72d6e680 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L32:32 for 'create' @ L32, false for 'create' @ L150, evaluation error at L32:32 for 'update' @ L32, false for 'update' @ L150, false for 'update' @ L32, false for 'update' @ L150
+✔ SOS subscription proof is private, owner scoped and strictly bounded (251.3885ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11425.4823

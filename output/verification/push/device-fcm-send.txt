@@ -1,0 +1,2 @@
+Physical device token registration confirmed in production Firestore.
+FCM self-test accepted: projects/sosapp-8a3ef/messages/0:1792255812716931%17e399dd17e399dd

@@ -1,0 +1,8 @@
+
+com.sosapppro.CloudChatNotificationUiTest:.
+
+Time: 9.208
+
+OK (1 test)
+
+

@@ -11,10 +11,10 @@ import kotlin.coroutines.resume
 
 /** Called only after location permission. GPS works without Wi-Fi/cellular, but may take time. */
 @SuppressLint("MissingPermission")
-suspend fun LocationManager.freshGps(): Fix? = suspendCancellableCoroutine { continuation ->
+suspend fun LocationManager.freshGps(notBefore: Long = 0L): Fix? = suspendCancellableCoroutine { continuation ->
     val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            if (!location.hasAccuracy()) return
+            if (!location.hasAccuracy() || location.time < notBefore) return
             removeUpdates(this)
             if (continuation.isActive) continuation.resume(Fix(location.latitude, location.longitude, location.accuracy, location.time))
         }

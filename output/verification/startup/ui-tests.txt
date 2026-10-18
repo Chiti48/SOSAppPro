@@ -1,0 +1,10 @@
+
+com.sosapppro.AppStartupUiTest:..
+com.sosapppro.SosHeroUiTest:.....
+com.sosapppro.OffgridFlowUiTest:.
+
+Time: 65.248
+
+OK (8 tests)
+
+

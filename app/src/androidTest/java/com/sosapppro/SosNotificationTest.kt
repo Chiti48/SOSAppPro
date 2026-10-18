@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sosapppro.data.*
 import com.sosapppro.domain.*
 import com.sosapppro.relay.SosNotifications
+import com.sosapppro.chat.signDirect
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -55,10 +56,12 @@ class SosNotificationTest {
             assertEquals(1, callbackCount)
             val moved = original.copy(revision = 2, latitude = 13.0, longitude = 100.0, accuracy = 5f, capturedAt = time)
             assertTrue(repo.receive(sender.sign(moved), 6))
-            assertTrue(active().isEmpty())
+            withTimeout(5_000) { while (active().isEmpty()) delay(50) }
+            assertEquals(0, active().single().notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+            assertTrue(active().single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("อัปเดต"))
             val edited = moved.copy(revision = 3, text = "Synthetic SOS updated")
             assertTrue(repo.receive(sender.sign(edited), 6))
-            withTimeout(5_000) { while (active().isEmpty()) delay(50) }
+            withTimeout(5_000) { while (active().singleOrNull()?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString() != edited.text) delay(50) }
             assertEquals(edited.text, active().single().notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
             assertFalse(repo.receive(signedOriginal, 7))
             assertTrue(repo.receive(sender.sign(edited.copy(revision = 4, active = false)), 6))
@@ -114,6 +117,16 @@ class SosNotificationPermissionTest {
             assertTrue(repo.receive(packet, 7))
             assertEquals(body.text, repo.dao.message(body.id)!!.signed().body.text)
             assertTrue(manager.activeNotifications.none { it.tag == "sos:$namespace:${body.id}" })
+            val chatNotifications = com.sosapppro.chat.ChatNotifications(context, namespace)
+            val recipient = DirectTestSigner()
+            SosRepository(db, recipient).initialize()
+            val chat = com.sosapppro.chat.DirectChatService(db, recipient, onMessageReceived = chatNotifications::received)
+            val message = sender.signDirect(com.sosapppro.chat.DirectBody("MESSAGE", UUID.randomUUID().toString(),
+                sender.nodeId, recipient.nodeId, "Sender", "Blocked notification", time))
+            assertEquals("ACK", chat.receive(message, sender.nodeId)?.body?.type)
+            assertEquals("ACK", chat.receive(message, sender.nodeId)?.body?.type)
+            assertNotNull(chat.dao.message(message.body.id))
+            assertTrue(manager.activeNotifications.none { it.tag?.startsWith("chat:$namespace:") == true })
         } finally { notifications.clear(); db.close() }
     }
 }

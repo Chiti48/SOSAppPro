@@ -5,6 +5,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Private FCM registrations: token string and server update timestamp only.
+    match /users/{uid}/pushTokens/{tokenId} {
+      function token(d) {
+        return tokenId.matches('[0-9a-f]{64}')
+          && d.keys().hasAll(['token','updatedAt']) && d.keys().hasOnly(['token','updatedAt'])
+          && d.token is string && d.token.size() >= 20 && d.token.size() <= 4096
+          && d.updatedAt == request.time;
+      }
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) && token(request.resource.data);
+    }
+    // Signed proof of an already received Nearby SOS. Cloud Functions verifies the
+    // signature and incident identity before sending; clients cannot read others' proofs.
+    match /sosPushSubscriptions/{messageId}/subscribers/{uid} {
+      function subscription(d) {
+        return messageId.matches('[0-9a-f-]{36}')
+          && d.keys().hasAll(['body','publicKey','signature','updatedAt'])
+          && d.keys().hasOnly(['body','publicKey','signature','updatedAt'])
+          && d.body is string && d.body.size() > 0 && d.body.size() <= 12000
+          && d.publicKey is string && d.publicKey.size() > 0 && d.publicKey.size() <= 512
+          && d.signature is string && d.signature.size() > 0 && d.signature.size() <= 256
+          && d.updatedAt == request.time;
+      }
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) && subscription(request.resource.data);
+    }
     function common(d, uid, deviceId) {
       return d.ownerUid == uid && d.localUuid == deviceId
         && deviceId.matches('[0-9a-f-]{36}')

@@ -1,0 +1,147 @@
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/build.gradle.kts:72:21: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateCloudDebugBuildConfig
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:mergeCloudDebugResources UP-TO-DATE
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest
+> Task :app:processCloudDebugManifest
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexCloudDebug UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preEmulatorDebugBuild UP-TO-DATE
+> Task :app:mergeEmulatorDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateEmulatorDebugBuildConfig
+> Task :app:checkEmulatorDebugAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugResources UP-TO-DATE
+> Task :app:packageEmulatorDebugResources UP-TO-DATE
+> Task :app:parseEmulatorDebugLocalResources UP-TO-DATE
+> Task :app:createEmulatorDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksEmulatorDebug UP-TO-DATE
+> Task :app:processEmulatorDebugMainManifest
+> Task :app:processEmulatorDebugManifest
+> Task :app:javaPreCompileEmulatorDebug UP-TO-DATE
+> Task :app:mergeEmulatorDebugShaders UP-TO-DATE
+> Task :app:compileEmulatorDebugShaders NO-SOURCE
+> Task :app:generateEmulatorDebugAssets UP-TO-DATE
+> Task :app:mergeEmulatorDebugAssets UP-TO-DATE
+> Task :app:compressEmulatorDebugAssets UP-TO-DATE
+> Task :app:desugarEmulatorDebugFileDependencies UP-TO-DATE
+> Task :app:checkEmulatorDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexEmulatorDebug UP-TO-DATE
+> Task :app:mergeLibDexEmulatorDebug UP-TO-DATE
+> Task :app:mergeEmulatorDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugNativeLibs UP-TO-DATE
+> Task :app:stripEmulatorDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningEmulatorDebug UP-TO-DATE
+> Task :app:writeEmulatorDebugAppMetadata UP-TO-DATE
+> Task :app:writeEmulatorDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preEmulatorDebugAndroidTestBuild SKIPPED
+> Task :app:processEmulatorDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResValues UP-TO-DATE
+> Task :app:mapEmulatorDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:generateEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestResources UP-TO-DATE
+> Task :app:javaPreCompileEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestShaders UP-TO-DATE
+> Task :app:compileEmulatorDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:desugarEmulatorDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:checkEmulatorDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeLibDexEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripEmulatorDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningEmulatorDebugAndroidTest UP-TO-DATE
+> Task :app:writeEmulatorDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage
+> Task :app:processEmulatorDebugManifestForPackage
+> Task :app:processEmulatorDebugResources
+> Task :app:processCloudDebugResources
+> Task :app:kspCloudDebugKotlin
+> Task :app:kspEmulatorDebugKotlin
+> Task :app:mergeEmulatorDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compressEmulatorDebugAndroidTestAssets UP-TO-DATE
+
+> Task :app:compileCloudDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushMessagingService.kt:35:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushRegistration.kt:31:43 'val token: Task<String!>' is deprecated. Deprecated in Java.
+
+> Task :app:compileEmulatorDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushMessagingService.kt:35:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushRegistration.kt:31:43 'val token: Task<String!>' is deprecated. Deprecated in Java.
+
+> Task :app:compileCloudDebugJavaWithJavac
+> Task :app:dexBuilderCloudDebug
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes UP-TO-DATE
+> Task :app:mergeCloudDebugJavaResource UP-TO-DATE
+> Task :app:mergeProjectDexCloudDebug
+> Task :app:compileEmulatorDebugJavaWithJavac
+> Task :app:dexBuilderEmulatorDebug
+> Task :app:mergeEmulatorDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processEmulatorDebugJavaRes UP-TO-DATE
+> Task :app:mergeEmulatorDebugJavaResource UP-TO-DATE
+> Task :app:packageCloudDebug
+> Task :app:createCloudDebugApkListingFileRedirect
+> Task :app:assembleCloudDebug
+> Task :app:mergeProjectDexEmulatorDebug
+> Task :app:bundleEmulatorDebugClassesToCompileJar
+> Task :app:packageEmulatorDebug
+> Task :app:createEmulatorDebugApkListingFileRedirect
+> Task :app:assembleEmulatorDebug
+> Task :app:kspEmulatorDebugAndroidTestKotlin
+> Task :app:compileEmulatorDebugAndroidTestKotlin
+> Task :app:compileEmulatorDebugAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderEmulatorDebugAndroidTest
+> Task :app:mergeEmulatorDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:processEmulatorDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeEmulatorDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:mergeProjectDexEmulatorDebugAndroidTest
+> Task :app:packageEmulatorDebugAndroidTest
+> Task :app:createEmulatorDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleEmulatorDebugAndroidTest
+
+BUILD SUCCESSFUL in 43s
+113 actionable tasks: 33 executed, 80 up-to-date

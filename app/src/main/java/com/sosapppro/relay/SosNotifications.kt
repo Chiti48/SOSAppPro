@@ -16,7 +16,7 @@ class SosNotifications(private val context: Context, private val sessionId: Stri
 
     init {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "คำขอความช่วยเหลือ SOS", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "แจ้งเมื่อได้รับ SOS ใหม่หรือข้อความขอความช่วยเหลือเปลี่ยน"
+            description = "แจ้งเมื่อได้รับ SOS ใหม่หรือข้อมูลคำขอที่ยังเปิดอยู่มีการอัปเดต"
             enableVibration(true)
             lockscreenVisibility = Notification.VISIBILITY_PRIVATE
         })
@@ -24,12 +24,11 @@ class SosNotifications(private val context: Context, private val sessionId: Stri
 
     fun received(previous: SosBody?, current: SosBody) {
         val tag = prefix + current.id
-        if (!current.active || current.deleted) {
+        if (!current.active || current.deleted || current.expiresAt <= System.currentTimeMillis()) {
             manager.cancel(tag, 20)
             return
         }
-        // Live coordinates may change often; only new incidents and changed text alert.
-        if (previous != null && previous.active && previous.text == current.text) return
+        if (previous != null && current.revision <= previous.revision) return
         if (!manager.areNotificationsEnabled()) return
         val intent = Intent(context, MainActivity::class.java).setAction(ACTION_OPEN_SOS)
             .setData(Uri.Builder().scheme("sosapp").authority("received").appendPath(sessionId).appendPath(current.id).build())
@@ -41,7 +40,7 @@ class SosNotifications(private val context: Context, private val sessionId: Stri
             .setContentTitle(if (previous == null) "SOS • ${current.authorName} ขอความช่วยเหลือ" else "SOS • ${current.authorName} อัปเดตคำขอ")
             .setContentText(current.text).setStyle(Notification.BigTextStyle().bigText(current.text))
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true)
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(false)
             .setTimeoutAfter((current.expiresAt - System.currentTimeMillis()).coerceAtLeast(1))
             .build()
         try { manager.notify(tag, 20, notification) }

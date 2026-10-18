@@ -15,14 +15,14 @@ import com.sosapppro.ui.SystemSetting
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.sosapppro.data.*
@@ -35,12 +35,14 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import com.sosapppro.chat.ChatScreen
+import com.sosapppro.chat.ChatNotifications
 
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as SOSApplication).graph
     private val snackbar = SnackbarHostState()
     private var ready by mutableStateOf(false)
     private var startupError by mutableStateOf<String?>(null)
+    private var initializationJob: Job? = null
     private var fix by mutableStateOf<Fix?>(null)
     private var busy by mutableStateOf(false)
     private var locating by mutableStateOf(false)
@@ -52,6 +54,20 @@ class MainActivity : ComponentActivity() {
     private var sosOpenSignal by mutableIntStateOf(0)
     private var notifiedSosId by mutableStateOf<String?>(null)
     private var notifiedSessionId by mutableStateOf<String?>(null)
+    private var chatNotificationSignal by mutableIntStateOf(0)
+    private var chatNotificationSession by mutableStateOf<String?>(null)
+    private var chatNotificationKind by mutableStateOf<String?>(null)
+    private var chatNotificationConversation by mutableStateOf<String?>(null)
+    private fun readChatIntent(intent: Intent?) {
+        if (intent?.action != ChatNotifications.ACTION_OPEN_CHAT) return
+        val kind = intent.getStringExtra(ChatNotifications.EXTRA_KIND)
+        val conversation = intent.getStringExtra(ChatNotifications.EXTRA_CONVERSATION)
+        if (kind !in listOf("cloud", "nearby") || conversation.isNullOrBlank()) return
+        chatNotificationSession = intent.getStringExtra(ChatNotifications.EXTRA_SESSION)
+        chatNotificationKind = kind
+        chatNotificationConversation = conversation
+        chatNotificationSignal++
+    }
     private fun readSosIntent(intent: Intent?) {
         if (intent?.action != SosNotifications.ACTION_OPEN_SOS) return
         notifiedSosId = intent.getStringExtra(SosNotifications.EXTRA_SOS)
@@ -62,6 +78,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readSosIntent(intent)
+        readChatIntent(intent)
     }
     override fun onResume() { super.onResume(); refreshDeviceStatus() }
     private fun refreshDeviceStatus() { deviceStatus = DeviceStatus.read(this) }
@@ -91,39 +108,61 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) readLocation() else notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
+        if (granted) readLocation() else {
+            pendingSosLocation = null
+            notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
+        }
+    }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refreshDeviceStatus()
+        if (!granted) notice("รับ SOS และแชตในแอปได้ เปิดการแจ้งเตือนเพิ่มเติมได้ในการตั้งค่า")
     }
     override fun onStart() { super.onStart(); if (ready) graph.chat.retain("main") }
     override fun onStop() { graph.chat.release("main"); super.onStop() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readSosIntent(intent)
+        readChatIntent(intent)
         initialize()
         lifecycleScope.launch { graph.sessions.collectLatest { session ->
             session.relay.notices.collectLatest { snackbar.showSnackbar(it) }
         } }
         setContent {
             SosTheme {
+                var startupFinished by rememberSaveable { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    if (!ready) Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("SOSAppPro", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        if (startupError == null) CircularProgressIndicator() else {
-                            Text(startupError!!); Button(onClick = { initialize() }) { Text("ลองเปิดข้อมูลอีกครั้ง") }
+                    Crossfade(targetState = ready && startupFinished, animationSpec = tween(220), label = "app-startup") { showApp ->
+                        if (!showApp) {
+                            com.sosapppro.ui.AppStartupScreen(ready, startupError,
+                                onRetry = { initialize() }, onFinished = { startupFinished = true })
+                        } else {
+                            val session by graph.sessions.collectAsState()
+                            key(session.id) { App(session) }
                         }
-                    } else {
-                        val session by graph.sessions.collectAsState()
-                        key(session.id) { App(session) }
                     }
                 }
             }
         }
     }
-    private fun initialize() { lifecycleScope.launch {
+    private fun initialize() {
+        if (initializationJob?.isActive == true) return
+        startupError = null
+        initializationJob = lifecycleScope.launch {
         try {
             withContext(Dispatchers.IO) { graph.initialize() }
             signedIn = graph.cloud.auth?.currentUser != null
             ready = true; startupError = null; graph.scheduler.schedule(); graph.chat.retain("main")
-        } catch (_: Exception) { startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
+            com.sosapppro.push.PushRegistration.schedule(this@MainActivity)
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                val preferences = getSharedPreferences("notification-permission", MODE_PRIVATE)
+                if (!preferences.getBoolean("requested", false)) {
+                    preferences.edit().putBoolean("requested", true).apply()
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { ready = false; startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
     } }
     private fun notice(message: String) { lifecycleScope.launch { snackbar.showSnackbar(message) } }
     private fun action(success: String, block: suspend () -> Unit) {
@@ -166,12 +205,14 @@ class MainActivity : ComponentActivity() {
                     manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
                 }
                 val age = location?.let { System.currentTimeMillis() - it.time }
-                if (location != null && age != null && age in 0..300_000 && location.hasAccuracy()) {
+                if (sosTarget == null && location != null && age != null && age in 0..300_000 && location.hasAccuracy()) {
                     fix = Fix(location.latitude, location.longitude, location.accuracy, location.time)
                     notice("ใช้พิกัดล่าสุด ความคลาดเคลื่อนประมาณ ${location.accuracy.toInt()} เมตร")
                 } else {
                     notice("กำลังหาพิกัด GPS • ส่ง SOS โดยไม่รอพิกัดได้")
-                    fix = withTimeoutOrNull(15_000) { manager.freshGps() }
+                    val requestedAt = if (sosTarget != null) System.currentTimeMillis() else 0L
+                    fix = withTimeoutOrNull(15_000) { manager.freshGps(notBefore = requestedAt) }
+                        ?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..30_000 }
                     notice(if (fix != null) "ได้พิกัด GPS แล้ว" else "ยังหา GPS ไม่พบ ส่งโดยไม่มีพิกัดได้ และแนบพิกัดภายหลัง")
                 }
                 if (sosTarget != null && graph.session === sosTarget.first) fix?.let { captured ->
@@ -189,6 +230,16 @@ class MainActivity : ComponentActivity() {
         var directPeer by rememberSaveable { mutableStateOf<String?>(null) }
         var chatConversationOpen by remember { mutableStateOf(false) }
         var chatOpenSignal by rememberSaveable { mutableIntStateOf(0) }
+        var requestedCloudRoom by rememberSaveable { mutableStateOf<String?>(null) }
+        var consumedChatNotification by rememberSaveable { mutableIntStateOf(0) }
+        LaunchedEffect(chatNotificationSignal, session.id) {
+            if (chatNotificationSession == session.id && chatNotificationSignal != consumedChatNotification) {
+                consumedChatNotification = chatNotificationSignal
+                directPeer = chatNotificationConversation.takeIf { chatNotificationKind == "nearby" }
+                requestedCloudRoom = chatNotificationConversation.takeIf { chatNotificationKind == "cloud" }
+                chatOpenSignal++
+            }
+        }
         val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
         val directUnread by session.directChat.dao.unread().collectAsState(0)
@@ -199,6 +250,7 @@ class MainActivity : ComponentActivity() {
         val peers by session.relay.peers.collectAsState()
         val running by session.relay.running.collectAsState()
         val nearbyNodes by session.presence.nodes.collectAsState(emptyList())
+        val rescueCases by session.rescue.cases.collectAsState(emptyList())
         val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
         val chatMessages by remember(chatUid) { chatUid?.let(session.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
         SosAppScreen(user, messages, outbox, peers, running, signedIn, busy, fix, locating, snackbar,
@@ -206,10 +258,10 @@ class MainActivity : ComponentActivity() {
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
                 saveSos = { text -> action("บันทึก SOS แล้ว กำลังเตรียมเครือข่ายและพิกัดล่าสุด") {
-                    val id = session.repository.saveSos(text, fix?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..300_000 })
+                    val id = session.repository.saveSos(text, fix?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..30_000 })
                     session.relay.requestSosFlush()
                     withContext(Dispatchers.Main) {
-                        locationJob?.cancel(); locating = false
+                        locationJob?.cancelAndJoin(); locating = false
                         pendingSosLocation = session to id
                         requestRelay()
                     }
@@ -217,6 +269,12 @@ class MainActivity : ComponentActivity() {
                 cancelSos = { id -> action("บันทึกการปิด SOS แล้ว") {
                     session.repository.cancelSos(id)
                     session.relay.requestSosFlush()
+                    withContext(Dispatchers.Main) {
+                        if (graph.session === session) {
+                            locationJob?.cancelAndJoin(); locating = false
+                            pendingSosLocation = null
+                        }
+                    }
                     if (session.liveLocation.target.value?.let { it.kind == "sos" && it.id == id } == true) session.liveLocation.stop()
                 } },
                 hideSos = { id -> action("ซ่อนประวัติแล้ว") { session.repository.deleteSos(id) } },
@@ -237,6 +295,20 @@ class MainActivity : ComponentActivity() {
                     graph.signOut()
                     withContext(Dispatchers.Main) { signedIn = false; fix = null }
                 } },
+                deleteAccount = { password -> action("ลบบัญชีแล้ว สามารถสมัครใหม่ด้วยบัญชีเดิมได้") {
+                    session.requireSwitchAllowed()
+                    val uid = requireNotNull(graph.cloud.auth?.currentUser?.uid) { "กรุณาเข้าสู่ระบบก่อนลบบัญชี" }
+                    val credential = if (BuildConfig.CLOUD_MODE == "CLOUD") {
+                        val token = withContext(Dispatchers.Main) { graph.cloud.googleToken(this@MainActivity) }
+                        com.google.firebase.auth.GoogleAuthProvider.getCredential(token, null)
+                    } else graph.cloud.emailDeletionCredential(password)
+                    withContext(Dispatchers.Main) { accountScreen = true; locationJob?.cancel() }
+                    try { graph.deleteAccount(uid, credential) }
+                    finally { withContext(Dispatchers.Main) {
+                        signedIn = graph.cloud.auth?.currentUser != null
+                        if (!signedIn) { fix = null; pendingSosLocation = null; locating = false }
+                    } }
+                } },
                 retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked(); session.directChat.dao.retryBackup() } },
                 openDirectChat = { sos -> lifecycleScope.launch {
                     try {
@@ -253,15 +325,23 @@ class MainActivity : ComponentActivity() {
                     session.presence.refresh()
                     if (value) withContext(Dispatchers.Main) { requestRelay() }
                 } },
+                setRescueStage = { id, stage -> action("บันทึกสถานะเคสบนเครื่องแล้ว") { session.rescue.setStage(id, stage) } },
+                saveRescueNote = { id, note -> action("บันทึกภารกิจบนเครื่องแล้ว") { session.rescue.saveNote(id, note) } },
+                refreshRescue = { action("ตรวจสถานะแล้ว • รับข้อมูลใหม่เมื่อเชื่อมต่อกับอุปกรณ์ใกล้ตัว") {
+                    session.presence.refresh()
+                    session.relay.requestSosFlush()
+                } },
             ),
             unreadChats = chatMessages.count { !it.seen } + directUnread,
             chatContent = { ChatScreen(session.chat, chatUid, session.directChat, directPeer, { directPeer = it }, running,
-                chatNodes.values, { requestRelay() }, onConversationOpenChanged = { chatConversationOpen = it }) },
+                chatNodes.values, { requestRelay() }, onConversationOpenChanged = { chatConversationOpen = it },
+                requestedRoom = requestedCloudRoom, roomOpenSignal = consumedChatNotification) },
             chatConversationOpen = chatConversationOpen,
             chatOpenSignal = chatOpenSignal,
             sosOpenSignal = if (notifiedSessionId == session.id) sosOpenSignal else 0,
             notifiedSosId = notifiedSosId,
             nearbyNodes = nearbyNodes,
+            rescueCases = rescueCases,
             connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),

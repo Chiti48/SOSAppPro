@@ -1,0 +1,8 @@
+
+com.sosapppro.SosHeroUiTest:.....
+
+Time: 21.655
+
+OK (5 tests)
+
+

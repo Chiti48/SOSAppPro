@@ -13,6 +13,8 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.AuthCredential
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -86,6 +88,22 @@ class CloudBackend(context: Context, appName: String = "sos-cloud") {
         return requireNotNull(auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await().user).uid
     }
     fun signOut() { auth?.signOut() }
+
+    fun emailDeletionCredential(password: String): AuthCredential {
+        require(mode == "EMULATOR") { "บัญชีจริงต้องยืนยันด้วย Google" }
+        val email = auth?.currentUser?.email ?: throw AccountRequired()
+        require(password.isNotBlank()) { "กรุณาระบุรหัสผ่านเพื่อยืนยันการลบบัญชี" }
+        return EmailAuthProvider.getCredential(email, password)
+    }
+
+    /** Reauthentication rejects another account without signing it in or creating a user. */
+    suspend fun deleteAccount(expectedUid: String, credential: AuthCredential) {
+        val user = auth?.currentUser ?: throw AccountRequired()
+        check(user.uid == expectedUid) { "บัญชีเปลี่ยนแล้ว กรุณายืนยันการลบอีกครั้ง" }
+        user.reauthenticate(credential).await()
+        check(auth?.currentUser?.uid == expectedUid) { "บัญชีเปลี่ยนแล้ว กรุณายืนยันการลบอีกครั้ง" }
+        user.delete().await()
+    }
 
     suspend fun upload(entry: OutboxEntity, user: UserEntity, message: MessageEntity?) = accountGate.withLock {
         val db = firestore ?: throw CloudNotConfigured()

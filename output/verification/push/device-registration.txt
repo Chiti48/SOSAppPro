@@ -1,0 +1,2 @@
+Physical device token registration confirmed in production Firestore.
+FCM token and server permission dry-run passed.

@@ -1,0 +1,27 @@
+
+com.sosapppro.RescueRepositoryTest:....
+com.sosapppro.RescueScreenTest:..
+com.sosapppro.SosStatusUiTest:..
+com.sosapppro.SosLayoutTest:...
+com.sosapppro.SosNotificationUiTest:
+Error in notificationOpensReceivedSosFromAnotherTabAndAfterRecreate(com.sosapppro.SosNotificationUiTest):
+java.lang.AssertionError: Failed to perform checkIsDisplayed check: Expected at most 1 node but found 2 nodes that satisfy (Text + InputText + EditableText contains 'คำขอทดสอบระบบแจ้งเตือน SOS' (ignoreCase: false))
+	at androidx.compose.ui.test.AndroidAssertions_androidKt.checkIsDisplayed(AndroidAssertions.android.kt:35)
+	at androidx.compose.ui.test.AssertionsKt.isDisplayed(Assertions.kt:351)
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:33)
+	at com.sosapppro.SosNotificationUiTest.notificationOpensReceivedSosFromAnotherTabAndAfterRecreate(SosNotificationUiTest.kt:50)
+
+
+Time: 62.197
+There was 1 failure:
+1) notificationOpensReceivedSosFromAnotherTabAndAfterRecreate(com.sosapppro.SosNotificationUiTest)
+java.lang.AssertionError: Failed to perform checkIsDisplayed check: Expected at most 1 node but found 2 nodes that satisfy (Text + InputText + EditableText contains 'คำขอทดสอบระบบแจ้งเตือน SOS' (ignoreCase: false))
+	at androidx.compose.ui.test.AndroidAssertions_androidKt.checkIsDisplayed(AndroidAssertions.android.kt:35)
+	at androidx.compose.ui.test.AssertionsKt.isDisplayed(Assertions.kt:351)
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:33)
+	at com.sosapppro.SosNotificationUiTest.notificationOpensReceivedSosFromAnotherTabAndAfterRecreate(SosNotificationUiTest.kt:50)
+
+FAILURES!!!
+Tests run: 12,  Failures: 1
+
+

@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.ChatNotificationUiTest" tests="4" failures="2" errors="0" skipped="0" time="76.136" timestamp="2026-10-17T06:48:52" hostname="localhost">
+  <properties>
+    <property name="device" value="OffGridSOS_API33(AVD) - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="tapOpensNearbyConversationFromAnotherScreenAndRejectsAnotherAccount" classname="com.sosapppro.ChatNotificationUiTest" time="51.124">
+    <failure>java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "PAUSED")
+at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:454)
+at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:689)
+at androidx.test.core.app.ActivityScenario.recreate(ActivityScenario.java:718)
+at com.sosapppro.ChatNotificationUiTest.tapOpensNearbyConversationFromAnotherScreenAndRejectsAnotherAccount(ChatNotificationUiTest.kt:45)
+</failure>
+  </testcase>
+  <testcase name="queuedChatAndUnreadStateSurviveDatabaseReopen" classname="com.sosapppro.ChatIntegrationTest" time="0.086" />
+  <testcase name="twoAccountsExchangeTextAndPrivateAttachmentWithoutDuplicateMessages" classname="com.sosapppro.ChatIntegrationTest" time="6.316" />
+  <testcase name="backgroundCloudMessageStaysUnreadAndNotificationOpensCorrectRoom" classname="com.sosapppro.CloudChatNotificationUiTest" time="17.382">
+    <failure>androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 15000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:755)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:362)
+at com.sosapppro.CloudChatNotificationUiTest.backgroundCloudMessageStaysUnreadAndNotificationOpensCorrectRoom$openNotification(CloudChatNotificationUiTest.kt:54)
+at com.sosapppro.CloudChatNotificationUiTest.backgroundCloudMessageStaysUnreadAndNotificationOpensCorrectRoom(CloudChatNotificationUiTest.kt:60)
+</failure>
+  </testcase>
+</testsuite>

@@ -1,0 +1,12 @@
+
+com.sosapppro.RescueRepositoryTest:....
+com.sosapppro.RescueScreenTest:..
+com.sosapppro.SosStatusUiTest:..
+com.sosapppro.SosLayoutTest:...
+com.sosapppro.SosNotificationUiTest:.
+
+Time: 65.922
+
+OK (12 tests)
+
+

@@ -1,0 +1,123 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateCloudDebugBuildConfig UP-TO-DATE
+> Task :app:checkCloudDebugAarMetadata UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:mergeCloudDebugResources UP-TO-DATE
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest UP-TO-DATE
+> Task :app:processCloudDebugManifest UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage UP-TO-DATE
+> Task :app:processCloudDebugResources UP-TO-DATE
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexCloudDebug UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preOfflineDebugBuild UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateOfflineDebugBuildConfig UP-TO-DATE
+> Task :app:checkOfflineDebugAarMetadata UP-TO-DATE
+> Task :app:processOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:compileOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:generateOfflineDebugResValues UP-TO-DATE
+> Task :app:mapOfflineDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateOfflineDebugResources UP-TO-DATE
+> Task :app:mergeOfflineDebugResources UP-TO-DATE
+> Task :app:packageOfflineDebugResources UP-TO-DATE
+> Task :app:parseOfflineDebugLocalResources UP-TO-DATE
+> Task :app:createOfflineDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksOfflineDebug UP-TO-DATE
+> Task :app:processOfflineDebugMainManifest UP-TO-DATE
+> Task :app:processOfflineDebugManifest UP-TO-DATE
+> Task :app:processOfflineDebugManifestForPackage UP-TO-DATE
+> Task :app:processOfflineDebugResources UP-TO-DATE
+> Task :app:javaPreCompileOfflineDebug UP-TO-DATE
+> Task :app:mergeOfflineDebugShaders UP-TO-DATE
+> Task :app:compileOfflineDebugShaders NO-SOURCE
+> Task :app:generateOfflineDebugAssets UP-TO-DATE
+> Task :app:mergeOfflineDebugAssets UP-TO-DATE
+> Task :app:compressOfflineDebugAssets UP-TO-DATE
+> Task :app:checkOfflineDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarOfflineDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexOfflineDebug UP-TO-DATE
+> Task :app:mergeLibDexOfflineDebug UP-TO-DATE
+> Task :app:mergeOfflineDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeLibs UP-TO-DATE
+> Task :app:stripOfflineDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningOfflineDebug UP-TO-DATE
+> Task :app:writeOfflineDebugAppMetadata UP-TO-DATE
+> Task :app:writeOfflineDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preCloudDebugAndroidTestBuild SKIPPED
+> Task :app:generateCloudDebugAndroidTestResValues UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preCloudDebugUnitTestBuild
+> Task :app:kspCloudDebugKotlin
+> Task :app:kspOfflineDebugKotlin
+
+> Task :app:compileOfflineDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushRegistration.kt:31:43 'val token: Task<String!>' is deprecated. Deprecated in Java.
+
+> Task :app:compileCloudDebugKotlin
+w: file:///C:/Users/gtsgr/SOSAppPro/app/src/main/java/com/sosapppro/push/PushRegistration.kt:31:43 'val token: Task<String!>' is deprecated. Deprecated in Java.
+
+> Task :app:compileOfflineDebugJavaWithJavac UP-TO-DATE
+> Task :app:compileCloudDebugJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderCloudDebug
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes UP-TO-DATE
+> Task :app:mergeCloudDebugJavaResource UP-TO-DATE
+> Task :app:dexBuilderOfflineDebug
+> Task :app:mergeOfflineDebugGlobalSynthetics UP-TO-DATE
+> Task :app:mergeProjectDexCloudDebug
+> Task :app:processOfflineDebugJavaRes UP-TO-DATE
+> Task :app:mergeOfflineDebugJavaResource UP-TO-DATE
+> Task :app:mergeProjectDexOfflineDebug
+> Task :app:generateCloudDebugLintReportModel
+> Task :app:packageCloudDebug
+> Task :app:createCloudDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleCloudDebug
+> Task :app:packageOfflineDebug
+> Task :app:createOfflineDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleOfflineDebug
+> Task :app:bundleCloudDebugClassesToCompileJar
+> Task :app:generateCloudDebugAndroidTestLintModel
+> Task :app:generateCloudDebugUnitTestLintModel
+> Task :app:lintAnalyzeCloudDebugUnitTest
+> Task :app:lintAnalyzeCloudDebug
+> Task :app:lintAnalyzeCloudDebugAndroidTest
+
+> Task :app:lintReportCloudDebug
+Wrote HTML report to file:///C:/Users/gtsgr/AppData/Local/SOSAppPro/build/app/reports/lint-results-cloudDebug.html
+
+> Task :app:lintCloudDebug
+
+BUILD SUCCESSFUL in 1m 48s
+92 actionable tasks: 20 executed, 72 up-to-date

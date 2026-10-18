@@ -50,8 +50,9 @@ class AuthSwitchUiTest {
             graph.repository.saveSos("SOS before switching", null)
         }
         compose.onNodeWithText("ออกจากบัญชี / เปลี่ยนบัญชี").performScrollTo().assertIsNotEnabled()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนบัญชี").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนบัญชี").assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนหรือลบบัญชี").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนหรือลบบัญชี").assertExists()
+        compose.onNodeWithTag("delete-account").performScrollTo().assertIsNotEnabled()
         runBlocking { graph.repository.cancelSos(sos) }
         compose.waitUntil(10_000) {
             !compose.onNodeWithText("ออกจากบัญชี / เปลี่ยนบัญชี").fetchSemanticsNode().config.contains(

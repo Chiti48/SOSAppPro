@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.SOSAppPro" parent="Base.Theme.SOSAppPro">
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowSplashScreenBackground">#F4F7FA</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

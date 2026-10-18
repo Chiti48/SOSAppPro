@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sosapppro.ui.*
 import com.sosapppro.location.*
 
@@ -39,7 +41,7 @@ import java.io.File
 @Composable fun ChatScreen(service: ChatService, uid: String?, direct: DirectChatService? = null,
     directPeer: String? = null, selectDirect: (String?) -> Unit = {}, running: Boolean = false,
     connectedNodes: Collection<String> = emptyList(), startNetwork: () -> Unit = {},
-    onConversationOpenChanged: (Boolean) -> Unit = {}) {
+    onConversationOpenChanged: (Boolean) -> Unit = {}, requestedRoom: String? = null, roomOpenSignal: Int = 0) {
     val directRooms by remember(direct) { direct?.dao?.rooms() ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val directMessages by remember(direct) { direct?.dao?.allMessages() ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val rooms by remember(uid) { uid?.let(service.dao::rooms) ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -48,7 +50,15 @@ import java.io.File
     val status by service.status.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     var roomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var consumedRoomSignal by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(roomOpenSignal) {
+        if (roomOpenSignal != consumedRoomSignal) {
+            consumedRoomSignal = roomOpenSignal
+            roomId = requestedRoom
+        }
+    }
     val notifyConversationOpen by rememberUpdatedState(onConversationOpenChanged)
     val conversationOpen = roomId != null || (directPeer != null && direct != null)
     SideEffect { notifyConversationOpen(conversationOpen) }
@@ -78,12 +88,12 @@ import java.io.File
             finally { busy = false }
         }
     }
-    DisposableEffect(roomId, uid) {
-        service.openRoom = if (uid == null) null else roomId
+    DisposableEffect(roomId, uid, lifecycleState) {
+        service.openRoom = if (uid != null && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) roomId else null
         onDispose { service.openRoom = null }
     }
-    LaunchedEffect(roomId, uid, messages.count { !it.seen }) {
-        if (uid != null && roomId != null) service.dao.markRead(uid, roomId!!)
+    LaunchedEffect(roomId, uid, lifecycleState, messages.count { !it.seen }) {
+        if (uid != null && roomId != null && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) service.dao.markRead(uid, roomId!!)
     }
     LaunchedEffect(directPeer) { if (directPeer != null) roomId = null }
     if (directPeer != null && direct != null) {

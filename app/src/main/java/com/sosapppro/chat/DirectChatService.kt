@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 
 class DirectChatService(private val db: SosDatabase, private val signer: IdentitySigner, private val files: File? = null,
-    private val onChanged: () -> Unit = {}) {
+    private val onChanged: () -> Unit = {}, private val onMessageReceived: (DirectMessage) -> Unit = {}) {
     val dao = db.directDao()
     val nodeId get() = signer.nodeId
     val canAttach get() = files != null
@@ -88,7 +88,10 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
                         inserted = true
                     }
                 }
-                if (inserted) onChanged()
+                if (inserted) {
+                    onMessageReceived(requireNotNull(dao.message(body.id)))
+                    onChanged()
+                }
                 // A receiver ACK is sent only after the message transaction commits, also on retries.
                 return packet("ACK", body.id, body.sender, packet.digest())
             }
@@ -150,7 +153,10 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         val target = attachmentFile(message)
         if (target.isFile && target.length() == media.bytes && fileDigest(target) == media.sha256) {
             dao.completeFile(message.id)
-            if (!message.delivered) onChanged()
+            if (!message.delivered) {
+                onMessageReceived(message.copy(delivered = true))
+                onChanged()
+            }
             return packet("ACK", message.id, body.sender, manifest.digest())
         }
         val part = File(target.parentFile, "${message.id}.part")
@@ -169,6 +175,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             if (fileDigest(part) == media.sha256) {
                 check(part.renameTo(target)) { "บันทึกไฟล์ไม่สำเร็จ" }
                 dao.completeFile(message.id)
+                if (!message.delivered) onMessageReceived(message.copy(delivered = true))
                 onChanged()
                 return packet("ACK", message.id, body.sender, manifest.digest())
             }

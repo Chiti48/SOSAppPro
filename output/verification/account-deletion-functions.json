@@ -1,0 +1,145 @@
+{
+  "status": "success",
+  "result": [
+    {
+      "platform": "gcfv2",
+      "id": "pushChatMessage",
+      "project": "sosapp-8a3ef",
+      "region": "asia-southeast1",
+      "eventTrigger": {
+        "eventType": "google.cloud.firestore.document.v1.created",
+        "retry": true,
+        "eventFilters": {
+          "namespace": "(default)",
+          "database": "(default)"
+        },
+        "eventFilterPathPatterns": {
+          "document": "conversations/{roomId}/messages/{messageId}"
+        },
+        "region": "asia-southeast1"
+      },
+      "entryPoint": "pushChatMessage",
+      "runtime": "nodejs22",
+      "source": {
+        "storageSource": {
+          "bucket": "gcf-v2-sources-452977707582-asia-southeast1",
+          "object": "pushChatMessage/function-source.zip",
+          "generation": "1792255917365925"
+        }
+      },
+      "ingressSettings": "ALLOW_ALL",
+      "environmentVariables": {
+        "FIREBASE_CONFIG": "{\"projectId\":\"sosapp-8a3ef\",\"storageBucket\":\"sosapp-8a3ef.firebasestorage.app\"}",
+        "GCLOUD_PROJECT": "sosapp-8a3ef",
+        "EVENTARC_CLOUD_EVENT_SOURCE": "projects/sosapp-8a3ef/locations/asia-southeast1/services/pushChatMessage",
+        "FUNCTION_REGION": "asia-southeast1",
+        "FUNCTION_SIGNATURE_TYPE": "cloudevent",
+        "FUNCTION_TARGET": "pushChatMessage",
+        "LOG_EXECUTION_ID": "true"
+      },
+      "timeoutSeconds": 120,
+      "uri": "https://asia-southeast1-sosapp-8a3ef.cloudfunctions.net/pushChatMessage",
+      "serviceAccount": "452977707582-compute@developer.gserviceaccount.com",
+      "availableMemoryMb": 256,
+      "cpu": 1,
+      "maxInstances": 5,
+      "concurrency": 80,
+      "labels": {
+        "firebase-functions-codebase": "push",
+        "firebase-functions-hash": "17881f970c133b7fee2b672b4c90b2337fb1090d",
+        "deployment-tool": "cli-firebase"
+      },
+      "runServiceId": "pushchatmessage",
+      "codebase": "push",
+      "hash": "17881f970c133b7fee2b672b4c90b2337fb1090d",
+      "state": "ACTIVE"
+    },
+    {
+      "platform": "gcfv2",
+      "id": "pushSosUpdate",
+      "project": "sosapp-8a3ef",
+      "region": "asia-southeast1",
+      "eventTrigger": {
+        "eventType": "google.cloud.firestore.document.v1.written",
+        "retry": true,
+        "eventFilters": {
+          "database": "(default)",
+          "namespace": "(default)"
+        },
+        "eventFilterPathPatterns": {
+          "document": "users/{uid}/devices/{deviceId}/messages/{messageId}"
+        },
+        "region": "asia-southeast1"
+      },
+      "entryPoint": "pushSosUpdate",
+      "runtime": "nodejs22",
+      "source": {
+        "storageSource": {
+          "bucket": "gcf-v2-sources-452977707582-asia-southeast1",
+          "object": "pushSosUpdate/function-source.zip",
+          "generation": "1792255986167959"
+        }
+      },
+      "ingressSettings": "ALLOW_ALL",
+      "environmentVariables": {
+        "FIREBASE_CONFIG": "{\"projectId\":\"sosapp-8a3ef\",\"storageBucket\":\"sosapp-8a3ef.firebasestorage.app\"}",
+        "GCLOUD_PROJECT": "sosapp-8a3ef",
+        "EVENTARC_CLOUD_EVENT_SOURCE": "projects/sosapp-8a3ef/locations/asia-southeast1/services/pushSosUpdate",
+        "FUNCTION_REGION": "asia-southeast1",
+        "FUNCTION_SIGNATURE_TYPE": "cloudevent",
+        "FUNCTION_TARGET": "pushSosUpdate",
+        "LOG_EXECUTION_ID": "true"
+      },
+      "timeoutSeconds": 120,
+      "uri": "https://asia-southeast1-sosapp-8a3ef.cloudfunctions.net/pushSosUpdate",
+      "serviceAccount": "452977707582-compute@developer.gserviceaccount.com",
+      "availableMemoryMb": 256,
+      "cpu": 1,
+      "maxInstances": 5,
+      "concurrency": 80,
+      "labels": {
+        "firebase-functions-codebase": "push",
+        "firebase-functions-hash": "17881f970c133b7fee2b672b4c90b2337fb1090d",
+        "deployment-tool": "cli-firebase"
+      },
+      "runServiceId": "pushsosupdate",
+      "codebase": "push",
+      "hash": "17881f970c133b7fee2b672b4c90b2337fb1090d",
+      "state": "ACTIVE"
+    },
+    {
+      "platform": "gcfv1",
+      "id": "deleteAccountData",
+      "project": "sosapp-8a3ef",
+      "region": "asia-southeast1",
+      "eventTrigger": {
+        "eventType": "providers/firebase.auth/eventTypes/user.delete",
+        "eventFilters": {
+          "resource": "projects/sosapp-8a3ef"
+        },
+        "retry": true
+      },
+      "entryPoint": "deleteAccountData",
+      "runtime": "nodejs22",
+      "maxInstances": 5,
+      "ingressSettings": "ALLOW_ALL",
+      "labels": {
+        "firebase-functions-codebase": "push",
+        "firebase-functions-hash": "922027e7562ea4188b709caffd8c66c95800cdd8",
+        "deployment-tool": "cli-firebase"
+      },
+      "environmentVariables": {
+        "FIREBASE_CONFIG": "{\"projectId\":\"sosapp-8a3ef\",\"storageBucket\":\"sosapp-8a3ef.firebasestorage.app\"}",
+        "GCLOUD_PROJECT": "sosapp-8a3ef",
+        "EVENTARC_CLOUD_EVENT_SOURCE": "projects/sosapp-8a3ef/locations/asia-southeast1/functions/deleteAccountData"
+      },
+      "sourceUploadUrl": "https://storage.googleapis.com/uploads-1057491867351.asia-southeast1.cloudfunctions.appspot.com/a8542842-f5b5-495f-a41f-3d09b0c77711.zip",
+      "serviceAccount": "sosapp-8a3ef@appspot.gserviceaccount.com",
+      "availableMemoryMb": 256,
+      "timeoutSeconds": 540,
+      "codebase": "push",
+      "hash": "922027e7562ea4188b709caffd8c66c95800cdd8",
+      "state": "ACTIVE"
+    }
+  ]
+}

@@ -49,8 +49,12 @@ class OffgridFlowUiTest {
         assertNotNull(runBlocking { session.directChat.dao.room(signer.nodeId) })
         assertNull(runBlocking { session.directChat.dao.room(staleSigner.nodeId) })
     }
+    @Test fun oneSosActionSavesImmediatelyAndAttachesGpsWithoutLocationButton() = verifySosWithGps(quick = false)
+    @Test fun quickHoldSendsUrgentTextWithFreshGpsAndSecondHoldCloses() = verifySosWithGps(quick = true)
+    @Test fun quickHoldStillSavesAndClosesWhenGpsIsDisabled() = verifySosWithGps(quick = true, gpsEnabled = false)
+
     @Suppress("DEPRECATION")
-    @Test fun oneSosActionSavesImmediatelyAndAttachesGpsWithoutLocationButton() {
+    private fun verifySosWithGps(quick: Boolean, gpsEnabled: Boolean = true) {
         ready()
         val app = compose.activity.application as SOSApplication
         val graph = app.graph
@@ -65,26 +69,48 @@ class OffgridFlowUiTest {
         shell("appops set ${app.packageName} android:mock_location allow")
         try {
             gps.addTestProvider(LocationManager.GPS_PROVIDER, false, true, false, false, true, true, true, 1, 1)
-            gps.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
-            gps.setTestProviderLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
-                latitude = 52.52; longitude = 13.405; accuracy = 5f; time = System.currentTimeMillis()
+            gps.setTestProviderEnabled(LocationManager.GPS_PROVIDER, gpsEnabled)
+            fun publish(lat: Double) = gps.setTestProviderLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = lat; longitude = 13.405; accuracy = 5f; time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             })
-            compose.onNodeWithTag("nav-1").performClick()
-            compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("ทดสอบ SOS กดครั้งเดียว")
-            compose.activityRule.scenario.onActivity { activity ->
-                activity.currentFocus?.let { view -> activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                    .hideSoftInputFromWindow(view.windowToken, 0) }
+            if (gpsEnabled) publish(52.52)
+            if (quick) {
+                compose.onNodeWithTag("nav-0").performClick()
+                compose.onNodeWithTag("home-sos-button").performScrollTo().performTouchInput { down(center) }
+                SystemClock.sleep(2_500)
+                assertNull(runBlocking { session.repository.dao.activeSos() })
+            } else {
+                compose.onNodeWithTag("nav-1").performClick()
+                compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("ทดสอบ SOS กดครั้งเดียว")
+                compose.activityRule.scenario.onActivity { activity ->
+                    activity.currentFocus?.let { view -> activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                        .hideSoftInputFromWindow(view.windowToken, 0) }
+                }
+                compose.waitForIdle()
+                compose.onNodeWithTag("save-sos").performScrollTo().assertIsEnabled().performClick()
             }
-            compose.waitForIdle()
-            compose.onNodeWithTag("save-sos").performScrollTo().assertIsEnabled().performClick()
             try { compose.waitUntil(10_000) { runBlocking { session.repository.dao.activeSos() != null } } }
             catch (failure: Throwable) { compose.onRoot().printToLog("OFFGRID_SOS_FAILURE"); throw failure }
-            compose.waitUntil(15_000) { runBlocking { session.repository.dao.activeSos()?.signed()?.body?.latitude == 52.52 } }
+            if (quick) compose.onNodeWithTag("home-sos-button").performTouchInput { up() }
+            if (gpsEnabled) compose.waitUntil(15_000) {
+                publish(52.521)
+                runBlocking { session.repository.dao.activeSos()?.signed()?.body?.latitude == 52.521 }
+            }
             val message = runBlocking { session.repository.dao.activeSos()!! }
-            assertEquals("ทดสอบ SOS กดครั้งเดียว", message.signed().body.text)
+            assertEquals(if (quick) "ขอความช่วยเหลือด่วน" else "ทดสอบ SOS กดครั้งเดียว", message.signed().body.text)
             assertEquals(0, message.peerAckRevision.toInt())
             assertNotNull(runBlocking { session.repository.dao.outbox("MESSAGE:${message.id}") })
+            if (quick) {
+                val button = compose.onNodeWithTag("home-sos-button").performScrollTo().assertIsEnabled()
+                button.performTouchInput { down(center) }
+                SystemClock.sleep(2_500)
+                assertNotNull(runBlocking { session.repository.dao.activeSos() })
+                compose.waitUntil(5_000) { runBlocking { session.repository.dao.activeSos() == null } }
+                button.performTouchInput { up() }
+                assertFalse(runBlocking { session.repository.dao.message(message.id)!!.active })
+                assertNotNull(runBlocking { session.repository.dao.outbox("MESSAGE:${message.id}") })
+            }
         } finally {
             runBlocking { session.repository.dao.activeSos()?.let { session.repository.cancelSos(it.id) } }
             app.stopService(Intent(app, RelayService::class.java))

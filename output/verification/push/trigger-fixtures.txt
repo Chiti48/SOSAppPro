@@ -1,0 +1,2 @@
+Created isolated synthetic chat and SOS events. Only the connected device token is used.
+Recipient UID is synthetic: Android must reject both without a user-visible notification or saved message.

@@ -1,0 +1,13 @@
+✔ chat recipients exclude sender, outsiders and duplicates (1.3132ms)
+✔ signed SOS proof permits only the same incident and author (2.9672ms)
+✔ forged, altered, malformed signatures cannot subscribe (0.6816ms)
+✔ Kotlin JSON floating point bytes and escaped braces survive extraction (0.9263ms)
+✔ UTF-8 previews fit FCM budget without splitting Thai or emoji (0.6188ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 97.7765

@@ -65,7 +65,7 @@ class SosLayoutTest {
     }
     @Test fun captureFourScreensAndVerifySuggestionsDoNotSubmit() {
         render(1f)
-        compose.onNodeWithText("สร้างคำขอ SOS").assertIsDisplayed()
+        compose.onNodeWithTag("home-sos-button").assertIsDisplayed()
         screenshot("01-home")
         compose.onNodeWithText("ปิดคำขอแล้ว").performScrollTo().assertIsDisplayed()
         screenshot("08-closed-sos")
@@ -83,7 +83,7 @@ class SosLayoutTest {
     }
     @Test fun largeThaiTextKeepsPrimaryActionsReachable() {
         render(1.5f)
-        compose.onNodeWithText("สร้างคำขอ SOS").performScrollTo().performClick()
+        compose.onNodeWithTag("nav-1").performClick()
         compose.onNodeWithText("ต้องการน้ำ / อาหาร", substring = false).performScrollTo().performClick()
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsDisplayed().assertIsEnabled()
         screenshot("06-large-text")

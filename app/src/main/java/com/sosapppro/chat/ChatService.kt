@@ -23,18 +23,21 @@ import java.util.concurrent.TimeUnit
 
 class ChatService(private val context: Context, private val database: SosDatabase,
     private val cloud: CloudBackend, private val scope: CoroutineScope, private val enqueueWork: Boolean = true,
-    private val fileNamespace: String = "legacy", private val ownerUid: (() -> String?)? = null) {
+    private val fileNamespace: String = "legacy", private val ownerUid: (() -> String?)? = null,
+    private val onMessageReceived: (ChatMessageEntity) -> Unit = {}) {
     val dao = database.chatDao()
     val status = MutableStateFlow("")
     private val watchers = mutableSetOf<String>()
     fun retain(owner: String) { watchers.add(owner); start() }
-    fun release(owner: String) { watchers.remove(owner); if (watchers.isEmpty()) stop() }
+    // Keep receiving while the app process is alive, including when its screens are closed.
+    fun release(owner: String) { watchers.remove(owner); if (watchers.isEmpty()) openRoom = null }
     val canAttach get() = cloud.storage != null
     val attachments = ChatAttachments(context, fileNamespace)
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private val cursors = mutableMapOf<String, DocumentSnapshot>()
     private var roomsListener: ListenerRegistration? = null
-    private var sessionUid: String? = null
+    @Volatile private var sessionUid: String? = null
+    @Volatile private var listenerGeneration = 0
     @Volatile var openRoom: String? = null
     private val db get() = requireNotNull(cloud.firestore) { "รุ่นนี้ยังไม่ได้เชื่อม Cloud" }
     fun uid(): String = requireNotNull(cloud.auth?.currentUser?.uid) { "กรุณาผูกบัญชีที่หน้าโปรไฟล์ก่อนใช้แชต" }
@@ -94,7 +97,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
         if (sessionUid == current && roomsListener != null) return
         stop(); sessionUid = current
         roomsListener = db.collection("conversations").whereArrayContains("memberUids", current)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (sessionUid != current) return@addSnapshotListener
                 if (error != null) { status.value = "รับห้องไม่ได้ ตรวจการเชื่อมต่อหรือสิทธิ์ แล้วกดรีเฟรช"; return@addSnapshotListener }
                 status.value = if (snapshot?.metadata?.isFromCache == true) "กำลังเชื่อมต่อ • แสดงประวัติในเครื่อง" else ""
@@ -102,24 +105,33 @@ class ChatService(private val context: Context, private val database: SosDatabas
                     val room = ChatRoomEntity(current, doc.id, doc.getString("title").orEmpty(), doc.getString("ownerUid").orEmpty(),
                         (doc.get("memberUids") as? List<*>)?.size ?: 0, doc.getTimestamp("createdAt")?.toDate()?.time ?: 0)
                     scope.launch { dao.saveRoom(room) }
-                    if (!listeners.containsKey(doc.id)) listenMessages(current, doc.id)
+                    // A locally pending room does not exist for server-side membership rules yet.
+                    if (snapshot.metadata.isFromCache == false && !doc.metadata.hasPendingWrites() && !listeners.containsKey(doc.id))
+                        listenMessages(current, doc.id)
                 }
             }
         schedule()
     }
     fun stop() {
+        listenerGeneration++
         roomsListener?.remove(); roomsListener = null
         listeners.values.forEach { it.remove() }; listeners.clear(); cursors.clear(); sessionUid = null; openRoom = null
     }
     private fun messages(room: String) = db.collection("conversations").document(room).collection("messages")
     private fun listenMessages(uid: String, room: String) {
+        val generation = listenerGeneration
         listeners[room] = messages(room).orderBy("serverAt", Query.Direction.DESCENDING)
             .orderBy(FieldPath.documentId(), Query.Direction.DESCENDING).limit(100).addSnapshotListener { snapshot, error ->
                 if (sessionUid != uid) return@addSnapshotListener
                 if (error != null) { status.value = "รับข้อความไม่ได้ กดรีเฟรชเพื่อลองใหม่"; return@addSnapshotListener }
                 if (snapshot != null && !snapshot.metadata.isFromCache) {
                     if (!cursors.containsKey(room)) snapshot.documents.lastOrNull()?.let { cursors[room] = it }
-                    scope.launch { snapshot.documents.forEach { receive(uid, room, it) } }
+                    scope.launch {
+                        cloud.accountGate.withLock {
+                            if (sessionUid == uid && generation == listenerGeneration && cloud.auth?.currentUser?.uid == uid)
+                                snapshot.documents.asReversed().forEach { receive(uid, room, it) }
+                        }
+                    }
                 }
             }
     }
@@ -129,21 +141,24 @@ class ChatService(private val context: Context, private val database: SosDatabas
         val cursor = cursors[room] ?: return false
         val page = messages(room).orderBy("serverAt", Query.Direction.DESCENDING)
             .orderBy(FieldPath.documentId(), Query.Direction.DESCENDING).startAfter(cursor).limit(100).get(Source.SERVER).await()
-        page.documents.forEach { receive(uid, room, it) }
+        page.documents.forEach { receive(uid, room, it, notify = false) }
         page.documents.lastOrNull()?.let { cursors[room] = it }
         return page.size() == 100
     }
-    private suspend fun receive(uid: String, room: String, doc: DocumentSnapshot) {
+    private suspend fun receive(uid: String, room: String, doc: DocumentSnapshot, notify: Boolean = true) {
         val serverAt = doc.getTimestamp("serverAt")?.toDate()?.time ?: return
+        var received: ChatMessageEntity? = null
         database.withTransaction {
             val old = dao.message(uid, doc.id)
             if (old != null) { dao.acknowledge(uid, doc.id, serverAt); return@withTransaction }
             val sender = doc.getString("senderUid") ?: return@withTransaction
-            dao.insert(ChatMessageEntity(uid, doc.id, room, sender, doc.getString("senderName").orEmpty(),
+            val message = ChatMessageEntity(uid, doc.id, room, sender, doc.getString("senderName").orEmpty(),
                 doc.getString("text").orEmpty(), doc.getLong("createdAt") ?: serverAt, serverAt,
                 doc.getString("fileName").orEmpty(), doc.getString("mime").orEmpty(), doc.getLong("bytes") ?: 0,
-                storagePath = doc.getString("storagePath").orEmpty(), state = "SYNCED", seen = sender == uid || openRoom == room))
+                storagePath = doc.getString("storagePath").orEmpty(), state = "SYNCED", seen = sender == uid || openRoom == room)
+            if (dao.insert(message) != -1L && sender != uid) received = message
         }
+        if (notify) received?.let(onMessageReceived)
     }
     suspend fun send(room: String, text: String, file: ChatAttachment?): String = cloud.accountGate.withLock { sendLocked(room, text, file) }
     private suspend fun sendLocked(room: String, text: String, file: ChatAttachment?): String {

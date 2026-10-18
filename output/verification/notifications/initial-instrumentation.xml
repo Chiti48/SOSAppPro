@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sosapppro.SosNotificationTest" tests="17" failures="2" errors="0" skipped="0" time="67.945" timestamp="2026-10-17T06:46:48" hostname="localhost">
+  <properties>
+    <property name="device" value="OffGridSOS_API33(AVD) - 13" />
+    <property name="flavor" value="emulator" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="alertsAfterCommitDeduplicatesAcrossReopenAndRemovesClosedRequests" classname="com.sosapppro.SosNotificationTest" time="0.962" />
+  <testcase name="clearingOneAccountLeavesOtherAccountNotifications" classname="com.sosapppro.SosNotificationTest" time="0.0" />
+  <testcase name="nearbyMessagesAndCompletedFilesAlertOnceAfterCommitAndSurviveReopen" classname="com.sosapppro.ChatNotificationTest" time="0.499" />
+  <testcase name="cloudAndNearbyNotificationsAreIsolatedByAccountAndConversation" classname="com.sosapppro.ChatNotificationTest" time="0.035" />
+  <testcase name="tapOpensNearbyConversationFromAnotherScreenAndRejectsAnotherAccount" classname="com.sosapppro.ChatNotificationUiTest" time="56.171">
+    <failure>java.lang.AssertionError: Activity never becomes requested state "[RESUMED]" (last lifecycle transition = "PAUSED")
+at androidx.test.core.app.ActivityScenario.waitForActivityToBecomeAnyOf(ActivityScenario.java:454)
+at androidx.test.core.app.ActivityScenario.moveToState(ActivityScenario.java:689)
+at androidx.test.core.app.ActivityScenario.recreate(ActivityScenario.java:718)
+at com.sosapppro.ChatNotificationUiTest.tapOpensNearbyConversationFromAnotherScreenAndRejectsAnotherAccount(ChatNotificationUiTest.kt:45)
+</failure>
+  </testcase>
+  <testcase name="queuedChatAndUnreadStateSurviveDatabaseReopen" classname="com.sosapppro.ChatIntegrationTest" time="0.111" />
+  <testcase name="twoAccountsExchangeTextAndPrivateAttachmentWithoutDuplicateMessages" classname="com.sosapppro.ChatIntegrationTest" time="0.187">
+    <failure>com.google.firebase.FirebaseException: An internal error has occurred. [ Failed to connect to /127.0.0.1:9099 ]
+at com.google.android.gms.internal.firebase-auth-api.zzaew.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:18)
+at com.google.android.gms.internal.firebase-auth-api.zzafu.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:21)
+at com.google.android.gms.internal.firebase-auth-api.zzafn.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:32)
+at com.google.android.gms.internal.firebase-auth-api.zzafp.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:71)
+at com.google.android.gms.internal.firebase-auth-api.zzaeu.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:46)
+at com.google.android.gms.internal.firebase-auth-api.zzabc.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:3)
+at com.google.android.gms.internal.firebase-auth-api.zzagd.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:74)
+at com.google.android.gms.internal.firebase-auth-api.zzafk.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:119)
+at com.google.android.gms.internal.firebase-auth-api.zzaba.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:78)
+at com.google.android.gms.internal.firebase-auth-api.zzaet.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:36)
+at com.google.android.gms.internal.firebase-auth-api.zzacz.zza(com.google.firebase:firebase-auth&#64;&#64;24.2.0:16)
+at com.google.android.gms.internal.firebase-auth-api.zzafw.run(com.google.firebase:firebase-auth&#64;&#64;24.2.0:3)
+at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+at com.google.firebase.concurrent.CustomThreadFactory.lambda$newThread$0$com-google-firebase-concurrent-CustomThreadFactory(CustomThreadFactory.java:47)
+at com.google.firebase.concurrent.CustomThreadFactory$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+at java.lang.Thread.run(Thread.java:1012)
+</failure>
+  </testcase>
+  <testcase name="notificationLeavesRescueAndReopensReceivedSosAfterRecreate" classname="com.sosapppro.SosNotificationUiTest" time="4.225" />
+  <testcase name="preparedMessagesWaitingForDeliveryDoNotStarveNewMessages" classname="com.sosapppro.MeshChatTest" time="0.947" />
+  <testcase name="presenceIsSignedExpiresAndUpdatesAvailabilityWithoutNameIdentityConfusion" classname="com.sosapppro.MeshChatTest" time="0.053" />
+  <testcase name="androidKeystoreDecryptsAndTamperingExpiryAndWrongRecipientAreRejected" classname="com.sosapppro.MeshChatTest" time="0.359" />
+  <testcase name="migrationPreservesOldNearbyMessagesAndQueues" classname="com.sosapppro.MeshChatTest" time="0.132" />
+  <testcase name="carrierStoresEncryptedTextAndFileAcrossRestartWithoutSenderOnline" classname="com.sosapppro.MeshChatTest" time="0.866" />
+  <testcase name="hopLimitExpiryAndForgedCustodyCannotFinishOrLoseTheSendersQueue" classname="com.sosapppro.MeshChatTest" time="0.183" />
+  <testcase name="meshCapablePeersResumeLargeOfflinePhotoDirectlyAfterDisconnectAndLostAck" classname="com.sosapppro.DirectMediaTest" time="1.755" />
+  <testcase name="corruptBytesNeverBecomeDeliveredAndAnotherPeerCannotSupplyChunks" classname="com.sosapppro.DirectMediaTest" time="0.054" />
+  <testcase name="fileResumesAfterLostOffsetAndAckOnlyFollowsCompleteVerifiedFile" classname="com.sosapppro.DirectMediaTest" time="0.08" />
+</testsuite>

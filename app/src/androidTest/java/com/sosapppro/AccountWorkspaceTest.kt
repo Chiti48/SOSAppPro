@@ -16,6 +16,37 @@ import java.util.UUID
 class AccountWorkspaceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    @Test fun interruptedDeletionResumesWithoutErasingOtherAccountsOrGuest() = runBlocking {
+        val namespace = "delete-workspace-${UUID.randomUUID()}"
+        var stores = AccountWorkspaces(context, namespace)
+        val ids = mutableSetOf<String>()
+        try {
+            val a = stores.select("delete-a", true); ids += a
+            val b = stores.select("keep-b", true); ids += b
+            val guest = stores.guest(); ids += guest
+            for ((id, name) in listOf(a to "Erase A", b to "Keep B", guest to "Keep guest")) {
+                SosRepository(stores.database(id), stores.identity(id)).apply { initialize(); saveProfile(name, false) }
+            }
+            val keyBefore = stores.identity(a).nodeId
+            stores.markDeleted("delete-a")
+            stores.close()
+            stores = AccountWorkspaces(context, namespace)
+            assertTrue(stores.deletionPending())
+            stores.finishDeletion()
+            assertFalse(stores.deletionPending())
+            assertNull(stores.account("delete-a"))
+            assertNull(stores.database(a).dao().user())
+            assertNotEquals(keyBefore, stores.identity(a).nodeId)
+            assertEquals(b, stores.account("keep-b"))
+            assertEquals("Keep B", stores.database(b).dao().user()!!.displayName)
+            assertEquals("Keep guest", stores.database(guest).dao().user()!!.displayName)
+            stores.finishDeletion()
+        } finally {
+            stores.close(); ids.forEach { context.deleteDatabase("sos-$it.db") }
+            context.getSharedPreferences(namespace, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
     @Test fun guestAdoptionAndAccountIsolationSurviveReopening() = runBlocking {
         val namespace = "account-test-${UUID.randomUUID()}"
         var stores = AccountWorkspaces(context, namespace)

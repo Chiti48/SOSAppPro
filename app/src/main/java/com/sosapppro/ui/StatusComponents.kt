@@ -19,8 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sosapppro.data.UserEntity
 
-@Composable internal fun StatusControls(running: Boolean, ready: Boolean, connected: Int, canSetReady: Boolean,
-    onNetwork: (Boolean) -> Unit, onReady: (Boolean) -> Unit) {
+@Composable internal fun StatusControls(running: Boolean, ready: Boolean, connected: Int,
+    onNetwork: (Boolean) -> Unit, openRescue: () -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.background(if (running) BlueSoft else Color.White, RoundedCornerShape(14.dp)).padding(8.dp),
@@ -34,15 +34,18 @@ import com.sosapppro.data.UserEntity
                 Switch(running, onNetwork, modifier = Modifier.testTag("relay-toggle"))
             }
             HorizontalDivider(color = Line)
-            Row(Modifier.background(if (ready) GreenSoft else Color.White, RoundedCornerShape(14.dp)).padding(8.dp),
+            Surface(onClick = openRescue, modifier = Modifier.testTag("open-rescue"),
+                shape = RoundedCornerShape(14.dp), color = if (ready) GreenSoft else BlueSoft) {
+            Row(Modifier.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.HealthAndSafety, null, tint = if (ready) SafeGreen else Muted)
                 Column(Modifier.weight(1f)) {
-                    Text("พร้อมช่วยเหลือ", style = MaterialTheme.typography.titleSmall)
-                    Text("ระบุด้วยตนเอง • ไม่ใช่การยืนยันเจ้าหน้าที่", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Text("ศูนย์กู้ภัย", style = MaterialTheme.typography.titleMedium)
+                    Text(if (ready) "เปิดโหมดช่วยเหลือ • จัดการเคส SOS" else "รับเคส ติดตามภารกิจ และช่วยคนใกล้ตัว",
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
-                Switch(ready, onReady, enabled = canSetReady, modifier = Modifier.testTag("rescue-presence-toggle"),
-                    colors = SwitchDefaults.colors(checkedTrackColor = SafeGreen))
+                Icon(Icons.Outlined.ChevronRight, null, tint = BlueInk)
+            }
             }
         }
     }

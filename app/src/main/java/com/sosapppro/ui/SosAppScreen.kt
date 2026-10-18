@@ -57,9 +57,13 @@ data class SosActions(
     val emailSignIn: (String, String, Boolean) -> Unit,
     val signOut: () -> Unit,
     val retry: () -> Unit,
+    val deleteAccount: (String) -> Unit = {},
     val openDirectChat: (MessageEntity) -> Unit = {},
     val openRescuer: (String) -> Unit = {},
     val setRescuer: (Boolean) -> Unit = {},
+    val setRescueStage: (String, RescueStage) -> Unit = { _, _ -> },
+    val saveRescueNote: (String, String) -> Unit = { _, _ -> },
+    val refreshRescue: () -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -80,6 +84,7 @@ data class SosActions(
     nearbyNodes: List<com.sosapppro.relay.NearbyNode> = emptyList(),
     pendingBackups: Int = 0,
     connectedNodeIds: Set<String> = emptySet(),
+    rescueCases: List<RescueCase> = emptyList(),
 ) {
     val pendingSync = outbox.size + pendingBackups
     val currentTime by produceState(System.currentTimeMillis()) {
@@ -87,6 +92,7 @@ data class SosActions(
     }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var rescueOpen by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.displayName.orEmpty()) }
     var rescuer by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.rescuer ?: false) }
     var activeOnly by rememberSaveable { mutableStateOf(defaultActiveOnly) }
@@ -95,21 +101,24 @@ data class SosActions(
     var scrolledSosSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(defaultActiveOnly) { activeOnly = defaultActiveOnly }
     BackHandler(settingsOpen) { settingsOpen = false }
+    BackHandler(rescueOpen) { rescueOpen = false }
     var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(chatOpenSignal) {
-        if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; settingsOpen = false; tab = 4 }
+        if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; settingsOpen = false; rescueOpen = false; tab = 4 }
     }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(sosOpenSignal) {
         if (sosOpenSignal != 0 && sosOpenSignal != consumedSosSignal) {
             consumedSosSignal = sosOpenSignal
-            settingsOpen = false; tab = 0; activeOnly = false; sosSearch = ""
+            settingsOpen = false; rescueOpen = false; tab = 0; activeOnly = false; sosSearch = ""
             focusManager.clearFocus()
         }
     }
     val scrolls = remember { List(5) { ScrollState(0) } }
     val savedTabs = rememberSaveableStateHolder()
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var deletingAccount by remember { mutableStateOf(false) }
+    var deletionPassword by remember { mutableStateOf("") }
     val active = messages.firstOrNull { it.mine && it.active && !it.deleted }
     var draft by rememberSaveable(active?.id) { mutableStateOf(active?.signed()?.body?.text.orEmpty()) }
     val tabs = listOf("ภาพรวม" to Icons.Outlined.Home, "SOS" to Icons.Outlined.WarningAmber,
@@ -138,7 +147,7 @@ data class SosActions(
             Column {
                 // Reserve space for feedback so it cannot cover SOS actions.
                 SnackbarHost(snackbar)
-            AnimatedVisibility(visible = tab != 4 || settingsOpen || !chatConversationOpen,
+            AnimatedVisibility(visible = !rescueOpen && (tab != 4 || settingsOpen || !chatConversationOpen),
                 enter = expandVertically(tween(180)) + fadeIn(tween(180)),
                 exit = shrinkVertically(tween(160)) + fadeOut(tween(120))) {
             Surface(color = Color.White, shadowElevation = 10.dp) {
@@ -174,11 +183,15 @@ data class SosActions(
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
-            TabMotion(if (settingsOpen) 5 else tabOrder.indexOf(tab),
-                swipeEnabled = !settingsOpen && !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
+            TabMotion(if (rescueOpen) 6 else if (settingsOpen) 5 else tabOrder.indexOf(tab),
+                swipeEnabled = !rescueOpen && !settingsOpen && !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
                 selectTab = { selectTab(tabOrder[it]) }) { position ->
-            val page = if (position == 5) 5 else tabOrder[position]
-            if (page == 5) {
+            val page = if (position >= 5) position else tabOrder[position]
+            if (page == 6) {
+                RescueScreen(user, messages, rescueCases, running, peers.count { it.connected }, busy,
+                    currentTime, if (running) connectedNodeIds else emptySet(), fix, locating, actions,
+                    back = { rescueOpen = false })
+            } else if (page == 5) {
                 SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, pendingSync,
                     signedIn, busy, settingsActions, actions.relay, actions.retry,
                     openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
@@ -188,7 +201,7 @@ data class SosActions(
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[page])
                 .padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    IconTile(Icons.Outlined.HealthAndSafety, Teal, TealSoft, 42)
+                    AppLogo(42.dp)
                     Column(Modifier.weight(1f)) {
                         Text("SOSAppPro", style = MaterialTheme.typography.titleLarge)
                         Text("อยู่ใกล้กัน ช่วยกันได้", style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -206,8 +219,12 @@ data class SosActions(
                             Text("ขอความช่วยเหลือ และส่งต่อถึงคนใกล้ตัว", color = Muted)
                         }
                         StatusControls(running, user?.rescuer == true, peers.count { it.connected },
-                            user != null && !user.deleted && !busy, actions.relay, actions.setRescuer)
-                        SosHero(active != null) { tab = 1 }
+                            actions.relay,
+                            openRescue = { focusManager.clearFocus(); rescueOpen = true })
+                        SosHero(active != null, enabled = !busy) {
+                            if (active == null) actions.saveSos("ขอความช่วยเหลือด่วน")
+                            else actions.cancelSos(active.id)
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Metric(Modifier.weight(1f), "อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }}", Icons.Outlined.PhonelinkRing)
                             Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", Icons.Outlined.CloudUpload, if (pendingSync > 0) Amber else SafeGreen)
@@ -392,7 +409,7 @@ data class SosActions(
                                 }
                             }
                             Text("ใช้งานออฟไลน์ได้ บัญชีใหม่จะรับข้อมูลผู้ใช้ชั่วคราวบนเครื่องนี้ ส่วนบัญชีที่เคยใช้จะเปิดประวัติเดิมของบัญชีนั้น", color = Muted)
-                            if (active != null) Text("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนบัญชี", color = SosRed)
+                            if (active != null) Text("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนหรือลบบัญชี", color = SosRed)
                             if (signedIn) Text("ออกจากบัญชีก่อน แล้วเข้าสู่ระบบด้วยบัญชีที่ต้องการ เครือข่ายใกล้ตัวจะหยุดเมื่อออกจากบัญชี", color = Muted)
                             if (BuildConfig.CLOUD_MODE == "EMULATOR" && !signedIn) {
                                 StatusPill("บัญชีทดสอบเท่านั้น", Icons.Outlined.Science, Amber, AmberSoft)
@@ -408,6 +425,13 @@ data class SosActions(
                                 PrimaryAction("ผูกบัญชี Google", Icons.Outlined.AccountCircle, enabled = !busy, onClick = actions.googleSignIn)
                             } else if (BuildConfig.CLOUD_MODE == "OFFLINE") Text("รุ่น Offline • ไม่มีการเชื่อมต่อ Cloud", style = MaterialTheme.typography.bodySmall)
                             if (signedIn) OutlinedButton(onClick = actions.signOut, enabled = !busy && active == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ออกจากบัญชี / เปลี่ยนบัญชี") }
+                            if (signedIn) OutlinedButton(onClick = { deletionPassword = ""; deletingAccount = true },
+                                enabled = !busy && active == null,
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = SosRed),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete-account")) {
+                                Icon(Icons.Outlined.DeleteForever, null)
+                                Spacer(Modifier.width(8.dp)); Text("ลบบัญชีถาวร")
+                            }
                         }
                         Panel {
                             Text("ข้อมูลอุปกรณ์", style = MaterialTheme.typography.titleMedium)
@@ -431,22 +455,27 @@ data class SosActions(
             confirmButton = { TextButton(enabled = !busy, onClick = { confirmation = null; confirm() }, modifier = Modifier.testTag("confirm-action")) { Text("ยืนยัน") } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text("กลับ") } })
     }
-}
-
-@Composable private fun SosHero(active: Boolean, onClick: () -> Unit) {
-    Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = SosRed)) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SosRed, Color(0xFFB91C3B))))
-            .padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (active) "SOS ของคุณกำลังเปิดอยู่" else "ต้องการความช่วยเหลือด่วน?",
-                style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text(if (active) "อัปเดตรายละเอียด หรือตรวจสถานะการส่ง" else "ส่งต่อถึงอุปกรณ์ใกล้ตัวเมื่อเชื่อมต่อได้ แม้ไม่มีเน็ต",
-                style = MaterialTheme.typography.bodyMedium, color = Color.White)
-            Button(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = SosRed)) {
-                Icon(Icons.Outlined.WarningAmber, null); Spacer(Modifier.width(8.dp))
-                Text(if (active) "ดูและอัปเดต SOS" else "สร้างคำขอ SOS")
-            }
-        }
+    if (deletingAccount && signedIn) {
+        fun dismissDeletion() { deletingAccount = false; deletionPassword = "" }
+        AlertDialog(onDismissRequest = { dismissDeletion() },
+            icon = { Icon(Icons.Outlined.DeleteForever, null, tint = SosRed) },
+            title = { Text("ลบบัญชีถาวร?") },
+            text = { Column(Modifier.verticalScroll(remember { ScrollState(0) }), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(accountLabel.ifBlank { "บัญชีที่ลงชื่อเข้าใช้อยู่" })
+                Text("บัญชี โปรไฟล์ และประวัติของบัญชีนี้บนเครื่องจะถูกลบและกู้คืนไม่ได้ คุณสามารถสมัครใหม่ด้วยบัญชีเดิมได้ โดยเริ่มเป็นบัญชีใหม่")
+                Text("ข้อมูลสำรองส่วนตัวบน Cloud จะถูกลบตามหลัง ส่วนข้อความที่ส่งให้ผู้อื่นแล้วอาจยังอยู่กับผู้รับ")
+                if (BuildConfig.CLOUD_MODE == "EMULATOR") OutlinedTextField(deletionPassword, { deletionPassword = it },
+                    label = { Text("ยืนยันรหัสผ่าน") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().testTag("delete-account-password"))
+                else Text("ขั้นตอนถัดไป: ยืนยันด้วยบัญชี Google เดิม เป็นการลบบัญชี SOSAppPro เท่านั้น บัญชี Google ของคุณยังใช้ได้ตามเดิม")
+            } },
+            confirmButton = { TextButton(enabled = !busy && active == null &&
+                (BuildConfig.CLOUD_MODE != "EMULATOR" || deletionPassword.isNotBlank()), onClick = {
+                    val password = deletionPassword
+                    dismissDeletion()
+                    actions.deleteAccount(password)
+                }, modifier = Modifier.testTag("confirm-delete-account")) { Text("ยืนยันลบบัญชี", color = SosRed) } },
+            dismissButton = { TextButton(onClick = { dismissDeletion() }, modifier = Modifier.testTag("cancel-delete-account")) { Text("ยกเลิก") } })
     }
 }
 

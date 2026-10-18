@@ -1,0 +1,8 @@
+
+com.sosapppro.SettingsUiTest:.
+
+Time: 8.026
+
+OK (1 test)
+
+

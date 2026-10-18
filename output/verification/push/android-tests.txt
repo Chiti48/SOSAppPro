@@ -1,0 +1,10 @@
+
+com.sosapppro.PushNotificationTest:..
+com.sosapppro.ChatNotificationTest:..
+com.sosapppro.SosNotificationTest:..
+
+Time: 2.157
+
+OK (6 tests)
+
+

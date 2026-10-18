@@ -23,7 +23,7 @@ class SosNotificationUiTest {
     @get:Rule val permission = GrantPermissionRule.grant(*if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray())
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun notificationOpensReceivedSosFromAnotherTabAndAfterRecreate() {
+    @Test fun notificationLeavesRescueAndReopensReceivedSosAfterRecreate() {
         compose.activityRule.scenario.onActivity {
             it.setTurnScreenOn(true); it.setShowWhenLocked(true)
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -41,13 +41,17 @@ class SosNotificationUiTest {
         val other = SosNotifications(activity, "other-test-session")
         val tag = "sos:${session.id}:${body.id}"
         try {
-            compose.onNodeWithTag("nav-3").performClick()
+            compose.onNodeWithTag("nav-0").performClick()
+            compose.onNodeWithTag("open-rescue").performScrollTo().performClick()
+            compose.onNodeWithTag("rescue-screen").assertIsDisplayed()
             runBlocking { session.repository.receive(signer.sign(body), 7) }
             compose.waitUntil(5_000) { manager.activeNotifications.any { it.tag == tag } }
             manager.activeNotifications.single { it.tag == tag }.notification.contentIntent.send()
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("received-sos-${body.id}").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("nav-0").assertIsSelected()
-            compose.onNodeWithText(body.text).assertIsDisplayed()
+            compose.onNode(hasText(body.text) and hasAnyAncestor(hasTestTag("received-sos-${body.id}")),
+                useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("rescue-screen").assertDoesNotExist()
             File(activity.getExternalFilesDir(null), "sos-notification-open.png").outputStream().use {
                 compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
             }

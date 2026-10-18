@@ -17,6 +17,7 @@ import kotlinx.coroutines.tasks.await
 
 class SOSApplication : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
+    override fun onCreate() { super.onCreate(); com.sosapppro.push.initializePush(this) }
 }
 
 class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, cloud: CloudBackend) {
@@ -24,25 +25,32 @@ class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, 
     val database = stores.database(id)
     private val identity = stores.identity(id)
     private val sosNotifications = SosNotifications(context, id)
-    val repository = SosRepository(database, identity, onSosReceived = sosNotifications::received)
+    private val chatNotifications = ChatNotifications(context, id)
+    val repository = SosRepository(database, identity, onSosReceived = { previous, current ->
+        sosNotifications.received(previous, current)
+        if (previous == null) com.sosapppro.push.PushRegistration.schedule(context)
+    })
+    val rescue = RescueRepository(database)
     private val meshIdentity = MeshIdentity.android("sos-mesh-$id")
     val presence = com.sosapppro.relay.NearbyPresence(database, identity, { meshIdentity.publicKey })
     val directChat = DirectChatService(database, identity, java.io.File(context.filesDir, "chat_uploads/$id/direct"),
-        onChanged = { SyncScheduler(context).schedule() })
+        onChanged = { SyncScheduler(context).schedule() }, onMessageReceived = chatNotifications::received)
     val meshChat = MeshChatService(database, identity, meshIdentity, directChat)
     val relay = NearbyRelay(context, repository, scope, directChat, presence = presence, mesh = meshChat)
     @Volatile var ownerUid: String? = null
         internal set
-    val chat = ChatService(context, database, cloud, scope, fileNamespace = id, ownerUid = { ownerUid })
+    val chat = ChatService(context, database, cloud, scope, fileNamespace = id, ownerUid = { ownerUid },
+        onMessageReceived = chatNotifications::received)
     val liveLocation = com.sosapppro.location.LiveLocationController(context, this)
     suspend fun requireSwitchAllowed() {
-        check(liveLocation.target.value == null) { "กรุณาหยุดแชร์ตำแหน่งสดก่อนเปลี่ยนบัญชี" }
-        check(repository.dao.activeSos() == null) { "กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนออกจากบัญชีหรือเปลี่ยนบัญชี" }
+        check(liveLocation.target.value == null) { "กรุณาหยุดแชร์ตำแหน่งสดก่อนเปลี่ยนหรือลบบัญชี" }
+        check(repository.dao.activeSos() == null) { "กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนออกจากบัญชี เปลี่ยนบัญชี หรือลบบัญชี" }
     }
     suspend fun stop() {
         withContext(Dispatchers.Main.immediate) { relay.stop(); chat.stop() }
         scope.coroutineContext[Job]?.cancelAndJoin()
         sosNotifications.clear()
+        chatNotifications.clear()
     }
 }
 
@@ -62,8 +70,12 @@ class AppGraph(private val context: Context) {
     private var initialized = false
 
     suspend fun initialize(): LocalSession = cloud.accountGate.withLock {
+        stores.initialize()
+        if (stores.deletionPending()) {
+            activate(null, false)
+            stores.finishDeletion()
+        }
         if (!initialized) {
-            stores.initialize()
             activate(cloud.auth?.currentUser?.uid, adoptGuest = true)
             initialized = true
         }
@@ -101,6 +113,7 @@ class AppGraph(private val context: Context) {
             }
         }
         scheduler.schedule()
+        com.sosapppro.push.PushRegistration.schedule(context)
     }
     suspend fun signOut() {
         initialize()
@@ -113,6 +126,24 @@ class AppGraph(private val context: Context) {
                 cloud.clearCredentialState()
                 cloud.signOut()
                 activate(null, false)
+            }
+        }
+    }
+    suspend fun deleteAccount(expectedUid: String, credential: com.google.firebase.auth.AuthCredential) {
+        initialize()
+        cloud.accountGate.withLock {
+            check(session.ownerUid == expectedUid) { "บัญชีเปลี่ยนแล้ว กรุณายืนยันการลบอีกครั้ง" }
+            session.requireSwitchAllowed()
+            withContext(NonCancellable) {
+                // Prepare the guest before the irreversible remote operation; never erase on auth failure.
+                val guest = stores.select(null, false)
+                SosRepository(stores.database(guest), stores.identity(guest)).initialize()
+                cloud.deleteAccount(expectedUid, credential)
+                stores.markDeleted(expectedUid)
+                activate(null, false)
+                stores.finishDeletion()
+                // Credential-provider cleanup must not turn a completed deletion into a failed operation.
+                try { cloud.clearCredentialState() } catch (_: Exception) { }
             }
         }
     }

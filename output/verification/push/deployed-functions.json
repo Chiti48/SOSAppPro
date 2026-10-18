@@ -1,0 +1,111 @@
+{
+  "status": "success",
+  "result": [
+    {
+      "platform": "gcfv2",
+      "id": "pushChatMessage",
+      "project": "sosapp-8a3ef",
+      "region": "asia-southeast1",
+      "eventTrigger": {
+        "eventType": "google.cloud.firestore.document.v1.created",
+        "retry": true,
+        "eventFilters": {
+          "namespace": "(default)",
+          "database": "(default)"
+        },
+        "eventFilterPathPatterns": {
+          "document": "conversations/{roomId}/messages/{messageId}"
+        },
+        "region": "asia-southeast1"
+      },
+      "entryPoint": "pushChatMessage",
+      "runtime": "nodejs22",
+      "source": {
+        "storageSource": {
+          "bucket": "gcf-v2-sources-452977707582-asia-southeast1",
+          "object": "pushChatMessage/function-source.zip",
+          "generation": "1792238967578980"
+        }
+      },
+      "ingressSettings": "ALLOW_ALL",
+      "environmentVariables": {
+        "FIREBASE_CONFIG": "{\"projectId\":\"sosapp-8a3ef\",\"storageBucket\":\"sosapp-8a3ef.firebasestorage.app\"}",
+        "GCLOUD_PROJECT": "sosapp-8a3ef",
+        "EVENTARC_CLOUD_EVENT_SOURCE": "projects/sosapp-8a3ef/locations/asia-southeast1/services/pushChatMessage",
+        "FUNCTION_REGION": "asia-southeast1",
+        "FUNCTION_SIGNATURE_TYPE": "cloudevent",
+        "FUNCTION_TARGET": "pushChatMessage",
+        "LOG_EXECUTION_ID": "true"
+      },
+      "timeoutSeconds": 120,
+      "uri": "https://asia-southeast1-sosapp-8a3ef.cloudfunctions.net/pushChatMessage",
+      "serviceAccount": "452977707582-compute@developer.gserviceaccount.com",
+      "availableMemoryMb": 256,
+      "cpu": 1,
+      "maxInstances": 5,
+      "concurrency": 80,
+      "labels": {
+        "firebase-functions-hash": "eecd8f007dda4cfabda778eeaf6aaa8ab23137e8",
+        "deployment-tool": "cli-firebase",
+        "firebase-functions-codebase": "push"
+      },
+      "runServiceId": "pushchatmessage",
+      "codebase": "push",
+      "hash": "eecd8f007dda4cfabda778eeaf6aaa8ab23137e8",
+      "state": "ACTIVE"
+    },
+    {
+      "platform": "gcfv2",
+      "id": "pushSosUpdate",
+      "project": "sosapp-8a3ef",
+      "region": "asia-southeast1",
+      "eventTrigger": {
+        "eventType": "google.cloud.firestore.document.v1.written",
+        "retry": true,
+        "eventFilters": {
+          "database": "(default)",
+          "namespace": "(default)"
+        },
+        "eventFilterPathPatterns": {
+          "document": "users/{uid}/devices/{deviceId}/messages/{messageId}"
+        },
+        "region": "asia-southeast1"
+      },
+      "entryPoint": "pushSosUpdate",
+      "runtime": "nodejs22",
+      "source": {
+        "storageSource": {
+          "bucket": "gcf-v2-sources-452977707582-asia-southeast1",
+          "object": "pushSosUpdate/function-source.zip",
+          "generation": "1792239046019161"
+        }
+      },
+      "ingressSettings": "ALLOW_ALL",
+      "environmentVariables": {
+        "FIREBASE_CONFIG": "{\"projectId\":\"sosapp-8a3ef\",\"storageBucket\":\"sosapp-8a3ef.firebasestorage.app\"}",
+        "GCLOUD_PROJECT": "sosapp-8a3ef",
+        "EVENTARC_CLOUD_EVENT_SOURCE": "projects/sosapp-8a3ef/locations/asia-southeast1/services/pushSosUpdate",
+        "FUNCTION_REGION": "asia-southeast1",
+        "FUNCTION_SIGNATURE_TYPE": "cloudevent",
+        "FUNCTION_TARGET": "pushSosUpdate",
+        "LOG_EXECUTION_ID": "true"
+      },
+      "timeoutSeconds": 120,
+      "uri": "https://asia-southeast1-sosapp-8a3ef.cloudfunctions.net/pushSosUpdate",
+      "serviceAccount": "452977707582-compute@developer.gserviceaccount.com",
+      "availableMemoryMb": 256,
+      "cpu": 1,
+      "maxInstances": 5,
+      "concurrency": 80,
+      "labels": {
+        "firebase-functions-hash": "eecd8f007dda4cfabda778eeaf6aaa8ab23137e8",
+        "deployment-tool": "cli-firebase",
+        "firebase-functions-codebase": "push"
+      },
+      "runServiceId": "pushsosupdate",
+      "codebase": "push",
+      "hash": "eecd8f007dda4cfabda778eeaf6aaa8ab23137e8",
+      "state": "ACTIVE"
+    }
+  ]
+}

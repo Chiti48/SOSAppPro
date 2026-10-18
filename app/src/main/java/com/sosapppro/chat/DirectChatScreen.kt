@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sosapppro.ui.*
 import kotlinx.coroutines.*
 import com.sosapppro.location.*
@@ -34,8 +36,11 @@ import java.io.File
     val messages = remember(storedMessages) { collapseLocations(storedMessages, { it.text }, { it.mine.toString() }) }
     val scroll = rememberLazyListState()
     var viewport by remember { mutableIntStateOf(0) }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     BackHandler(onBack = back)
-    LaunchedEffect(peer, messages.count { !it.seen }) { withContext(Dispatchers.IO) { chat.dao.markRead(peer) } }
+    LaunchedEffect(peer, lifecycleState, messages.count { !it.seen }) {
+        if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) withContext(Dispatchers.IO) { chat.dao.markRead(peer) }
+    }
     LaunchedEffect(peer, messages.size, viewport) { if (messages.isNotEmpty()) scroll.requestScrollToItem(messages.lastIndex) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

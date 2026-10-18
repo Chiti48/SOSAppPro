@@ -1,0 +1,9 @@
+
+com.sosapppro.SosHeroUiTest:.....
+com.sosapppro.SosLayoutTest:...
+
+Time: 42.673
+
+OK (8 tests)
+
+
