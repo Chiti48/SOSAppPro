@@ -36,6 +36,8 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 import com.sosapppro.location.*
+import com.sosapppro.ui.BrandPink
+import com.sosapppro.ui.OnPink
 
 val CHAT_STICKERS = listOf("👍 รับทราบ", "🙏 ขอบคุณ", "🚑 กำลังไปช่วย", "💪 สู้ ๆ", "❤️ ปลอดภัยแล้ว", "🆘 ช่วยด้วย", "👋 สวัสดี", "💧 ต้องการน้ำ")
 fun stickerText(value: String) = "[สติกเกอร์] $value"
@@ -192,6 +194,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
             OutlinedTextField(text, { text = it.take(if (locationDraft.isBlank()) 2000 else 1200) }, Modifier.weight(1f).testTag(inputTag),
                 placeholder = { Text("พิมพ์ข้อความ…") }, maxLines = 4, enabled = available, shape = RoundedCornerShape(20.dp))
             FilledIconButton(onClick = { action { send(decodeLocation(locationDraft)?.copy(caption = text)?.encode() ?: text, attachment); text = ""; path = ""; locationDraft = "" } },
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink),
                 enabled = available && (text.isNotBlank() || attachment != null || locationDraft.isNotBlank()), modifier = Modifier.testTag(sendTag)) {
                 Icon(Icons.AutoMirrored.Outlined.Send, "ส่งข้อความ")
             }

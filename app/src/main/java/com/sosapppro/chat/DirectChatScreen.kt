@@ -45,7 +45,7 @@ import java.io.File
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = back) { Text("‹ กลับ") }
-            ChatAvatar(name, small = true, connectionColor = if (connected) NearbyBlue else Muted)
+            ChatAvatar(name, small = true, connectionColor = if (connected) PinkInk else Muted)
             Text(name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
         Text(if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • ส่งผ่านตัวกลางได้เมื่อมีเส้นทาง", style = MaterialTheme.typography.bodySmall)
@@ -85,9 +85,9 @@ import java.io.File
         }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start) {
-        Surface(Modifier.widthIn(max = 300.dp), color = if (message.mine) Teal else Color.White, shape = RoundedCornerShape(18.dp)) {
+        Surface(Modifier.widthIn(max = 300.dp), color = if (message.mine) BrandPink else Color.White, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val foreground = if (message.mine) Color.White else MaterialTheme.colorScheme.onSurface
+                val foreground = if (message.mine) OnPink else MaterialTheme.colorScheme.onSurface
                 val point = decodeLocation(message.text) ?: legacyLocation(message.text, message.id, message.createdAt)
                 if (point != null) LocationMessageCard(point, foreground) {
                     openLocationMap(context, "nearby", message.peerNodeId, if (message.mine) chat.nodeId else message.peerNodeId, point, "ตำแหน่งคู่สนทนา")
@@ -103,12 +103,12 @@ import java.io.File
                             }
                         }
                         val progress = if (media.bytes > 0) (received.toFloat() / media.bytes).coerceIn(0f, 1f) else 0f
-                        Surface(color = BlueSoft, shape = RoundedCornerShape(12.dp)) {
+                        Surface(color = PinkSoft, shape = RoundedCornerShape(12.dp)) {
                             Column(Modifier.widthIn(max = 240.dp).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(if (media.mime.startsWith("image/")) Icons.Outlined.Image else Icons.Outlined.Description,
-                                    null, tint = NearbyBlue, modifier = Modifier.size(38.dp))
+                                    null, tint = PinkInk, modifier = Modifier.size(38.dp))
                                 Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
-                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = NearbyBlue)
+                                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = PinkInk)
                                 if (!running) TextButton(onClick = startNetwork) { Text("เชื่อมต่อเพื่อรับต่อ") }
                                 else Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
                             }

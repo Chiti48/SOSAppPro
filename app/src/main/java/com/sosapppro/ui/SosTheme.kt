@@ -14,14 +14,12 @@ import com.sosapppro.R
 
 val Ink = Color(0xFF142D40)
 val Muted = Color(0xFF566C7B)
-val NearbyBlue = Color(0xFF0066FF)
-val BlueInk = Color(0xFF0052CC)
-val BlueSoft = Color(0xFFEBF3FF)
-// Compatibility names for existing controls; semantic statuses use their own tokens.
-val Teal = NearbyBlue
-val TealSoft = BlueSoft
-val Canvas = Color(0xFFF4F7FA)
-val Line = Color(0xFFE0E8ED)
+val BrandPink = Color(0xFFFFC0CB)
+val PinkInk = Color(0xFF8C3655)
+val PinkSoft = Color(0xFFFFF0F4)
+val OnPink = Color(0xFF4B2332)
+val Canvas = Color(0xFFF7F8FA)
+val Line = Color(0xFFE5E9EE)
 val Coral = Color(0xFFFF2E4C)
 val SosRed = Color(0xFFD7193F)
 val RedSoft = Color(0xFFFFF0F2)
@@ -45,10 +43,13 @@ private fun type(size: Int, height: Int, weight: FontWeight = FontWeight.Normal)
 @Composable fun SosTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Teal, onPrimary = Color.White, primaryContainer = TealSoft, onPrimaryContainer = BlueInk,
-            secondary = Ink, onSecondary = Color.White, secondaryContainer = TealSoft, onSecondaryContainer = BlueInk,
+            primary = PinkInk, onPrimary = Color.White, primaryContainer = BrandPink, onPrimaryContainer = OnPink,
+            secondary = PinkInk, onSecondary = Color.White, secondaryContainer = BrandPink, onSecondaryContainer = OnPink,
             background = Canvas, onBackground = Ink, surface = Color.White, onSurface = Ink,
             surfaceVariant = Canvas, onSurfaceVariant = Muted, outline = Color(0xFF8296A3), outlineVariant = Line,
+            surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF2F4F7),
+            surfaceContainer = Color(0xFFF0F2F5), surfaceContainerHigh = Color(0xFFEBEEF2),
+            surfaceContainerHighest = Color(0xFFE5E9EE), surfaceTint = Color.Transparent,
             error = SosRed, onError = Color.White, errorContainer = RedSoft, onErrorContainer = SosRed,
         ),
         typography = Typography(
@@ -63,3 +64,7 @@ private fun type(size: Int, height: Int, weight: FontWeight = FontWeight.Normal)
         ), content = content,
     )
 }
+
+@Composable internal fun pinkButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = BrandPink, contentColor = OnPink,
+)

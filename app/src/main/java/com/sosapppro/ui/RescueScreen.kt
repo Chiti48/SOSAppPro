@@ -60,22 +60,22 @@ import java.util.Locale
                 Text("จัดการเหตุ SOS และภารกิจของคุณ", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             IconButton(actions.refreshRescue, enabled = !busy, modifier = Modifier.testTag("rescue-refresh")) {
-                Icon(Icons.Outlined.Refresh, "ตรวจข้อมูลล่าสุด", tint = NearbyBlue)
+                Icon(Icons.Outlined.Refresh, "ตรวจข้อมูลล่าสุด", tint = PinkInk)
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.fillMaxSize().testTag("rescue-list"), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(26.dp), color = Ink) {
+                Surface(shape = RoundedCornerShape(26.dp), color = BrandPink) {
                     Row(Modifier.fillMaxWidth().background(Brush.linearGradient(
-                        if (ready && running) listOf(Color(0xFF125A91), Color(0xFF007A78)) else listOf(Ink, Color(0xFF526B85))))
+                        listOf(BrandPink, PinkSoft)))
                         .padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.HealthAndSafety, null, Modifier.size(38.dp), tint = Color.White)
+                        Icon(Icons.Outlined.HealthAndSafety, null, Modifier.size(38.dp), tint = OnPink)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(if (ready) "พร้อมช่วยเหลือ" else "เปิดโหมดช่วยเหลือ", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                            Text(if (ready) "พร้อมช่วยเหลือ" else "เปิดโหมดช่วยเหลือ", style = MaterialTheme.typography.titleLarge, color = OnPink)
                             Text(when { !ready -> "ดูเหตุและเตรียมรับเคส"; !running -> "รอเปิดเครือข่ายใกล้ตัว"; else -> "เปิดรับข้อมูล • $connected เครื่องเชื่อมต่อ" },
-                                style = MaterialTheme.typography.bodySmall, color = Color.White)
+                                style = MaterialTheme.typography.bodySmall, color = OnPink)
                         }
                         Switch(ready, actions.setRescuer, enabled = user != null && !user.deleted && !busy,
                             modifier = Modifier.testTag("rescue-presence-toggle"),
@@ -101,7 +101,7 @@ import java.util.Locale
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RescueMetric(Modifier.weight(1f), "รอรับเคส", received.count { rescueMatches(it, records[it.id]?.stage ?: RescueStage.NEW, RescueFilter.NEW, now) }, Icons.Outlined.NotificationsActive, SosRed) { filter = RescueFilter.NEW }
-                    RescueMetric(Modifier.weight(1f), "กำลังช่วย", received.count { records[it.id]?.stage == RescueStage.HELPING }, Icons.Outlined.VolunteerActivism, NearbyBlue) { filter = RescueFilter.HELPING }
+                    RescueMetric(Modifier.weight(1f), "กำลังช่วย", received.count { records[it.id]?.stage == RescueStage.HELPING }, Icons.Outlined.VolunteerActivism, PinkInk) { filter = RescueFilter.HELPING }
                     RescueMetric(Modifier.weight(1f), "เสร็จสิ้น", received.count { records[it.id]?.stage == RescueStage.DONE }, Icons.Outlined.TaskAlt, SafeGreen) { filter = RescueFilter.DONE }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -185,11 +185,11 @@ import java.util.Locale
         SosStatus.UNCONFIRMED -> "รอยืนยันสถานะผู้ส่ง"
         SosStatus.ACTIVE -> "ผู้ส่งเชื่อมต่ออยู่"
     }
-    val tint = when { !current -> Muted; stage == RescueStage.DONE -> SafeGreen; stage == RescueStage.NEW -> SosRed; else -> NearbyBlue }
+    val tint = when { !current -> Muted; stage == RescueStage.DONE -> SafeGreen; stage == RescueStage.NEW -> SosRed; else -> PinkInk }
     RescuePanel(Modifier.testTag("rescue-case-${message.id}")) {
         Surface(onClick = toggle, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("rescue-expand-${message.id}")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = RoundedCornerShape(14.dp), color = if (current) BlueSoft else Canvas) {
+                Surface(shape = RoundedCornerShape(14.dp), color = if (current) PinkSoft else Canvas) {
                     Icon(if (current) Icons.Outlined.NotificationsActive else Icons.Outlined.History, null, Modifier.padding(12.dp), tint = tint)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -197,7 +197,7 @@ import java.util.Locale
                     Text(body.text, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, "รายละเอียดเหตุ", tint = NearbyBlue)
+                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, "รายละเอียดเหตุ", tint = PinkInk)
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -219,7 +219,7 @@ import java.util.Locale
             if (body.capturedAt != null) RescueLine(Icons.Outlined.MyLocation,
                 "พิกัดเมื่อ ${rescueTime(body.capturedAt)} • คลาดเคลื่อน ±${body.accuracy?.toInt() ?: 0} ม.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button({ actions.openDirectChat(message) }, modifier = Modifier.testTag("rescue-chat-${message.id}")) {
+                Button({ actions.openDirectChat(message) }, colors = pinkButtonColors(), modifier = Modifier.testTag("rescue-chat-${message.id}")) {
                     Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("แชตผู้แจ้ง")
                 }
                 OutlinedButton({
@@ -237,9 +237,9 @@ import java.util.Locale
             if (stage == RescueStage.NEW && current && !ready) Text("เปิดโหมดช่วยเหลือเพื่อรับเคส", color = Amber, style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (stage) {
-                    RescueStage.NEW -> Button({ actions.setRescueStage(message.id, RescueStage.ACCEPTED) }, enabled = current && ready && !busy,
+                    RescueStage.NEW -> Button({ actions.setRescueStage(message.id, RescueStage.ACCEPTED) }, colors = pinkButtonColors(), enabled = current && ready && !busy,
                         modifier = Modifier.testTag("rescue-accept-${message.id}")) { Text("รับเคสนี้") }
-                    RescueStage.ACCEPTED -> Button({ actions.setRescueStage(message.id, RescueStage.HELPING) }, enabled = !busy,
+                    RescueStage.ACCEPTED -> Button({ actions.setRescueStage(message.id, RescueStage.HELPING) }, colors = pinkButtonColors(), enabled = !busy,
                         modifier = Modifier.testTag("rescue-help-${message.id}")) { Text("เริ่มช่วยเหลือ") }
                     else -> Unit
                 }

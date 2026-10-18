@@ -40,14 +40,14 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
     else String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
 
 @Composable internal fun NearbyBanner(running: Boolean, connected: Int, startNetwork: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), color = BlueSoft, shape = RoundedCornerShape(18.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.WifiTethering, null, tint = NearbyBlue)
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.WifiTethering, null, tint = PinkInk)
             Column(Modifier.weight(1f)) {
-                Text(if (running) "เครือข่ายใกล้ตัวเปิดอยู่" else "แชตได้แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.titleSmall, color = BlueInk)
-                Text(if (running) "เชื่อมต่อตรง $connected เครื่อง" else "เปิดทั้งสองเครื่องเพื่อค้นหาและเชื่อมต่อ", style = MaterialTheme.typography.bodySmall, color = Ink)
+                Text(if (running) "ใกล้ตัว • เชื่อมต่อ $connected เครื่อง" else "แชตใกล้ตัว", style = MaterialTheme.typography.titleSmall, color = Ink)
+                if (!running) Text("ใช้ได้แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            if (!running) Button(onClick = startNetwork) { Text("เปิด", maxLines = 1) }
+            if (!running) Button(onClick = startNetwork, colors = pinkButtonColors()) { Text("เปิด", maxLines = 1) }
         }
     }
 }
@@ -55,8 +55,8 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 @Composable internal fun ChatAvatar(title: String, small: Boolean = false, connectionColor: Color? = null) {
     Box(Modifier.size(if (small) 40.dp else 52.dp)
         .then(if (connectionColor != null) Modifier.border(2.dp, connectionColor, CircleShape) else Modifier)
-        .padding(4.dp).background(BlueSoft, CircleShape), contentAlignment = Alignment.Center) {
-        Text(title.trim().take(1).ifEmpty { "ค" }, color = BlueInk,
+        .padding(4.dp).background(PinkSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Text(title.trim().take(1).ifEmpty { "ค" }, color = PinkInk,
             style = if (small) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
     }
 }
@@ -64,8 +64,8 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 @Composable internal fun ChatEmptyState(title: String, description: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(64.dp).background(TealSoft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Forum, null, tint = Teal, modifier = Modifier.size(30.dp))
+        Box(Modifier.size(64.dp).background(PinkSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Forum, null, tint = PinkInk, modifier = Modifier.size(30.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
         Text(description, style = MaterialTheme.typography.bodyMedium, color = Muted,
@@ -76,20 +76,20 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 @Composable internal fun ChatRoomCard(room: ChatRoomEntity, messages: List<ChatMessageEntity>, onClick: () -> Unit) {
     val last = messages.lastOrNull()
     val unread = messages.count { !it.seen }
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("cloud-room-${room.id}"), color = Color.Transparent) {
+        Row(Modifier.padding(horizontal = 2.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             ChatAvatar(room.title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(room.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ · ${it.fileName}" else it.fileName } }
-                    ?: "${room.memberCount}/2 คน · เริ่มบทสนทนาได้เลย", color = Muted,
+                    ?: "เริ่มสนทนา", color = Muted,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("ออนไลน์ • ${room.memberCount}/2 คน", style = MaterialTheme.typography.labelSmall, color = Muted)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (last != null) Text(chatTime(last.createdAt, if (chatTime(last.createdAt, "yyyyMMdd") == chatTime(System.currentTimeMillis(), "yyyyMMdd")) "HH:mm" else "dd/MM"),
-                    color = if (unread > 0) Teal else Muted, style = MaterialTheme.typography.labelSmall)
-                if (unread > 0) Badge(containerColor = Teal, contentColor = Color.White) {
+                    color = if (unread > 0) PinkInk else Muted, style = MaterialTheme.typography.labelSmall)
+                if (unread > 0) Badge(containerColor = BrandPink, contentColor = OnPink) {
                     Text(if (unread > 99) "99+" else "$unread", Modifier.padding(horizontal = 3.dp))
                 } else Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
             }
@@ -99,13 +99,13 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 
 @Composable internal fun ChatMessageBubble(message: ChatMessageEntity, mine: Boolean, service: ChatService, enabled: Boolean, onOpen: () -> Unit) {
     val mapContext = androidx.compose.ui.platform.LocalContext.current
-    val foreground = if (mine) Color.White else Ink
-    val secondary = if (mine) Color.White else Muted
+    val foreground = if (mine) OnPink else Ink
+    val secondary = if (mine) PinkInk else Muted
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!mine) Text(message.senderName, Modifier.padding(start = 12.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
         Surface(Modifier.widthIn(max = 300.dp).padding(start = if (mine) 24.dp else 0.dp, end = if (mine) 0.dp else 24.dp),
-            color = if (mine) Teal else Color.White,
+            color = if (mine) BrandPink else Color.White,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (message.mime.startsWith("image/")) ChatImagePreview(message, service, enabled, onOpen)
@@ -114,7 +114,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                     com.sosapppro.location.openLocationMap(mapContext, "cloud", message.roomId, message.senderUid, point, message.senderName)
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
                 if (message.fileName.isNotEmpty()) Surface(onClick = onOpen, enabled = enabled,
-                    color = if (mine) Color.White.copy(alpha = .12f) else Canvas, shape = RoundedCornerShape(12.dp)) {
+                    color = if (mine) PinkSoft else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(if (message.mime.startsWith("image/")) Icons.Outlined.Image else Icons.Outlined.Description, null, tint = foreground)
@@ -154,7 +154,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }
-    Box(Modifier.width(240.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(TealSoft), contentAlignment = Alignment.Center) {
+    Box(Modifier.width(240.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(PinkSoft), contentAlignment = Alignment.Center) {
         bitmap?.let { Image(it, "รูปแนบ ${message.fileName}", Modifier.fillMaxSize().testTag("chat-image-${message.id}")
             .clickable(enabled = enabled, onClickLabel = "เปิดรูปภาพ", onClick = onOpen), contentScale = ContentScale.Fit) }
             ?: if (failed) TextButton(onClick = { attempt++ }, enabled = enabled) { Text("แตะเพื่อลองโหลดรูปอีกครั้ง") }

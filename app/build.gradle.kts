@@ -37,8 +37,8 @@ android {
         applicationId = "th.ac.rmutt.sosapppro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.10.6"
+        versionCode = 21
+        versionName = "0.10.8"
         resValue("string", "app_name", "SOSAppPro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

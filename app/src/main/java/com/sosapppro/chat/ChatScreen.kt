@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,7 +101,7 @@ import java.io.File
         return
     }
     BackHandler(roomId != null) { roomId = null }
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             if (roomId != null) {
                 IconButton(onClick = { roomId = null; focus.clearFocus() }, enabled = !busy) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "กลับไปห้องแชต") }
@@ -110,16 +109,16 @@ import java.io.File
                 Spacer(Modifier.width(8.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (roomId == null) "แชต" else room?.title ?: "กำลังโหลดห้อง…", style = if (roomId == null) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+                Text(if (roomId == null) "แชต" else room?.title ?: "กำลังโหลดห้อง…", style = if (roomId == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                     color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (roomId == null) "ติดต่อกัน ให้ความช่วยเหลือใกล้ขึ้น" else "${room?.memberCount ?: 1}/2 คน · Cloud",
+                if (roomId != null) Text("${room?.memberCount ?: 1}/2 คน · Cloud",
                     style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (roomId == null) HelpButton("การใช้งานแชต", "แชตใกล้ตัวใช้ได้ทันที เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อค้นหาและเชื่อมต่อ\n\nเข้าสู่ระบบที่หน้าโปรไฟล์เพื่อสร้างห้องหรือเข้าร่วมด้วยรหัส ห้องออนไลน์รองรับ 2 คน\n\nค้นหาชื่อห้องและข้อความที่เก็บในเครื่องได้จากช่องค้นหา")
             if (roomId != null) IconButton(onClick = { showSearch = !showSearch; if (!showSearch) { search = ""; filter = "ทั้งหมด"; focus.clearFocus() } }, modifier = Modifier.testTag("chat-toggle-search")) { Icon(Icons.Outlined.Search, "ค้นหาและกรอง") }
             if (roomId != null && room?.memberCount == 1) IconButton(onClick = { showInvite = true }, modifier = Modifier.testTag("chat-show-invite")) { Icon(Icons.Outlined.PersonAdd, "แสดงรหัสเชิญ") }
             IconButton(onClick = { service.stop(); service.start() }, enabled = uid != null && !busy) { Icon(Icons.Outlined.Refresh, "รีเฟรช") }
         }
-        if (uid == null) Text("แชตใกล้ตัวใช้ได้ทันที • เข้าสู่ระบบที่หน้าโปรไฟล์เพื่อสร้างหรือเข้าร่วมด้วยรหัส", style = MaterialTheme.typography.bodySmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (error.isNotEmpty()) Text(error, color = SosRed)
         if (status.isNotEmpty()) Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -135,10 +134,11 @@ import java.io.File
         }
         if (roomId == null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { dialog = "สร้างห้อง"; input = "" }, enabled = !busy && uid != null, modifier = Modifier.testTag("chat-create")) {
+                Button(onClick = { dialog = "สร้างห้อง"; input = "" }, colors = pinkButtonColors(), enabled = !busy && uid != null, modifier = Modifier.testTag("chat-create")) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("สร้างห้อง") }
                 OutlinedButton(onClick = { dialog = "เข้าร่วมด้วยรหัส"; input = "" }, enabled = !busy && uid != null, modifier = Modifier.testTag("chat-join")) { Text("เข้าร่วมด้วยรหัส") }
             }
+            if (uid == null) Text("เข้าสู่ระบบที่โปรไฟล์เพื่อใช้ห้องออนไลน์", style = MaterialTheme.typography.bodySmall, color = Muted)
             if (direct != null) NearbyBanner(running, connectedNodes.size, startNetwork)
             val visible = rooms.filter { r ->
                 val roomMessages = messages.filter { it.roomId == r.id }
@@ -152,29 +152,34 @@ import java.io.File
             }
             val entries = (visible.map { Triple("cloud:" + it.id, messages.lastOrNull { m -> m.roomId == it.id }?.createdAt ?: it.createdAt, false) } +
                 nearbyVisible.map { Triple("nearby:" + it.nodeId, it.updatedAt, true) }).sortedByDescending { it.second }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.weight(1f)) {
                 if (entries.isEmpty()) item { ChatEmptyState("ยังไม่มีบทสนทนา", "แตะ SOS ที่ได้รับเพื่อเริ่มแชต\nหรือสร้างห้องและแชร์รหัสเชิญ") }
-                items(entries, key = { it.first }) { entry ->
+                itemsIndexed(entries, key = { _, entry -> entry.first }) { index, entry ->
                     if (entry.third) {
                         val r = nearbyVisible.first { "nearby:" + it.nodeId == entry.first }
                         val history = directMessages.filter { it.peerNodeId == r.nodeId }
-                        Card(onClick = { roomId = null; selectDirect(r.nodeId); focus.clearFocus() }, modifier = Modifier.fillMaxWidth().testTag("direct-room-${r.nodeId}"),
-                            colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(22.dp)) {
-                            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                ChatAvatar(r.name, connectionColor = if (r.nodeId in connectedNodes) NearbyBlue else Muted)
+                        Surface(onClick = { roomId = null; selectDirect(r.nodeId); focus.clearFocus() }, modifier = Modifier.fillMaxWidth().testTag("direct-room-${r.nodeId}"),
+                            color = Color.Transparent) {
+                            Row(Modifier.padding(horizontal = 2.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ChatAvatar(r.name, connectionColor = if (r.nodeId in connectedNodes) PinkInk else Muted)
                                 Column(Modifier.weight(1f)) {
-                                    Text(r.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(history.lastOrNull()?.let { locationPreview(it.text).ifBlank { it.media()?.fileName ?: "ไฟล์แนบ" } } ?: "เริ่มสนทนา", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(if (r.nodeId in connectedNodes) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • รอเชื่อมต่อ", style = MaterialTheme.typography.labelSmall)
+                                    Text(r.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(history.lastOrNull()?.let { locationPreview(it.text).ifBlank { it.media()?.fileName ?: "ไฟล์แนบ" } } ?: "เริ่มสนทนา",
+                                        style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (r.nodeId in connectedNodes) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • รอเชื่อมต่อ", color = Muted, style = MaterialTheme.typography.labelSmall)
                                 }
                                 val count = history.count { !it.seen }
-                                if (count > 0) Badge { Text("$count") }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(chatTime(entry.second), style = MaterialTheme.typography.labelSmall, color = Muted)
+                                    if (count > 0) Badge { Text(if (count > 99) "99+" else "$count") }
+                                }
                             }
                         }
                     } else {
                         val r = visible.first { "cloud:" + it.id == entry.first }
                         ChatRoomCard(r, messages.filter { it.roomId == r.id }) { roomId = r.id; selectDirect(null); search = ""; filter = "ทั้งหมด"; focus.clearFocus() }
                     }
+                    if (index < entries.lastIndex) HorizontalDivider(Modifier.padding(start = 68.dp), color = Line)
                 }
             }
         } else {
@@ -216,8 +221,8 @@ import java.io.File
                     val day = chatTime(message.createdAt, "dd MMM yyyy")
                     if (index == 0 || chatTime(visible[index - 1].createdAt, "dd MMM yyyy") != day) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                            Surface(color = TealSoft, shape = RoundedCornerShape(20.dp)) {
-                                Text(day, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Teal)
+                            Surface(color = PinkSoft, shape = RoundedCornerShape(20.dp)) {
+                                Text(day, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = PinkInk)
                             }
                         }
                     }

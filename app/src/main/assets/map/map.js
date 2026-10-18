@@ -12,7 +12,7 @@ const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoo
  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">แก้ไขแผนที่</a>'});
 const status=document.getElementById('status'),routePanel=document.getElementById('route');
 const destination=L.circleMarker([0,0],{radius:10,color:'#fff',weight:3,fillColor:'#c22f4a',fillOpacity:1});
-const you=L.circleMarker([0,0],{radius:8,color:'#fff',weight:3,fillColor:'#1976d2',fillOpacity:1});
+const you=L.circleMarker([0,0],{radius:8,color:'#8C3655',weight:3,fillColor:'#FFC0CB',fillOpacity:1});
 const accuracy=L.circle([0,0],{color:'#c22f4a',weight:1,fillOpacity:.08});
 let current=null,first=true,road=null,straight=null,lastRequest=0,requestId=0,abort=null,routeOrigin=null,routeTarget=null,paused=false;
 tiles.on('tileerror',()=>{status.textContent='โหลดแผนที่ออนไลน์ไม่ได้ • ยังแสดงพิกัดและระยะตรงได้';});
@@ -38,7 +38,7 @@ async function requestRoute(force=false){
   if(map.distance(s.target,current.target)>25||!current.own||map.distance(s.own,current.own)>50){routeOrigin=null;routePanel.textContent='ตำแหน่งเปลี่ยน • รอคำนวณเส้นทางใหม่';return;}
   const r=data.routes[0];const end=data.waypoints[1];
   if(end.distance>500)throw Error('far from road');
-  road=L.geoJSON(r.geometry,{style:{color:'#087f79',weight:6,opacity:.85}}).addTo(map);routeOrigin=s.own;routeTarget=s.target;
+  road=L.geoJSON(r.geometry,{style:{color:'#8C3655',weight:6,opacity:.85}}).addTo(map);routeOrigin=s.own;routeTarget=s.target;
   routePanel.replaceChildren();const title=document.createElement('strong');title.textContent='เส้นทาง'+(s.mode==='foot'?'เดิน':'รถยนต์')+' '+metres(r.distance)+' • ประมาณ '+Math.ceil(r.duration/60)+' นาที';routePanel.append(title);
   const note=document.createElement('div');note.textContent='เส้นทางถนนจาก OSRM/FOSSGIS • ตรวจสภาพทางจริง';routePanel.append(note);
   for(const step of r.legs.flatMap(l=>l.steps).slice(0,50)){const row=document.createElement('div');row.className='route-step';row.textContent=instruction(step);routePanel.append(row);}
@@ -50,7 +50,7 @@ window.updateLocation=s=>{
  const modeChanged=current&&current.mode!==s.mode;current=s;
  if(modeChanged){routeOrigin=null;clearRoad();}
  destination.setLatLng(s.target).addTo(map);accuracy.setLatLng(s.target).setRadius(s.accuracy).addTo(map);
- if(s.own){you.setLatLng(s.own).addTo(map);if(straight)map.removeLayer(straight);straight=L.polyline([s.own,s.target],{color:'#527487',weight:2,dashArray:'5 8'}).addTo(map);}
+ if(s.own){you.setLatLng(s.own).addTo(map);if(straight)map.removeLayer(straight);straight=L.polyline([s.own,s.target],{color:'#8C3655',weight:2,dashArray:'5 8'}).addTo(map);}
  else{map.removeLayer(you);if(straight){map.removeLayer(straight);straight=null;}}
  status.textContent=(s.stale?'พิกัดล้าสมัย • ':s.stopped?'หยุดแชร์แล้ว • ':'')+(s.own?'ระยะตรง '+metres(map.distance(s.own,s.target))+' • แดง: ปลายทาง / น้ำเงิน: คุณ':'แดง: ปลายทาง • เปิด GPS เพื่อแสดงตำแหน่งคุณ');
  // Start network tiles only after native initialization; slow/offline tiles must not delay page readiness.

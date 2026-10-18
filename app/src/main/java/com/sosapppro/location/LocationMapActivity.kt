@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.sosapppro.SOSApplication
 import com.sosapppro.LocalSession
 import com.sosapppro.ui.SosTheme
+import com.sosapppro.ui.pinkButtonColors
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import org.json.JSONArray
@@ -128,7 +129,7 @@ class LocationMapActivity : ComponentActivity() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(mode == "foot", { mode = "foot" }, label = { Text("เดิน") })
                     FilterChip(mode == "car", { mode = "car" }, label = { Text("รถยนต์") })
-                    Button(onClick = { navigate = !navigate }, enabled = currentOwn != null) { Text(if (navigate) "หยุดเส้นทาง" else "เริ่มนำทาง") }
+                    Button(onClick = { navigate = !navigate }, colors = pinkButtonColors(), enabled = currentOwn != null) { Text(if (navigate) "หยุดเส้นทาง" else "เริ่มนำทาง") }
                 }
                 Text("แผนที่ออนไลน์: OpenStreetMap • คำนวณเส้นทางส่งพิกัดทั้งสองจุดไป OSRM/FOSSGIS", style = MaterialTheme.typography.labelSmall)
                 TextButton(onClick = {
