@@ -22,7 +22,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -59,7 +58,7 @@ internal fun readChatImage(file: File, maxSide: Int): ImageBitmap {
     return oriented.asImageBitmap()
 }
 
-@Composable internal fun LocalImageViewer(file: File, name: String, onClose: () -> Unit) {
+@Composable internal fun LocalImageViewer(file: File, onClose: () -> Unit) {
     var bitmap by remember(file.path) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(file.path) { mutableStateOf(false) }
     var attempt by remember(file.path) { mutableIntStateOf(0) }
@@ -77,8 +76,6 @@ internal fun readChatImage(file: File, maxSide: Int): ImageBitmap {
             Column(Modifier.safeDrawingPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onClose, modifier = Modifier.testTag("image-viewer-close")) { Icon(Icons.Outlined.Close, "ปิดรูปภาพ") }
-                    Text(name, modifier = Modifier.weight(1f).padding(end = 16.dp), maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { viewport = it }
                     .pointerInput(file.path) {
@@ -89,7 +86,7 @@ internal fun readChatImage(file: File, maxSide: Int): ImageBitmap {
                             offset = Offset((offset.x + pan.x).coerceIn(-x, x), (offset.y + pan.y).coerceIn(-y, y))
                         }
                     }, contentAlignment = Alignment.Center) {
-                    bitmap?.let { Image(it, name, Modifier.fillMaxSize().testTag("image-viewer-content")
+                    bitmap?.let { Image(it, "รูปภาพ", Modifier.fillMaxSize().testTag("image-viewer-content")
                         .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }, contentScale = ContentScale.Fit) }
                         ?: if (failed) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("เปิดรูปไม่ได้ ไฟล์อาจไม่ครบหรือไม่มีอยู่ในเครื่อง", Modifier.padding(16.dp))

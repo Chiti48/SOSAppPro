@@ -1,0 +1,20 @@
+RF8N20KPZXN
+
+Active default network: none
+Wifi is enabled
+Wifi scanning is always available
+==== Primary ClientModeManager instance ====
+Wifi is not connected
+    versionCode=21 minSdk=26 targetSdk=36
+    versionName=0.10.8
+    lastUpdateTime=2026-10-20 05:28:35
+15728100670086M
+Active default network: none
+Wifi is enabled
+Wifi scanning is always available
+==== Primary ClientModeManager instance ====
+Wifi is not connected
+    versionCode=21 minSdk=26 targetSdk=36
+    versionName=0.10.8
+    lastUpdateTime=2026-10-20 05:25:44
+

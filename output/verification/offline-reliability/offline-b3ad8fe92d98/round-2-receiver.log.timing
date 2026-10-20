@@ -1,0 +1,13 @@
+10-20 05:56:49.620 10187 10308 I System.out: OFFLINE_EVIDENCE role=sender step=authenticated-link elapsedMs=12507
+10-20 05:57:10.174 10187 10308 I System.out: OFFLINE_EVIDENCE role=sender step=recipient-ack-text-and-file elapsedMs=33062
+10-20 05:57:10.186 10187 10308 I System.out: OFFLINE_EVIDENCE role=sender step=sos-durable-ack elapsedMs=33074
+10-20 05:57:16.026 10187 10308 I System.out: OFFLINE_EVIDENCE role=sender step=reconnected-authenticated-link elapsedMs=38913
+10-20 05:57:19.458 10187 10308 I System.out: OFFLINE_EVIDENCE role=sender step=recipient-ack-after-reconnect elapsedMs=42345
+10-20 05:59:51.782 19834 19963 I System.out: OFFLINE_EVIDENCE role=sender step=authenticated-link elapsedMs=15371
+10-20 06:00:16.906 19834 19963 I System.out: OFFLINE_EVIDENCE role=sender step=recipient-ack-text-and-file elapsedMs=40495
+10-20 06:00:16.913 19834 19963 I System.out: OFFLINE_EVIDENCE role=sender step=sos-durable-ack elapsedMs=40503
+10-20 06:00:33.282 19834 19963 I System.out: OFFLINE_EVIDENCE role=sender step=reconnected-authenticated-link elapsedMs=56872
+10-20 06:00:35.719 19834 19963 I System.out: OFFLINE_EVIDENCE role=sender step=recipient-ack-after-reconnect elapsedMs=59309
+10-20 06:01:16.960 23842 23915 I System.out: OFFLINE_EVIDENCE role=receiver step=authenticated-link elapsedMs=30705
+10-20 06:01:59.624 23842 23915 I System.out: OFFLINE_EVIDENCE role=receiver step=received-sos-text-and-file elapsedMs=73369
+10-20 06:02:32.381 23842 23915 I System.out: OFFLINE_EVIDENCE role=receiver step=received-after-reconnect elapsedMs=106126

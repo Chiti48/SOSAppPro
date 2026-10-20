@@ -92,6 +92,7 @@ class SosLayoutTest {
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsDisplayed().assertIsEnabled()
         screenshot("06-large-text")
         compose.onNodeWithTag("nav-3").performClick()
+        compose.onNodeWithTag("profile-edit").performScrollTo().performClick()
         compose.onNodeWithText("บันทึกโปรไฟล์แล้ว").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithTag("open-settings").performScrollTo().performClick()
         compose.onNodeWithTag("settings-active-only").performScrollTo().assertIsDisplayed()

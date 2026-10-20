@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
         val outbox by session.repository.outbox.collectAsState(initial = emptyList())
         val peers by session.relay.peers.collectAsState()
         val running by session.relay.running.collectAsState()
+        val relayStatus by session.relay.status.collectAsState()
         val nearbyNodes by session.presence.nodes.collectAsState(emptyList())
         val rescueCases by session.rescue.cases.collectAsState(emptyList())
         val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
@@ -344,8 +345,10 @@ class MainActivity : ComponentActivity() {
             rescueCases = rescueCases,
             connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,
+            relayStatus = relayStatus,
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
+            initialProfilePage = if (accountScreen) com.sosapppro.ui.ProfilePage.ACCOUNT else com.sosapppro.ui.ProfilePage.OVERVIEW,
             deviceStatus = deviceStatus,
             defaultActiveOnly = defaultActiveOnly,
             settingsActions = SettingsActions(::openSystemSetting, ::refreshDeviceStatus) { value ->

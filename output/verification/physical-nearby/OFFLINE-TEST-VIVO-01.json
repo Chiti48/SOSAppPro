@@ -1,0 +1,88 @@
+{
+  "label": "OFFLINE-TEST-VIVO-01",
+  "sender": "15728100670086M",
+  "samples": [
+    {
+      "elapsedSeconds": 5.172,
+      "messages": [
+        {
+          "id": "ac6902e4-c8fb-41dc-9773-57043d448a90",
+          "peerNodeId": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "text": "OFFLINE-TEST-VIVO-01",
+          "mine": 0,
+          "delivered": 0,
+          "sender": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "createdAt": 1792449326301,
+          "media": {
+            "caption": "OFFLINE-TEST-VIVO-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155619,
+            "sha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+          },
+          "fileBytes": 106,
+          "fileSha256": "4bcbf12f45e8e4ef6173e5113aa9da26ab973696647e81d299e033438f6b86f6"
+        },
+        {
+          "id": "ac6902e4-c8fb-41dc-9773-57043d448a90",
+          "peerNodeId": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "text": "OFFLINE-TEST-VIVO-01",
+          "mine": 1,
+          "delivered": 0,
+          "sender": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "createdAt": 1792449326301,
+          "media": {
+            "caption": "OFFLINE-TEST-VIVO-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155619,
+            "sha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+          },
+          "fileBytes": 155619,
+          "fileSha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+        }
+      ]
+    },
+    {
+      "elapsedSeconds": 10.891,
+      "messages": [
+        {
+          "id": "ac6902e4-c8fb-41dc-9773-57043d448a90",
+          "peerNodeId": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "text": "OFFLINE-TEST-VIVO-01",
+          "mine": 0,
+          "delivered": 1,
+          "sender": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "createdAt": 1792449326301,
+          "media": {
+            "caption": "OFFLINE-TEST-VIVO-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155619,
+            "sha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+          },
+          "fileBytes": 155619,
+          "fileSha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+        },
+        {
+          "id": "ac6902e4-c8fb-41dc-9773-57043d448a90",
+          "peerNodeId": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "text": "OFFLINE-TEST-VIVO-01",
+          "mine": 1,
+          "delivered": 1,
+          "sender": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "createdAt": 1792449326301,
+          "media": {
+            "caption": "OFFLINE-TEST-VIVO-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155619,
+            "sha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+          },
+          "fileBytes": 155619,
+          "fileSha256": "e57484f15f75b672836d4a0b12f31dba2a088ac1de759cb77fd59c7634f47c91"
+        }
+      ]
+    }
+  ]
+}

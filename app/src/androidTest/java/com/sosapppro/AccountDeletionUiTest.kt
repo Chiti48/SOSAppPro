@@ -19,7 +19,12 @@ class AccountDeletionUiTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("nav-3").fetchSemanticsNodes().isNotEmpty() }
         val graph = (compose.activity.application as SOSApplication).graph
         runBlocking { graph.repository.dao.activeSos()?.let { graph.repository.cancelSos(it.id) } }
-        compose.onNodeWithTag("nav-3").performClick()
+        fun openAccount() {
+            if (compose.onAllNodesWithTag("nav-3").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("nav-3").performClick()
+            if (compose.onAllNodesWithTag("profile-account").fetchSemanticsNodes().isNotEmpty())
+                compose.onNodeWithTag("profile-account").performScrollTo().performClick()
+        }
+        openAccount()
         if (graph.cloud.auth!!.currentUser != null) {
             compose.onNodeWithText("ออกจากบัญชี / เปลี่ยนบัญชี").performScrollTo().performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithTag("auth-email").fetchSemanticsNodes().isNotEmpty() }
@@ -32,7 +37,7 @@ class AccountDeletionUiTest {
             compose.onNodeWithText("สร้างบัญชี").performScrollTo().performClick()
             compose.waitUntil(20_000) { graph.cloud.auth!!.currentUser?.email == email &&
                 runBlocking { graph.repository.dao.user()?.cloudUid == graph.cloud.auth!!.currentUser?.uid } }
-            compose.onNodeWithTag("nav-3").performClick()
+            openAccount()
         }
         register()
         val uid = graph.cloud.auth!!.currentUser!!.uid

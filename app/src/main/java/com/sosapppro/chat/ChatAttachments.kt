@@ -19,7 +19,8 @@ data class ChatAttachment(val path: String, val name: String, val mime: String, 
 
 class ChatAttachments(private val context: Context, namespace: String) {
     private val folder = File(context.filesDir, "chat_uploads/$namespace").apply { mkdirs() }
-    suspend fun import(uri: Uri, nameOverride: String? = null, mimeOverride: String? = null): ChatAttachment = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, nameOverride: String? = null, mimeOverride: String? = null,
+        optimizeImage: Boolean = false): ChatAttachment = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val mime = mimeOverride ?: resolver.getType(uri).orEmpty()
         require(mime in CHAT_MIME_TYPES) { "ไม่รองรับไฟล์ชนิดนี้ กรุณาเลือกภาพ วิดีโอ เสียง หรือเอกสารที่รองรับ" }
@@ -38,7 +39,8 @@ class ChatAttachments(private val context: Context, namespace: String) {
                 }
             } }
             require(size > 0) { "ไฟล์ว่างเปล่า" }
-            ChatAttachment(file.absolutePath, name, mime, size)
+            val attachment = ChatAttachment(file.absolutePath, name, mime, size)
+            if (optimizeImage) prepareNearbyImage(attachment) else attachment
         } catch (e: Exception) { file.delete(); throw e }
     }
     fun discard(attachment: ChatAttachment) {

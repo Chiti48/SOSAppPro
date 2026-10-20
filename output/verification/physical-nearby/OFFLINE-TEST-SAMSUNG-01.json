@@ -1,0 +1,88 @@
+{
+  "label": "OFFLINE-TEST-SAMSUNG-01",
+  "sender": "RF8N20KPZXN",
+  "samples": [
+    {
+      "elapsedSeconds": 4.938,
+      "messages": [
+        {
+          "id": "88af6625-bafd-44e0-b84c-8374fae0bc43",
+          "peerNodeId": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "text": "OFFLINE-TEST-SAMSUNG-01",
+          "mine": 1,
+          "delivered": 0,
+          "sender": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "createdAt": 1792449242699,
+          "media": {
+            "caption": "OFFLINE-TEST-SAMSUNG-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155174,
+            "sha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+          },
+          "fileBytes": 155174,
+          "fileSha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+        },
+        {
+          "id": "88af6625-bafd-44e0-b84c-8374fae0bc43",
+          "peerNodeId": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "text": "OFFLINE-TEST-SAMSUNG-01",
+          "mine": 0,
+          "delivered": 0,
+          "sender": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "createdAt": 1792449242699,
+          "media": {
+            "caption": "OFFLINE-TEST-SAMSUNG-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155174,
+            "sha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+          },
+          "fileBytes": 106,
+          "fileSha256": "005bf0ee698c70e5a0ce86e1bfe41a4cf0df1e33a1690c7e0e3c85eca39072d1"
+        }
+      ]
+    },
+    {
+      "elapsedSeconds": 10.875,
+      "messages": [
+        {
+          "id": "88af6625-bafd-44e0-b84c-8374fae0bc43",
+          "peerNodeId": "7ed3d8694140f2d85b90ccabd1a1f32e478862322956414d88df95d72aa14070",
+          "text": "OFFLINE-TEST-SAMSUNG-01",
+          "mine": 1,
+          "delivered": 1,
+          "sender": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "createdAt": 1792449242699,
+          "media": {
+            "caption": "OFFLINE-TEST-SAMSUNG-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155174,
+            "sha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+          },
+          "fileBytes": 155174,
+          "fileSha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+        },
+        {
+          "id": "88af6625-bafd-44e0-b84c-8374fae0bc43",
+          "peerNodeId": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "text": "OFFLINE-TEST-SAMSUNG-01",
+          "mine": 0,
+          "delivered": 1,
+          "sender": "5f0bb250e72e367fb91e550f2a4d9aca89fffaa4d938241add6bc0b3a14bd1f7",
+          "createdAt": 1792449242699,
+          "media": {
+            "caption": "OFFLINE-TEST-SAMSUNG-01",
+            "fileName": "offline-test-2048.jpg",
+            "mime": "image/jpeg",
+            "bytes": 155174,
+            "sha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+          },
+          "fileBytes": 155174,
+          "fileSha256": "94d75a9b118cc08fe9abe861e06c2893812d555fc22d4a1d7e8d231cad968679"
+        }
+      ]
+    }
+  ]
+}

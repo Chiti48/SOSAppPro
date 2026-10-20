@@ -12,7 +12,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -75,6 +74,7 @@ data class SosActions(
     chatOpenSignal: Int = 0,
     accountLabel: String = "",
     initialTab: Int = 0,
+    initialProfilePage: ProfilePage = ProfilePage.OVERVIEW,
     deviceStatus: DeviceStatus = DeviceStatus(),
     defaultActiveOnly: Boolean = false,
     settingsActions: SettingsActions = SettingsActions(),
@@ -85,6 +85,7 @@ data class SosActions(
     pendingBackups: Int = 0,
     connectedNodeIds: Set<String> = emptySet(),
     rescueCases: List<RescueCase> = emptyList(),
+    relayStatus: String = "",
 ) {
     val pendingSync = outbox.size + pendingBackups
     val currentTime by produceState(System.currentTimeMillis()) {
@@ -93,6 +94,7 @@ data class SosActions(
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var rescueOpen by rememberSaveable { mutableStateOf(false) }
+    var profilePage by rememberSaveable { mutableStateOf(initialProfilePage) }
     var name by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.displayName.orEmpty()) }
     var rescuer by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.rescuer ?: false) }
     var activeOnly by rememberSaveable { mutableStateOf(defaultActiveOnly) }
@@ -102,6 +104,9 @@ data class SosActions(
     LaunchedEffect(defaultActiveOnly) { activeOnly = defaultActiveOnly }
     BackHandler(settingsOpen) { settingsOpen = false }
     BackHandler(rescueOpen) { rescueOpen = false }
+    BackHandler(tab == 3 && profilePage != ProfilePage.OVERVIEW && !settingsOpen && !rescueOpen) {
+        profilePage = ProfilePage.OVERVIEW
+    }
     var consumedChatSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(chatOpenSignal) {
         if (chatOpenSignal != consumedChatSignal) { consumedChatSignal = chatOpenSignal; settingsOpen = false; rescueOpen = false; tab = 4 }
@@ -137,6 +142,7 @@ data class SosActions(
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     fun selectTab(index: Int) {
         settingsOpen = false
+        profilePage = ProfilePage.OVERVIEW
         focusManager.clearFocus()
         snackbar.currentSnackbarData?.dismiss()
         tab = index
@@ -147,7 +153,8 @@ data class SosActions(
             Column {
                 // Reserve space for feedback so it cannot cover SOS actions.
                 SnackbarHost(snackbar)
-            AnimatedVisibility(visible = !rescueOpen && (tab != 4 || settingsOpen || !chatConversationOpen),
+            AnimatedVisibility(visible = !rescueOpen && (tab != 3 || settingsOpen || profilePage == ProfilePage.OVERVIEW) &&
+                (tab != 4 || settingsOpen || !chatConversationOpen),
                 enter = expandVertically(tween(180)) + fadeIn(tween(180)),
                 exit = shrinkVertically(tween(160)) + fadeOut(tween(120))) {
             Surface(color = Color.White, shadowElevation = 0.dp) {
@@ -183,8 +190,9 @@ data class SosActions(
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
-            TabMotion(if (rescueOpen) 6 else if (settingsOpen) 5 else tabOrder.indexOf(tab),
-                swipeEnabled = !rescueOpen && !settingsOpen && !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
+            TabMotion(if (rescueOpen) 6 else if (settingsOpen) 5 else if (tab == 3 && profilePage != ProfilePage.OVERVIEW) 7 else tabOrder.indexOf(tab),
+                swipeEnabled = !rescueOpen && !settingsOpen && !(tab == 3 && profilePage != ProfilePage.OVERVIEW) &&
+                    !(tab == 4 && chatConversationOpen) && confirmation == null && !keyboardVisible,
                 selectTab = { selectTab(tabOrder[it]) }) { position ->
             val page = if (position >= 5) position else tabOrder[position]
             if (page == 6) {
@@ -197,6 +205,17 @@ data class SosActions(
                     openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
             } else if (page == 4) {
                 savedTabs.SaveableStateProvider("chat") { chatContent() }
+            } else if (page == 3 || page == 7) {
+                user?.let { profile ->
+                    ProfileScreen(profile, if (page == 3) ProfilePage.OVERVIEW else profilePage,
+                        name, rescuer, { name = it }, { rescuer = it }, signedIn, accountLabel, busy, active != null, actions,
+                        navigate = { focusManager.clearFocus(); profilePage = it },
+                        openSettings = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true },
+                        deleteProfile = {
+                            confirmation = "ลบชื่อและสถานะโปรไฟล์? ต้องปิด SOS ก่อน ข้อมูลประวัติและรหัสอุปกรณ์ยังอยู่ การลบนี้ไม่ใช่การลบบัญชี Cloud" to actions.deleteProfile
+                        },
+                        deleteAccount = { deletionPassword = ""; deletingAccount = true })
+                }
             } else {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[page])
                 .padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -213,7 +232,6 @@ data class SosActions(
                         "เลือกประเภทหรือพิมพ์รายละเอียด แล้วกดกระจายสัญญาณ SOS การเลือกประเภทเพียงอย่างเดียวจะยังไม่ส่งคำขอ\n\nบันทึกได้แม้ไม่มีอินเทอร์เน็ต และส่งได้โดยไม่ต้องรอพิกัด\n\nบันทึก SOS คือการสร้างคำขอในแอป ยังไม่ได้หมายความว่ามีเจ้าหน้าที่รับเรื่องแล้ว")
                     if (page == 2) HelpButton("การส่งและซิงก์ข้อมูล",
                         "ข้อมูลอยู่ในเครื่อง และรอส่งต่อเมื่อเชื่อมต่อได้\n\nNearby ส่งต่อให้อุปกรณ์ใกล้ตัวโดยไม่ใช้อินเทอร์เน็ต ส่วน Cloud สำรองข้อมูลโดยใช้อินเทอร์เน็ตและบัญชี\n\nสถานะการส่งข้อมูล ไม่ได้ยืนยันว่ามีเจ้าหน้าที่อ่านหรือกำลังเดินทางมาช่วย")
-                    if (page == 3) HelpButton("โปรไฟล์ของคุณ", "ชื่อโปรไฟล์ช่วยให้คนที่ได้รับ SOS รู้ว่ากำลังช่วยใคร สถานะพร้อมช่วยเหลือเป็นการระบุด้วยตนเอง ไม่ใช่การยืนยันว่าเป็นเจ้าหน้าที่")
                     IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
                         Icon(Icons.Outlined.Settings, "ตั้งค่าแอป")
                     }
@@ -263,6 +281,8 @@ data class SosActions(
                         }
                         }
                         SectionTitle("อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }} เชื่อมต่อ")
+                        if (relayStatus.isNotBlank()) Text(relayStatus, color = Muted,
+                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("relay-status"))
                         if (peers.isEmpty()) EmptyCard(Icons.Outlined.Devices, "ยังไม่มีอุปกรณ์เชื่อมต่อ",
                             if (running) "เปิดเครือข่ายใกล้ตัวบนอีกเครื่อง ระบบจะค้นหาและเชื่อมต่อให้อัตโนมัติ" else "เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อเริ่มเชื่อมต่อ")
                         peers.forEach { peer -> Panel {
@@ -354,7 +374,7 @@ data class SosActions(
                                     Text(if (signedIn) "ผูกบัญชีแล้ว • ส่งเมื่อเข้าถึง Cloud ได้" else "ยังไม่ได้ผูกบัญชี Cloud", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", Icons.Outlined.PersonOutline) { tab = 3 }
+                            if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", Icons.Outlined.PersonOutline) { profilePage = ProfilePage.ACCOUNT; tab = 3 }
                             else PrimaryAction("ลองซิงก์อีกครั้ง", Icons.Outlined.Refresh, enabled = !busy && pendingSync > 0, onClick = actions.retry)
                         }
                         SectionTitle("รายการรอส่ง", "$pendingSync รายการ")
@@ -383,73 +403,7 @@ data class SosActions(
                         } }
                         if (pendingSync == 0) EmptyCard(Icons.Outlined.TaskAlt, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
                     }
-                    3 -> user?.let { profile ->
-                        var showDeviceId by rememberSaveable { mutableStateOf(false) }
-                        var email by rememberSaveable { mutableStateOf("") }
-                        var password by remember { mutableStateOf("") }
-                        RescueId(profile)
-                        Panel {
-                            OutlinedTextField(name, { name = it.take(40) }, label = { Text("ชื่อที่แสดง") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testTag("profile-name"), shape = RoundedCornerShape(14.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("พร้อมช่วยเหลือผู้อื่น", style = MaterialTheme.typography.titleMedium)
-                                    Text("ระบุด้วยตนเอง ไม่ใช่การยืนยันเจ้าหน้าที่", style = MaterialTheme.typography.bodySmall, color = Muted)
-                                }
-                                Switch(rescuer, { rescuer = it }, modifier = Modifier.testTag("rescuer-toggle"),
-                                    colors = SwitchDefaults.colors(checkedTrackColor = SafeGreen))
-                            }
-                            val dirty = profile.deleted || name != profile.displayName || rescuer != profile.rescuer
-                            PrimaryAction(when { profile.deleted -> "สร้างโปรไฟล์อีกครั้ง"; dirty -> "บันทึกโปรไฟล์"; else -> "บันทึกโปรไฟล์แล้ว" }, Icons.Outlined.Check,
-                                enabled = !busy && name.isNotBlank() && dirty, modifier = Modifier.testTag("save-profile")) {
-                                focusManager.clearFocus()
-                                actions.saveProfile(name, rescuer)
-                            }
-                        }
-                        Panel {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(Icons.Outlined.Cloud, PinkInk, PinkSoft)
-                                Column(Modifier.weight(1f)) {
-                                    Text("บัญชี Cloud", style = MaterialTheme.typography.titleMedium)
-                                    Text(if (signedIn) accountLabel.ifBlank { "ลงชื่อเข้าใช้แล้ว" } else "ยังไม่ได้ผูกบัญชี", style = MaterialTheme.typography.bodySmall, color = Muted)
-                                }
-                                HelpButton("บัญชีและการซิงก์ข้อมูล", "ใช้งานออฟไลน์ได้ บัญชีใหม่จะรับข้อมูลผู้ใช้ชั่วคราวบนเครื่องนี้ ส่วนบัญชีที่เคยใช้จะเปิดประวัติเดิมของบัญชีนั้น\n\nหากต้องการเปลี่ยนบัญชี ให้ออกจากบัญชีก่อนแล้วเข้าสู่ระบบด้วยบัญชีที่ต้องการ เครือข่ายใกล้ตัวจะหยุดเมื่อออกจากบัญชี")
-                            }
-                            if (active != null) Text("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนหรือลบบัญชี", color = SosRed)
-                            if (BuildConfig.CLOUD_MODE == "EMULATOR" && !signedIn) {
-                                StatusPill("บัญชีทดสอบเท่านั้น", Icons.Outlined.Science, Amber, AmberSoft)
-                                OutlinedTextField(email, { email = it }, label = { Text("อีเมลทดสอบ") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("auth-email"))
-                                OutlinedTextField(password, { password = it }, label = { Text("รหัสผ่านทดสอบ (6 ตัวขึ้นไป)") }, singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().testTag("auth-password"))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(true to "สร้างบัญชี", false to "เข้าสู่ระบบ").forEach { (register, label) ->
-                                        OutlinedButton(enabled = !busy, onClick = { actions.emailSignIn(email.trim(), password, register); password = "" }) { Text(label) }
-                                    }
-                                }
-                            } else if (BuildConfig.CLOUD_MODE == "CLOUD" && !signedIn) {
-                                PrimaryAction("ผูกบัญชี Google", Icons.Outlined.AccountCircle, enabled = !busy, onClick = actions.googleSignIn)
-                            } else if (BuildConfig.CLOUD_MODE == "OFFLINE") Text("รุ่น Offline • ไม่มีการเชื่อมต่อ Cloud", style = MaterialTheme.typography.bodySmall)
-                            if (signedIn) OutlinedButton(onClick = actions.signOut, enabled = !busy && active == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ออกจากบัญชี / เปลี่ยนบัญชี") }
-                            if (signedIn) OutlinedButton(onClick = { deletionPassword = ""; deletingAccount = true },
-                                enabled = !busy && active == null,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = SosRed),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete-account")) {
-                                Icon(Icons.Outlined.DeleteForever, null)
-                                Spacer(Modifier.width(8.dp)); Text("ลบบัญชีถาวร")
-                            }
-                        }
-                        Panel {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("ข้อมูลอุปกรณ์", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                HelpButton("ข้อมูลอุปกรณ์", "โปรไฟล์ SOS และแชตแยกตามบัญชี กลับเข้าบัญชีเดิมแล้วจะเห็นประวัติเดิมบนเครื่องนี้")
-                            }
-                            TextButton(onClick = { showDeviceId = !showDeviceId }) { Text(if (showDeviceId) "ซ่อนรหัสอุปกรณ์" else "ดูรหัสอุปกรณ์") }
-                            if (showDeviceId) SelectionContainer { Text(profile.localUuid, style = MaterialTheme.typography.bodySmall) }
-                        }
-                        if (!profile.deleted) TextButton(enabled = !busy, onClick = {
-                            confirmation = "ลบชื่อและสถานะโปรไฟล์? ต้องปิด SOS ก่อน ข้อมูลประวัติและรหัสอุปกรณ์ยังอยู่ การลบนี้ไม่ใช่การลบบัญชี Cloud" to actions.deleteProfile
-                        }) { Icon(Icons.Outlined.DeleteOutline, null, tint = SosRed); Spacer(Modifier.width(8.dp)); Text("ลบโปรไฟล์", color = SosRed) }
-                    }
+
                 }
             }
             }
@@ -486,14 +440,14 @@ data class SosActions(
     }
 }
 
-@Composable private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+@Composable internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
-@Composable private fun PrimaryAction(label: String, icon: ImageVector, enabled: Boolean = true, danger: Boolean = false,
+@Composable internal fun PrimaryAction(label: String, icon: ImageVector, enabled: Boolean = true, danger: Boolean = false,
     modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) SosRed else BrandPink,
@@ -502,13 +456,13 @@ data class SosActions(
     }
 }
 
-@Composable private fun IconTile(icon: ImageVector, tint: Color, background: Color, size: Int = 40) {
+@Composable internal fun IconTile(icon: ImageVector, tint: Color, background: Color, size: Int = 40) {
     Box(Modifier.size(size.dp).background(background, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
         Icon(icon, null, Modifier.size((size * 0.52f).dp), tint = tint)
     }
 }
 
-@Composable private fun StatusPill(label: String, icon: ImageVector, tint: Color, background: Color) {
+@Composable internal fun StatusPill(label: String, icon: ImageVector, tint: Color, background: Color) {
     Surface(color = background, shape = RoundedCornerShape(10.dp)) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(16.dp), tint = tint)

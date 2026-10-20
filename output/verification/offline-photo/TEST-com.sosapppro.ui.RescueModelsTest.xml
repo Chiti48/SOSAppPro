@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sosapppro.ui.RescueModelsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-10-19T11:10:19.392Z" hostname="CHITI" time="0.014">
+  <properties/>
+  <testcase name="distanceRequiresRecentOwnFixAndCoordinates" classname="com.sosapppro.ui.RescueModelsTest" time="0.004"/>
+  <testcase name="assignedWorkStaysFindableAfterRequestExpires" classname="com.sosapppro.ui.RescueModelsTest" time="0.008"/>
+  <testcase name="waitingExcludesExpiredClosedOwnedAndDeletedRequests" classname="com.sosapppro.ui.RescueModelsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

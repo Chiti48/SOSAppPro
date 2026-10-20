@@ -79,6 +79,10 @@ interface SosDao {
     @Query("SELECT COUNT(*) FROM peer_receipts WHERE messageId = :id AND revision = :revision AND peerId = :peer") suspend fun hasReceipt(id: String, revision: Long, peer: String): Int
     @Query("SELECT * FROM messages m WHERE hops > 0 AND expiresAt > :now AND NOT EXISTS (SELECT 1 FROM peer_receipts r WHERE r.messageId = m.id AND r.revision = m.revision AND r.peerId = :peer) ORDER BY active DESC, updatedAt DESC LIMIT 100") suspend fun relayCandidates(now: Long, peer: String): List<MessageEntity>
     @Query("SELECT COUNT(*) FROM messages") suspend fun messageCount(): Int
+    @Query("UPDATE messages SET hops = :hops WHERE id = :id AND revision = :revision AND mine = 0 AND hops < :hops")
+    suspend fun improveHops(id: String, revision: Long, hops: Int)
+    @Query("DELETE FROM peer_receipts WHERE messageId = :id AND revision = :revision")
+    suspend fun retryRelay(id: String, revision: Long)
     @Query("SELECT * FROM messages WHERE mine = 0 AND active = 1 AND deleted = 0 AND expiresAt > :now")
     suspend fun pushSubscriptions(now: Long): List<MessageEntity>
     // A tombstone retains signed IDs/revisions to prevent replay. No automatic destructive TTL for SOS.

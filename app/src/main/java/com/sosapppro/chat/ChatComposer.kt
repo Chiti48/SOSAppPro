@@ -46,7 +46,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ChatComposer(key: String, attachments: ChatAttachments, canAttach: Boolean,
     inputTag: String = "chat-input", sendTag: String = "chat-send", enabled: Boolean = true,
-    locationTarget: ShareTarget? = null,
+    locationTarget: ShareTarget? = null, optimizeImages: Boolean = false,
     send: suspend (String, ChatAttachment?) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -83,7 +83,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         path = file.path; name = file.name; mime = file.mime; size = file.bytes
     }
     fun import(uri: Uri, fileName: String? = null, fileMime: String? = null, cleanup: File? = null) {
-        action { try { assign(attachments.import(uri, fileName, fileMime)) } finally { cleanup?.delete() } }
+        action { try { assign(attachments.import(uri, fileName, fileMime, optimizeImage = optimizeImages)) } finally { cleanup?.delete() } }
     }
     fun captureUri(file: File) = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     fun stopRecording(keep: Boolean) {
@@ -179,8 +179,11 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         if (attachment != null) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${attachmentSize(size)} · พร้อมส่ง", style = MaterialTheme.typography.labelSmall)
+                    if (mime.startsWith("image/")) Text("รูปภาพพร้อมส่ง")
+                    else {
+                        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${attachmentSize(size)} · พร้อมส่ง", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 IconButton(onClick = { attachments.discard(attachment); path = "" }, enabled = available) { Icon(Icons.Outlined.Close, "เอาไฟล์ออก") }
             }

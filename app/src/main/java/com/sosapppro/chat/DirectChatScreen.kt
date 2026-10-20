@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -54,7 +55,8 @@ import java.io.File
             verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(messages, key = { it.id }) { DirectBubble(it, chat, running, startNetwork) }
         }
-        ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send", locationTarget = ShareTarget("nearby", peer)) { text, file ->
+        ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send",
+            locationTarget = ShareTarget("nearby", peer), optimizeImages = true) { text, file ->
             withContext(Dispatchers.IO) { chat.send(peer, text, file) }
             file?.let(attachments::discard)
             if (!running) startNetwork()
@@ -65,6 +67,7 @@ import java.io.File
 @Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService, running: Boolean, startNetwork: () -> Unit) {
     val context = LocalContext.current
     val media = remember(message.payload) { message.media() }
+    val isImage = media?.mime?.startsWith("image/") == true
     var error by remember(message.id) { mutableStateOf("") }
     var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
     var viewing by remember(message.id) { mutableStateOf<File?>(null) }
@@ -92,7 +95,8 @@ import java.io.File
                 if (point != null) LocationMessageCard(point, foreground) {
                     openLocationMap(context, "nearby", message.peerNodeId, if (message.mine) chat.nodeId else message.peerNodeId, point, "ตำแหน่งคู่สนทนา")
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
-                image?.let { Image(it, media?.fileName, Modifier.size(220.dp, 150.dp).testTag("direct-image-${message.id}")
+                image?.let { Image(it, "รูปภาพ", Modifier.width(240.dp).aspectRatio(it.width.toFloat() / it.height)
+                    .clip(RoundedCornerShape(12.dp)).testTag("direct-image-${message.id}")
                     .clickable(onClickLabel = "ดูรูปภาพในแอป") { viewing = chat.attachmentFile(message) }, contentScale = ContentScale.Fit) }
                 if (media != null) {
                     if (!message.mine && !message.delivered) {
@@ -110,13 +114,15 @@ import java.io.File
                                 Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
                                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = PinkInk)
                                 if (!running) TextButton(onClick = startNetwork) { Text("เชื่อมต่อเพื่อรับต่อ") }
-                                else Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                else if (!isImage) Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    Text(media.fileName, color = foreground, style = MaterialTheme.typography.labelMedium)
-                    Text(attachmentSize(media.bytes), color = foreground, style = MaterialTheme.typography.labelSmall)
-                    if (message.mine || message.delivered) TextButton(onClick = {
+                    if (!isImage) {
+                        Text(media.fileName, color = foreground, style = MaterialTheme.typography.labelMedium)
+                        Text(attachmentSize(media.bytes), color = foreground, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if ((message.mine || message.delivered) && (!isImage || image == null)) TextButton(onClick = {
                         try {
                             val file = chat.attachmentFile(message)
                             check(file.isFile) { "ไม่พบไฟล์ในเครื่อง" }
@@ -146,7 +152,7 @@ import java.io.File
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }
-    viewing?.let { LocalImageViewer(it, media?.fileName.orEmpty()) { viewing = null } }
+    viewing?.let { LocalImageViewer(it) { viewing = null } }
     if (showStatus) AlertDialog(onDismissRequest = { showStatus = false }, title = { Text("สถานะข้อความ") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("บันทึกในเครื่อง • ${chatTime(message.createdAt, "dd/MM HH:mm")}")

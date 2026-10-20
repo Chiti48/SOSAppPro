@@ -1,0 +1,68 @@
+{
+  "date": "2026-10-20",
+  "unit": {
+    "errors": 0,
+    "tests": 20,
+    "failures": 0
+  },
+  "lint": {
+    "warnings": 31,
+    "errors": 0
+  },
+  "physical": {
+    "scope": "Two physical radios; SOS, text, 262157-byte file, recipient ACK, stop/start relay and resend; roles swapped. No physical three-device test.",
+    "pairedRounds": 3,
+    "testExecutions": [
+      {
+        "passed": true,
+        "log": "output/verification/offline-reliability/physical-sender.log"
+      },
+      {
+        "passed": true,
+        "log": "output/verification/offline-reliability/physical-receiver.log"
+      },
+      {
+        "passed": true,
+        "log": "C:\\Users\\gtsgr\\SOSAppPro\\output\\verification\\offline-reliability\\offline-b3ad8fe92d98\\round-1-receiver.log"
+      },
+      {
+        "passed": true,
+        "log": "C:\\Users\\gtsgr\\SOSAppPro\\output\\verification\\offline-reliability\\offline-b3ad8fe92d98\\round-1-sender.log"
+      },
+      {
+        "passed": true,
+        "log": "C:\\Users\\gtsgr\\SOSAppPro\\output\\verification\\offline-reliability\\offline-b3ad8fe92d98\\round-2-receiver.log"
+      },
+      {
+        "passed": true,
+        "log": "C:\\Users\\gtsgr\\SOSAppPro\\output\\verification\\offline-reliability\\offline-b3ad8fe92d98\\round-2-sender.log"
+      }
+    ],
+    "androidApi": 33,
+    "models": [
+      "SM-G980F",
+      "V2050"
+    ],
+    "buildNote": "Physical rounds preceded the final Mesh storage-error retry guard; final artifacts are checked by JVM and emulator tests."
+  },
+  "artifacts": [
+    {
+      "Path": "C:\\Users\\gtsgr\\AppData\\Local\\SOSAppPro\\build\\app\\outputs\\apk\\emulator\\debug\\app-emulator-debug.apk",
+      "Hash": "CBE0C1240843D50C7380636D0C32D4BD2CAE3B12CC6B69347AAEFD6D1278D490"
+    },
+    {
+      "Path": "C:\\Users\\gtsgr\\AppData\\Local\\SOSAppPro\\build\\app\\outputs\\apk\\androidTest\\emulator\\debug\\app-emulator-debug-androidTest.apk",
+      "Hash": "FC4B7909F38C3B5A5B552D97FCDDB2237F6CC8AD70FAB5FD4C2FD5F24703FD95"
+    },
+    {
+      "Path": "C:\\Users\\gtsgr\\AppData\\Local\\SOSAppPro\\build\\app\\outputs\\apk\\offline\\debug\\app-offline-debug.apk",
+      "Hash": "68939417C21B1CD4CD678B752B33B78E8F1C0446B3B82051A251CA5250A735D5"
+    }
+  ],
+  "instrumentation": {
+    "seconds": 30.535,
+    "tests": 20,
+    "log": "instrumentation-final.log",
+    "failures": 0
+  }
+}

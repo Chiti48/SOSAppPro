@@ -28,6 +28,61 @@ class MeshChatTest {
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         return MeshIdentity { pair }
     }
+    @Test fun moreThanOnePageOfOrphansCannotBlockAnotherFilesChunks() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val senderDb = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val root = File(context.cacheDir, "mesh-fair-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val a = DirectTestSigner(); val c = DirectTestSigner(); val time = System.currentTimeMillis()
+            SosRepository(db, c).initialize(); SosRepository(senderDb, a).initialize()
+            val ai = identity(); val ci = identity()
+            val receiver = DirectChatService(db, c, File(root, "receiver"))
+            val sender = DirectChatService(senderDb, a, File(root, "sender"))
+            val mesh = MeshChatService(db, c, ci, receiver)
+            repeat(128) {
+                val chunk = DirectChunk("0".repeat(64), 0, java.util.Base64.getEncoder().encodeToString(byteArrayOf(1)))
+                val packet = a.signDirect(DirectBody("CHUNK", UUID.randomUUID().toString(), a.nodeId, c.nodeId,
+                    "A", com.sosapppro.domain.wireJson.encodeToString(DirectChunk.serializer(), chunk), time))
+                mesh.receive(sealMesh(packet, ci.publicKey, a, ai, time), a.nodeId)
+            }
+            sender.dao.saveRoom(DirectRoom(c.nodeId, "C", time))
+            val file = File(root, "small.jpg").apply { writeBytes(ByteArray(64) { it.toByte() }) }
+            sender.send(c.nodeId, "valid file", ChatAttachment(file.path, "small.jpg", "image/jpeg", file.length()))
+            val message = sender.dao.pending(c.nodeId).single()
+            val manifest = com.sosapppro.domain.wireJson.decodeFromString<DirectPacket>(message.payload)
+            mesh.receive(sealMesh(manifest, ci.publicKey, a, ai, time), a.nodeId)
+            mesh.receive(sealMesh(sender.chunk(message, 0), ci.publicKey, a, ai, time, 1), a.nodeId)
+            mesh.processIncoming()
+            assertFalse(receiver.dao.message(message.id)!!.delivered)
+            mesh.processIncoming()
+            val received = receiver.dao.message(message.id)!!
+            assertTrue(received.delivered)
+            assertArrayEquals(file.readBytes(), receiver.attachmentFile(received).readBytes())
+        } finally { db.close(); senderDb.close(); root.deleteRecursively() }
+    }
+
+    @Test fun sosCanUseABetterRouteAfterFirstArrivingAtHopLimit() = runBlocking {
+        val databases = (0..2).map { Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build() }
+        try {
+            val repos = databases.map { SosRepository(it, DirectTestSigner()) }
+            repos.forEach { it.initialize() }
+            val id = repos[0].saveSos("three-hop-route", null)
+            val signed = repos[0].dao.message(id)!!.signed()
+            repos[1].receive(signed, 0)
+            assertTrue(repos[1].dao.relayCandidates(System.currentTimeMillis(), "C").isEmpty())
+            repos[1].receive(signed, 2)
+            val forward = repos[1].dao.relayCandidates(System.currentTimeMillis(), "C").single()
+            repos[2].receive(forward.signed(), forward.hops - 1)
+            assertEquals(signed, repos[2].dao.message(id)!!.signed())
+            repos[1].peerAck(id, 1, signed.digest(), "C")
+            repos[0].cancelSos(id)
+            val closed = repos[0].dao.message(id)!!.signed()
+            repos[1].receive(closed, 2); repos[2].receive(closed, 1)
+            assertFalse(repos[2].dao.message(id)!!.active)
+            assertFalse(repos[2].receive(signed, 5)) // An old revision cannot resurrect a closed SOS.
+            assertEquals(1, repos[2].dao.messageCount())
+        } finally { databases.forEach { it.close() } }
+    }
     @Test fun carrierStoresEncryptedTextAndFileAcrossRestartWithoutSenderOnline() = runBlocking {
         val names = (0..2).map { "mesh-test-${UUID.randomUUID()}" }
         val root = File(context.cacheDir, names[0]).apply { mkdirs() }
@@ -55,6 +110,12 @@ class MeshChatTest {
             meshes[0].prepare()
             val frames = meshes[0].outgoing(signers[1].nodeId)
             assertTrue(frames.size > 3)
+            // Reconnecting must stop already-prepared local chunks from competing
+            // with the direct transfer, including copies headed to a carrier.
+            val connectedFrames = meshes[0].outgoing(signers[1].nodeId, setOf(c.nodeId))
+            assertTrue(connectedFrames.isNotEmpty()) // Text/manifests still travel.
+            assertTrue(connectedFrames.none { it.body.header.priority == 2 })
+            assertEquals(frames, meshes[0].outgoing(signers[1].nodeId)) // Disconnect resumes the retained queue.
             for (frame in frames) {
                 assertTrue(frame.valid(System.currentTimeMillis()))
                 assertFalse(frame.body.ciphertext.contains("private-message"))
@@ -68,6 +129,7 @@ class MeshChatTest {
             val carrierChat = DirectChatService(dbs[1], signers[1], File(root, "1"))
             meshes[1] = MeshChatService(dbs[1], signers[1], identities[1], carrierChat)
             val forwarded = meshes[1].outgoing(c.nodeId).reversed() // chunks precede manifest on the wire
+            assertEquals(forwarded.reversed(), meshes[1].outgoing(c.nodeId, setOf(c.nodeId))) // Carriers still deliver files.
             for (frame in forwarded) {
                 meshes[2].receive(frame, signers[1].nodeId)
                 meshes[2].receive(frame, signers[1].nodeId) // lost custody ACK / duplicate

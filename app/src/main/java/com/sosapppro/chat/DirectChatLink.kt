@@ -2,6 +2,7 @@ package com.sosapppro.chat
 
 import com.sosapppro.domain.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
@@ -99,7 +100,8 @@ class DirectChatLink(private val chat: DirectChatService,
                         }
                     }
                 }
-            } catch (e: CancellationException) { throw e }
+            } catch (_: TimeoutCancellationException) { /* Retry this peer, keep flushing the others. */ }
+            catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Durable queue retries; one broken peer must not block others. */ }
         }
     }

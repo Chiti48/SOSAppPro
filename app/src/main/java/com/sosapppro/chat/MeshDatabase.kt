@@ -16,10 +16,10 @@ data class MeshProgress(@PrimaryKey val messageId: String, val offset: Long, val
     @Insert suspend fun insert(frame: MeshFrame)
     @Query("SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM mesh_frames") suspend fun bytes(): Long
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun receipt(receipt: MeshPeerReceipt)
-    @Query("SELECT * FROM mesh_frames f WHERE expiresAt > :now AND hops > 0 AND recipient != :mine AND NOT EXISTS (SELECT 1 FROM mesh_receipts r WHERE r.frameId = f.id AND r.peer = :peer) ORDER BY priority, sequence, id LIMIT 32")
-    suspend fun outgoing(mine: String, peer: String, now: Long): List<MeshFrame>
-    @Query("SELECT * FROM mesh_frames WHERE recipient = :mine AND processed = 0 AND expiresAt > :now ORDER BY priority, sequence, id LIMIT 128")
-    suspend fun incoming(mine: String, now: Long): List<MeshFrame>
+    @Query("SELECT * FROM mesh_frames f WHERE expiresAt > :now AND hops > 0 AND recipient != :mine AND NOT (priority = 2 AND sourceKey IS NOT NULL AND recipient IN (:directPeers)) AND NOT EXISTS (SELECT 1 FROM mesh_receipts r WHERE r.frameId = f.id AND r.peer = :peer) ORDER BY priority, sequence, id LIMIT 32")
+    suspend fun outgoing(mine: String, peer: String, now: Long, directPeers: Set<String>): List<MeshFrame>
+    @Query("SELECT * FROM mesh_frames WHERE recipient = :mine AND processed = 0 AND expiresAt > :now AND (priority > :priority OR (priority = :priority AND sequence > :sequence) OR (priority = :priority AND sequence = :sequence AND id > :afterId)) ORDER BY priority, sequence, id LIMIT 128")
+    suspend fun incoming(mine: String, now: Long, priority: Int = -1, sequence: Long = -1, afterId: String = ""): List<MeshFrame>
     @Query("UPDATE mesh_frames SET processed = 1 WHERE id = :id") suspend fun processed(id: String)
     @Query("UPDATE mesh_frames SET hops = :hops WHERE id = :id") suspend fun hops(id: String, hops: Int)
     @Query("DELETE FROM mesh_receipts WHERE frameId = :id") suspend fun clearReceipts(id: String)

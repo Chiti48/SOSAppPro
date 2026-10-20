@@ -1,0 +1,160 @@
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+w: file:///C:/Users/gtsgr/SOSAppPro/app/build.gradle.kts:72:21: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preOfflineDebugBuild UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateOfflineDebugBuildConfig UP-TO-DATE
+> Task :app:processOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:compileOfflineDebugNavigationResources UP-TO-DATE
+> Task :app:generateOfflineDebugResValues UP-TO-DATE
+> Task :app:checkOfflineDebugAarMetadata
+> Task :app:mapOfflineDebugSourceSetPaths
+> Task :app:generateOfflineDebugResources UP-TO-DATE
+> Task :app:packageOfflineDebugResources UP-TO-DATE
+> Task :app:parseOfflineDebugLocalResources UP-TO-DATE
+> Task :app:createOfflineDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksOfflineDebug UP-TO-DATE
+> Task :app:processOfflineDebugMainManifest
+> Task :app:processOfflineDebugManifest UP-TO-DATE
+> Task :app:processOfflineDebugManifestForPackage UP-TO-DATE
+> Task :app:javaPreCompileOfflineDebug UP-TO-DATE
+> Task :app:mergeOfflineDebugShaders UP-TO-DATE
+> Task :app:compileOfflineDebugShaders NO-SOURCE
+> Task :app:generateOfflineDebugAssets UP-TO-DATE
+> Task :app:mergeOfflineDebugResources
+> Task :app:mergeOfflineDebugAssets UP-TO-DATE
+> Task :app:compressOfflineDebugAssets UP-TO-DATE
+> Task :app:desugarOfflineDebugFileDependencies UP-TO-DATE
+> Task :app:mergeOfflineDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeOfflineDebugNativeLibs UP-TO-DATE
+> Task :app:stripOfflineDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningOfflineDebug UP-TO-DATE
+> Task :app:writeOfflineDebugAppMetadata UP-TO-DATE
+> Task :app:writeOfflineDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preOfflineDebugAndroidTestBuild SKIPPED
+> Task :app:processOfflineDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateOfflineDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:checkOfflineDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:processOfflineDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:compileOfflineDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:generateOfflineDebugAndroidTestResValues UP-TO-DATE
+> Task :app:mapOfflineDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:generateOfflineDebugAndroidTestResources UP-TO-DATE
+> Task :app:checkOfflineDebugDuplicateClasses
+> Task :app:mergeOfflineDebugAndroidTestResources UP-TO-DATE
+> Task :app:mergeLibDexOfflineDebug UP-TO-DATE
+> Task :app:processOfflineDebugResources
+> Task :app:processOfflineDebugAndroidTestResources UP-TO-DATE
+> Task :app:javaPreCompileOfflineDebugAndroidTest UP-TO-DATE
+> Task :app:mergeOfflineDebugAndroidTestShaders UP-TO-DATE
+> Task :app:compileOfflineDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateOfflineDebugAndroidTestAssets UP-TO-DATE
+> Task :app:checkOfflineDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:desugarOfflineDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexOfflineDebugAndroidTest UP-TO-DATE
+> Task :app:mergeLibDexOfflineDebugAndroidTest UP-TO-DATE
+> Task :app:mergeOfflineDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeOfflineDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripOfflineDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningOfflineDebugAndroidTest UP-TO-DATE
+> Task :app:writeOfflineDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:validateCloudConfig
+> Task :app:preCloudDebugBuild
+> Task :app:mergeCloudDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateCloudDebugBuildConfig UP-TO-DATE
+> Task :app:processCloudDebugNavigationResources UP-TO-DATE
+> Task :app:compileCloudDebugNavigationResources UP-TO-DATE
+> Task :app:generateCloudDebugResValues UP-TO-DATE
+> Task :app:mapCloudDebugSourceSetPaths
+> Task :app:generateCloudDebugResources UP-TO-DATE
+> Task :app:checkCloudDebugAarMetadata
+> Task :app:packageCloudDebugResources UP-TO-DATE
+> Task :app:parseCloudDebugLocalResources UP-TO-DATE
+> Task :app:createCloudDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksCloudDebug UP-TO-DATE
+> Task :app:processCloudDebugMainManifest
+> Task :app:processCloudDebugManifest UP-TO-DATE
+> Task :app:processCloudDebugManifestForPackage UP-TO-DATE
+> Task :app:javaPreCompileCloudDebug UP-TO-DATE
+> Task :app:mergeCloudDebugShaders UP-TO-DATE
+> Task :app:compileCloudDebugShaders NO-SOURCE
+> Task :app:generateCloudDebugAssets UP-TO-DATE
+> Task :app:mergeCloudDebugAssets UP-TO-DATE
+> Task :app:compressCloudDebugAssets UP-TO-DATE
+> Task :app:desugarCloudDebugFileDependencies UP-TO-DATE
+> Task :app:mergeCloudDebugJniLibFolders UP-TO-DATE
+> Task :app:checkCloudDebugDuplicateClasses
+> Task :app:mergeCloudDebugNativeLibs UP-TO-DATE
+> Task :app:mergeLibDexCloudDebug UP-TO-DATE
+> Task :app:stripCloudDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningCloudDebug UP-TO-DATE
+> Task :app:writeCloudDebugAppMetadata UP-TO-DATE
+> Task :app:writeCloudDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preOfflineDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileOfflineDebugUnitTest UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:mergeCloudDebugResources
+> Task :app:processCloudDebugResources
+> Task :app:kspOfflineDebugKotlin
+> Task :app:mergeOfflineDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compressOfflineDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compileOfflineDebugKotlin
+> Task :app:mergeExtDexOfflineDebug
+> Task :app:compileOfflineDebugJavaWithJavac
+> Task :app:dexBuilderOfflineDebug
+> Task :app:mergeOfflineDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processOfflineDebugJavaRes UP-TO-DATE
+> Task :app:generateOfflineDebugLintReportModel
+> Task :app:mergeProjectDexOfflineDebug
+> Task :app:kspCloudDebugKotlin
+> Task :app:bundleOfflineDebugClassesToRuntimeJar
+> Task :app:mergeExtDexCloudDebug
+> Task :app:bundleOfflineDebugClassesToCompileJar
+> Task :app:compileCloudDebugKotlin
+> Task :app:generateOfflineDebugAndroidTestLintModel
+> Task :app:mergeOfflineDebugJavaResource
+> Task :app:kspOfflineDebugAndroidTestKotlin
+> Task :app:kspOfflineDebugUnitTestKotlin
+> Task :app:compileCloudDebugJavaWithJavac
+> Task :app:packageOfflineDebug
+> Task :app:createOfflineDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleOfflineDebug
+> Task :app:dexBuilderCloudDebug
+> Task :app:mergeCloudDebugGlobalSynthetics UP-TO-DATE
+> Task :app:processCloudDebugJavaRes UP-TO-DATE
+> Task :app:generateOfflineDebugUnitTestLintModel
+> Task :app:compileOfflineDebugUnitTestKotlin
+> Task :app:compileOfflineDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeProjectDexCloudDebug
+> Task :app:processOfflineDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:compileOfflineDebugAndroidTestKotlin
+> Task :app:mergeCloudDebugJavaResource
+> Task :app:lintAnalyzeOfflineDebugUnitTest
+> Task :app:testOfflineDebugUnitTest
+> Task :app:compileOfflineDebugAndroidTestJavaWithJavac
+> Task :app:dexBuilderOfflineDebugAndroidTest
+> Task :app:mergeOfflineDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:processOfflineDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeOfflineDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:packageCloudDebug
+> Task :app:createCloudDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleCloudDebug
+> Task :app:mergeProjectDexOfflineDebugAndroidTest
+> Task :app:packageOfflineDebugAndroidTest
+> Task :app:createOfflineDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleOfflineDebugAndroidTest
+> Task :app:lintAnalyzeOfflineDebug
+> Task :app:lintAnalyzeOfflineDebugAndroidTest
+
+> Task :app:lintReportOfflineDebug
+Wrote HTML report to file:///C:/Users/gtsgr/AppData/Local/SOSAppPro/build/app/reports/lint-results-offlineDebug.html
+
+> Task :app:lintOfflineDebug
+
+BUILD SUCCESSFUL in 1m 26s
+128 actionable tasks: 48 executed, 80 up-to-date

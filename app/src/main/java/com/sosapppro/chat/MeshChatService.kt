@@ -15,6 +15,7 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
     private val now: () -> Long = System::currentTimeMillis) {
     val dao = db.meshDao()
     private val lock = Mutex()
+    private var incomingCursor: MeshFrame? = null
     val nodeId get() = signer.nodeId
     private suspend fun save(packet: MeshPacket, source: String? = null) {
         val h = packet.body.header
@@ -46,7 +47,7 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
         require(frame.digest == receipt.digest)
         dao.receipt(MeshPeerReceipt(frame.id, peer))
     }
-    suspend fun outgoing(peer: String): List<MeshPacket> = dao.outgoing(nodeId, peer, now()).map {
+    suspend fun outgoing(peer: String, directPeers: Set<String> = emptySet()): List<MeshPacket> = dao.outgoing(nodeId, peer, now(), directPeers).map {
         wireJson.decodeFromString<MeshPacket>(it.payload).copy(hops = it.hops - 1)
     }
     suspend fun prepare(directPeers: Set<String> = emptySet()) = lock.withLock {
@@ -85,7 +86,13 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
         }
     }
     suspend fun processIncoming() = lock.withLock {
-        for (frame in dao.incoming(nodeId, now())) {
+        val cursor = incomingCursor
+        var page = dao.incoming(nodeId, now(), cursor?.priority ?: -1, cursor?.sequence ?: -1, cursor?.id.orEmpty())
+        if (page.isEmpty() && cursor != null) page = dao.incoming(nodeId, now())
+        // Deferred chunks remain durable, but cannot monopolize the first page forever.
+        incomingCursor = page.lastOrNull()?.takeIf { page.size == 128 }
+        for (frame in page) {
+            try {
             val outer = wireJson.decodeFromString<MeshPacket>(frame.payload)
             val packet = try { identity.decrypt(outer) } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { dao.processed(frame.id); continue }
@@ -107,6 +114,8 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
                 // Recover after a partial disk write or a failed final checksum.
                 dao.replay(packet.body.id, nodeId)
             } else dao.processed(frame.id)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Retain transient storage failures and continue unrelated messages. */ }
         }
     }
 }

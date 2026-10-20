@@ -26,6 +26,7 @@ class UiFlowTest {
             graph.signOut()
         }
         compose.onNodeWithTag("nav-3").performClick()
+        compose.onNodeWithTag("profile-edit").performScrollTo().performClick()
         val name = "UI ${java.util.UUID.randomUUID().toString().take(8)}"
         compose.onNodeWithText("ชื่อที่แสดง").performTextReplacement(name)
         val save = compose.onAllNodesWithText("บันทึกโปรไฟล์")
@@ -46,6 +47,7 @@ class UiFlowTest {
         compose.onNodeWithTag("save-profile").performScrollTo().assertIsEnabled()
         compose.onNodeWithTag("rescuer-toggle").performScrollTo().performClick()
         compose.onNodeWithTag("save-profile").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("profile-back").performScrollTo().performClick()
         compose.onNodeWithTag("nav-1").performClick()
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithTag("sos-message").performScrollTo().performTextReplacement("UI emergency")

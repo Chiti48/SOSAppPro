@@ -40,6 +40,7 @@ class MeshIdentity(private val keys: () -> KeyPair) {
         return wireJson.decodeFromString<DirectPacket>(bytes.toString(Charsets.UTF_8)).also {
             require(it.verify() && it.body.sender == packet.body.header.sender && it.body.recipient == packet.body.header.recipient && it.body.id == packet.body.header.messageId)
             require(it.body.type in setOf("MESSAGE", "MEDIA", "CHUNK", "ACK"))
+            require(packet.body.header.priority == when (it.body.type) { "ACK" -> 0; "CHUNK" -> 2; else -> 1 })
         }
     }
     companion object {

@@ -73,7 +73,7 @@ class DirectChatUiTest {
             }
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.onNodeWithTag("image-viewer").assertDoesNotExist()
-            compose.onNodeWithText("ดูรูปภาพ").performClick()
+            compose.onNodeWithTag("direct-image-${message.id}").performClick()
             compose.onNodeWithTag("image-viewer-close").performClick()
             compose.onNodeWithTag("direct-input").performTextInput("ได้รับรูปแล้ว")
             compose.onNodeWithTag("direct-send").performClick()

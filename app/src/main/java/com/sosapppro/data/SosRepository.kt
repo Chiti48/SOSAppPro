@@ -99,7 +99,14 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
         var changed = false
         val accepted = db.withTransaction {
             val old = dao.message(signed.body.id)
-            if (old?.revision == signed.body.revision) return@withTransaction old.payload == wireJson.encodeToString(signed)
+            if (old?.revision == signed.body.revision) {
+                val identical = old.payload == wireJson.encodeToString(signed)
+                if (identical && !old.mine && hops > old.hops) {
+                    dao.improveHops(old.id, old.revision, hops)
+                    dao.retryRelay(old.id, old.revision)
+                }
+                return@withTransaction identical
+            }
             if (!acceptsUpdate(old?.signed()?.body, signed.body)) return@withTransaction false
             require(old?.mine != true) { "ไม่รับการแก้ไขข้อความของเครื่องนี้จาก peer" }
             require(old != null || dao.messageCount() < 5_000) { "คิวเต็ม กรุณาจัดการพื้นที่เก็บข้อมูล" }

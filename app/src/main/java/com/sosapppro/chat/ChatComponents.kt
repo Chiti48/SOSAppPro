@@ -81,7 +81,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             ChatAvatar(room.title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(room.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ · ${it.fileName}" else it.fileName } }
+                Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ" else it.fileName } }
                     ?: "เริ่มสนทนา", color = Muted,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ออนไลน์ • ${room.memberCount}/2 คน", style = MaterialTheme.typography.labelSmall, color = Muted)
@@ -113,7 +113,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                 if (point != null) com.sosapppro.location.LocationMessageCard(point, foreground) {
                     com.sosapppro.location.openLocationMap(mapContext, "cloud", message.roomId, message.senderUid, point, message.senderName)
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
-                if (message.fileName.isNotEmpty()) Surface(onClick = onOpen, enabled = enabled,
+                if (message.fileName.isNotEmpty() && !message.mime.startsWith("image/")) Surface(onClick = onOpen, enabled = enabled,
                     color = if (mine) PinkSoft else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,8 +154,9 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }
-    Box(Modifier.width(240.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(PinkSoft), contentAlignment = Alignment.Center) {
-        bitmap?.let { Image(it, "รูปแนบ ${message.fileName}", Modifier.fillMaxSize().testTag("chat-image-${message.id}")
+    val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: (4f / 3f)
+    Box(Modifier.width(240.dp).aspectRatio(ratio).clip(RoundedCornerShape(12.dp)).background(PinkSoft), contentAlignment = Alignment.Center) {
+        bitmap?.let { Image(it, "รูปภาพ", Modifier.fillMaxSize().testTag("chat-image-${message.id}")
             .clickable(enabled = enabled, onClickLabel = "เปิดรูปภาพ", onClick = onOpen), contentScale = ContentScale.Fit) }
             ?: if (failed) TextButton(onClick = { attempt++ }, enabled = enabled) { Text("แตะเพื่อลองโหลดรูปอีกครั้ง") }
             else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
