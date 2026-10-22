@@ -7,7 +7,12 @@ import android.content.pm.PackageManager
 import android.location.*
 import android.net.Uri
 import android.os.*
-import android.webkit.*
+import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMap
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,11 +27,8 @@ import androidx.lifecycle.lifecycleScope
 import com.sosapppro.SOSApplication
 import com.sosapppro.LocalSession
 import com.sosapppro.ui.SosTheme
-import com.sosapppro.ui.pinkButtonColors
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -43,7 +45,35 @@ class LocationMapActivity : ComponentActivity() {
     private var own by mutableStateOf<LocationPoint?>(null)
     private var notice by mutableStateOf("")
     private var watch: Job? = null
-    private var mapView: WebView? = null
+    private var mapView: MapView? = null
+    private var nativeMap: MapLibreMap? = null
+    private var renderer: OfflineMapRenderer? = null
+    private val mapStore by lazy { OfflineMapStore(this) }
+    private var pack by mutableStateOf<OfflineMapPack?>(null)
+    private var packs by mutableStateOf<List<OfflineMapPack>>(emptyList())
+    private var mapReady by mutableStateOf(false)
+    private var busy by mutableStateOf(false)
+    private var mapNotice by mutableStateOf("")
+    private var camera by mutableStateOf(Triple(14.03556, 100.72635, 16.0))
+    private val importMap = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            busy = true
+            try {
+                val imported = withContext(Dispatchers.IO) { mapStore.import(uri) }
+                activate(imported)
+                packs = withContext(Dispatchers.IO) { mapStore.packs() }
+                mapNotice = "นำเข้าแผนที่แล้ว"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                mapNotice = "นำเข้าไม่สำเร็จ: ${e.message.orEmpty().take(160)}"
+            } finally { busy = false }
+        }
+    }
+
+    private fun activate(value: OfflineMapPack) {
+        pack = value; mapStore.select(value); mapReady = false
+        renderer?.load(value) { mapReady = true }
+    }
     private val gps by lazy { getSystemService(LocationManager::class.java) }
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
@@ -55,17 +85,43 @@ class LocationMapActivity : ComponentActivity() {
         @Deprecated("Legacy") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) startGps() else notice = "อนุญาตตำแหน่งแบบแม่นยำเพื่อคำนวณเส้นทางจากคุณ"
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) startGps() else notice = "อนุญาตตำแหน่งแบบแม่นยำเพื่อแสดงตำแหน่งของคุณ"
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         point = decodeLocation(intent.getStringExtra("point").orEmpty())
         if (point == null) { finish(); return }
+        MapLibre.getInstance(this)
+        mapView = MapView(this).apply {
+            onCreate(savedInstanceState)
+            addOnDidFailLoadingMapListener { mapNotice = "เปิดแผนที่ไม่สำเร็จ กรุณาเลือกหรือนำเข้าแผนที่ใหม่" }
+            getMapAsync { map ->
+                nativeMap = map
+                renderer = OfflineMapRenderer(map)
+                map.uiSettings.isAttributionEnabled = false // Attribution is shown in the Compose panel.
+                map.addOnCameraIdleListener {
+                    val position = map.cameraPosition
+                    position.target?.let { camera = Triple(it.latitude, it.longitude, position.zoom) }
+                }
+                pack?.let { renderer?.load(it) { mapReady = true } }
+            }
+        }
+        lifecycleScope.launch {
+            busy = true
+            try {
+                val initial = withContext(Dispatchers.IO) { mapStore.selected() }
+                packs = withContext(Dispatchers.IO) { mapStore.packs() }
+                activate(initial)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                mapNotice = "เปิดแผนที่ไม่ได้: ${e.message.orEmpty().take(160)}"
+            } finally { busy = false }
+        }
         setContent { SosTheme { MapScreen() } }
     }
     override fun onStart() {
         super.onStart()
-        mapView?.onResume(); mapView?.evaluateJavascript("window.resumeNavigation && window.resumeNavigation()", null)
+        mapView?.onStart()
         watch = lifecycleScope.launch {
             val s = withContext(Dispatchers.IO) { graph.initialize() }
             if (s.id != intent.getStringExtra("workspace")) { finish(); return@launch }
@@ -97,86 +153,100 @@ class LocationMapActivity : ComponentActivity() {
     }
     override fun onStop() {
         runCatching { gps.removeUpdates(listener) }; watch?.cancel(); selected?.chat?.release("map")
-        mapView?.evaluateJavascript("window.pauseNavigation && window.pauseNavigation()", null); mapView?.onPause()
+        mapView?.onStop()
         super.onStop()
     }
+
+    override fun onResume() { super.onResume(); mapView?.onResume() }
+    override fun onPause() { mapView?.onPause(); super.onPause() }
+    override fun onDestroy() { mapView?.onDestroy(); mapView = null; renderer = null; nativeMap = null; super.onDestroy() }
+    override fun onLowMemory() { super.onLowMemory(); mapView?.onLowMemory() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView?.onSaveInstanceState(outState) }
 
     @Composable private fun MapScreen() {
         val destination = point ?: return
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        var navigate by remember { mutableStateOf(false) }
-        var mode by remember { mutableStateOf("foot") }
-        var view by remember { mutableStateOf<WebView?>(null) }
-        var loaded by remember { mutableStateOf(false) }
+        var chooseMap by remember { mutableStateOf(false) }
+        var coverage by remember { mutableStateOf("") }
         LaunchedEffect(Unit) { while (isActive) { delay(5000); now = System.currentTimeMillis() } }
         val currentOwn = own?.takeUnless { it.stale(now) }
-        val state = JSONObject().put("target", JSONArray(listOf(destination.latitude, destination.longitude)))
-            .put("accuracy", destination.accuracy).put("stale", destination.live && destination.stale(now))
-            .put("stopped", !destination.active).put("own", currentOwn?.let { JSONArray(listOf(it.latitude, it.longitude)) } ?: JSONObject.NULL)
-            .put("navigate", navigate).put("mode", mode).toString()
-        LaunchedEffect(loaded, state) { if (loaded) view?.evaluateJavascript("window.updateLocation($state)", null) }
-        DisposableEffect(Unit) { onDispose { view?.apply { stopLoading(); destroy() }; view = null; mapView = null } }
+        LaunchedEffect(mapReady, destination, currentOwn, now) {
+            if (mapReady) renderer?.update(destination, currentOwn, destination.stale(now))
+        }
+        LaunchedEffect(pack, camera, destination.latitude, destination.longitude) {
+            val selected = pack ?: return@LaunchedEffect
+            coverage = withContext(Dispatchers.IO) {
+                when {
+                    !selected.contains(destination.latitude, destination.longitude) -> "หมุด SOS อยู่นอกพื้นที่แผนที่ที่เลือก"
+                    camera.third < selected.minZoom -> "ซูมเข้าเพื่อดูรายละเอียดแผนที่ที่บันทึกไว้"
+                    !runCatching { selected.hasTile(camera.first, camera.second, camera.third) }.getOrDefault(false) -> "บริเวณที่ดูไม่มีภาพแผนที่ • หมุดยังแสดงพิกัดได้"
+                    camera.third > selected.maxZoom -> "ซูมเกินรายละเอียดที่บันทึกไว้ • ภาพอาจไม่คมชัด"
+                    else -> "แผนที่พร้อมใช้โดยไม่ต้องมีอินเทอร์เน็ต"
+                }
+            }
+        }
         Surface { Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { finish() }) { Text("‹ กลับ") }
-                TextButton(onClick = { view?.evaluateJavascript("window.centerLocations()", null) }) { Text("ดูทั้งสองจุด") }
+                TextButton(onClick = { renderer?.center() }, enabled = mapReady) { Text("ดูทั้งสองจุด") }
             }
             Text(intent.getStringExtra("title").orEmpty(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
-            Text(locationStatus(destination, now), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
-            AndroidView(factory = { context -> createMap(context) { loaded = true }.also { view = it; mapView = it } }, modifier = Modifier.weight(1f).fillMaxWidth())
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (currentOwn == null) TextButton(onClick = { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("เปิดตำแหน่งของฉัน • ${notice.ifBlank { "ใช้ GPS เพื่อนำทาง" }}") }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(mode == "foot", { mode = "foot" }, label = { Text("เดิน") })
-                    FilterChip(mode == "car", { mode = "car" }, label = { Text("รถยนต์") })
-                    Button(onClick = { navigate = !navigate }, colors = pinkButtonColors(), enabled = currentOwn != null) { Text(if (navigate) "หยุดเส้นทาง" else "เริ่มนำทาง") }
+            Text(locationStatus(destination, now), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+            Text("พิกัด SOS: %.5f, %.5f".format(Locale.US, destination.latitude, destination.longitude),
+                Modifier.padding(horizontal = 16.dp).testTag("map-coordinates"), style = MaterialTheme.typography.labelSmall)
+            AndroidView(factory = { mapView!! }, modifier = Modifier.weight(1f).fillMaxWidth().testTag("offline-map"))
+            Text(pack?.attribution.orEmpty().ifBlank { "แผนที่นำเข้า • ตรวจเครดิตจากผู้จัดทำไฟล์" },
+                Modifier.padding(horizontal = 12.dp), maxLines = 2, style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(pack?.let { "ออฟไลน์ • ${it.name}" } ?: "กำลังเตรียมแผนที่ออฟไลน์", style = MaterialTheme.typography.titleSmall)
+                Text(coverage, Modifier.testTag("map-coverage"), style = MaterialTheme.typography.bodySmall)
+                if (mapNotice.isNotBlank()) Text(mapNotice, style = MaterialTheme.typography.bodySmall)
+                Text("แดง: SOS • น้ำเงิน: คุณ • เทา: พิกัดเก่าหรือหยุดแชร์", style = MaterialTheme.typography.labelSmall)
+                if (currentOwn != null) {
+                    val distance = FloatArray(3)
+                    Location.distanceBetween(currentOwn.latitude, currentOwn.longitude, destination.latitude, destination.longitude, distance)
+                    val metres = if (distance[0] < 1000) "${distance[0].toInt()} ม." else "%.1f กม.".format(distance[0] / 1000)
+                    Text("ระยะตรง $metres • ทิศจากเหนือ ${((distance[1] + 360) % 360).toInt()}°", style = MaterialTheme.typography.bodyMedium)
+                } else TextButton(onClick = { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) {
+                    Text("เปิดตำแหน่งของฉัน • ${notice.ifBlank { "ใช้ GPS โดยไม่ต้องมีเน็ต" }}")
                 }
-                Text("แผนที่ออนไลน์: OpenStreetMap • คำนวณเส้นทางส่งพิกัดทั้งสองจุดไป OSRM/FOSSGIS", style = MaterialTheme.typography.labelSmall)
-                TextButton(onClick = {
-                    val url = "https://www.google.com/maps/dir/?api=1&destination=${destination.latitude},${destination.longitude}&travelmode=${if (mode == "foot") "walking" else "driving"}&dir_action=navigate"
-                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) { notice = "ไม่พบแอปแผนที่หรือเบราว์เซอร์" }
-                }) { Text("เปิด Google Maps ไปพิกัดล่าสุด") }
+                Text("เส้นประคือระยะตรง ไม่ใช่เส้นทางถนน", style = MaterialTheme.typography.labelSmall)
+                Row {
+                    TextButton(onClick = { chooseMap = true }, enabled = !busy) { Text("จัดการแผนที่") }
+                    TextButton(onClick = { pack?.let { renderer?.showArea(it) } }, enabled = mapReady) { Text("ดูพื้นที่แผนที่") }
+                }
+                TextButton(onClick = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))) } }) {
+                    Text("เครดิตและสัญญาอนุญาต OSM")
+                }
             }
         } }
-    }
-
-    @SuppressLint("SetJavaScriptEnabled") private fun createMap(context: Context, ready: () -> Unit) = WebView(context).apply {
-        settings.javaScriptEnabled = true
-        settings.allowFileAccess = false; settings.allowContentAccess = false
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.userAgentString += " SOSAppPro/${com.sosapppro.BuildConfig.VERSION_NAME} (Android; th.ac.rmutt.sosapppro)"
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-        webChromeClient = object : WebChromeClient() {
-            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                if (com.sosapppro.BuildConfig.DEBUG) android.util.Log.d("LocationMap", "${message.messageLevel()}: ${message.message()} (${message.lineNumber()})")
-                return true
-            }
-        }
-        webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
-                val uri = request.url
-                if (uri.host == "sosapppro.local") {
-                    val file = uri.lastPathSegment.orEmpty()
-                    if (file !in setOf("index.html", "map.js", "map.css", "leaflet.js", "leaflet.css")) return blocked()
-                    val mime = when { file.endsWith(".js") -> "application/javascript"; file.endsWith(".css") -> "text/css"; else -> "text/html" }
-                    return WebResourceResponse(mime, "utf-8", assets.open("map/$file"))
+        if (chooseMap) AlertDialog(onDismissRequest = { chooseMap = false }, title = { Text("แผนที่ออฟไลน์") }, text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Text("นำเข้าไฟล์ .mbtiles แบบภาพ PNG/JPEG/WebP ไม่เกิน 512 MB • ไฟล์จะเก็บอยู่ในเครื่อง")
+                packs.forEach { item ->
+                    TextButton(onClick = { activate(item); chooseMap = false }) {
+                        Text((if (item.file == pack?.file) "✓ " else "") + item.name + " • %.1f MB".format(item.file.length() / 1048576.0))
+                    }
+                    if (item.file.name != OfflineMapStore.BUNDLED_FILE_NAME && item.file != pack?.file) TextButton(onClick = {
+                        lifecycleScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { mapStore.delete(item) }
+                                packs = withContext(Dispatchers.IO) { mapStore.packs() }
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                mapNotice = "ลบแผนที่ไม่สำเร็จ"
+                            }
+                        }
+                    }) { Text("ลบ ${item.name}") }
                 }
-                return if (uri.scheme == "https" && uri.host in setOf("tile.openstreetmap.org", "routing.openstreetmap.de")) null else blocked()
             }
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
-                if (request.url.host == "sosapppro.local") return false
-                if (request.url.scheme == "https" && request.url.host == "www.openstreetmap.org")
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
-                return true
-            }
-            override fun onPageFinished(view: WebView?, url: String?) { if (url == "https://sosapppro.local/map/index.html") ready() }
-            private fun blocked() = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream())
-        }
-        loadUrl("https://sosapppro.local/map/index.html")
+        }, confirmButton = { TextButton(onClick = { chooseMap = false; importMap.launch(arrayOf("*/*")) }) { Text("นำเข้าไฟล์") } },
+            dismissButton = { TextButton(onClick = { chooseMap = false }) { Text("ปิด") } })
     }
 }
 
 fun locationStatus(point: LocationPoint, now: Long): String {
-    val status = when { !point.active -> "หยุดแชร์แล้ว"; point.live && point.stale(now) -> "ขาดการอัปเดต • ไม่ใช่ตำแหน่งปัจจุบันที่ยืนยันแล้ว"; point.live -> "ตำแหน่งสด"; else -> "พิกัดล่าสุดที่บันทึก" }
+    val status = when { !point.active -> "หยุดแชร์แล้ว"; point.stale(now) -> "พิกัดเก่า • ไม่ใช่ตำแหน่งปัจจุบันที่ยืนยันแล้ว"; point.live -> "ตำแหน่งสด"; else -> "พิกัดล่าสุดที่บันทึก" }
     return "$status • ${SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(point.capturedAt))} • ±${point.accuracy.toInt()} ม."
 }

@@ -19,3 +19,7 @@ test-results/
 *.aab
 *.jks
 *.keystore
+
+# Generated offline map packages and regional source extracts (kept locally)
+*.mbtiles
+docs/offline-map/*.jsonl.gz
