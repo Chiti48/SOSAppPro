@@ -23,3 +23,6 @@ test-results/
 # Generated offline map packages and regional source extracts (kept locally)
 *.mbtiles
 docs/offline-map/*.jsonl.gz
+
+# Local verification artifacts (existing tracked reports remain tracked)
+/output/verification/

@@ -68,6 +68,7 @@ class SosLayoutTest {
         compose.onNodeWithTag("home-sos-button").assertIsDisplayed()
         screenshot("01-home")
         compose.onNodeWithText("ปิดคำขอแล้ว").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("แชตกับ Hello World").performScrollTo().assertIsDisplayed()
         screenshot("08-closed-sos")
         compose.onNodeWithTag("nav-1").performClick()
         compose.onAllNodesWithText("ขอความช่วยเหลือ", substring = false).assertCountEquals(1)
@@ -87,6 +88,8 @@ class SosLayoutTest {
     }
     @Test fun largeThaiTextKeepsPrimaryActionsReachable() {
         render(1.5f)
+        compose.onNodeWithContentDescription("แชตกับ Hello World").performScrollTo().assertIsDisplayed()
+        screenshot("10-received-large-text")
         compose.onNodeWithTag("nav-1").performClick()
         compose.onNodeWithText("ต้องการน้ำ / อาหาร", substring = false).performScrollTo().performClick()
         compose.onNodeWithTag("save-sos").performScrollTo().assertIsDisplayed().assertIsEnabled()

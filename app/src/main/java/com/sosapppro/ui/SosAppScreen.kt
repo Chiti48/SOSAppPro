@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,10 +134,11 @@ data class SosActions(
     val tabOrder = listOf(0, 4, 1, 2, 3)
     val context = LocalContext.current
     LaunchedEffect(tab) {
-        val locationGranted = androidx.core.content.ContextCompat.checkSelfPermission(context,
-            android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val locationGranted = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION).any {
+            androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
         if (tab == 1 && locationGranted && !locating && !busy &&
-            (fix == null || System.currentTimeMillis() - fix.capturedAt > 120_000)) actions.location()
+            (fix == null || System.currentTimeMillis() - fix.capturedAt !in 0..30_000)) actions.location()
     }
     // Some keyboards retain the visibility flag after hiding; use the actual occupied inset.
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -261,15 +263,14 @@ data class SosActions(
                             FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
                         }
                         if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
-                        Column {
-                        received.forEachIndexed { index, message ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        received.forEach { message ->
                             key(message.id) {
                             val requester = remember(message.id) { BringIntoViewRequester() }
                             Box(Modifier.bringIntoViewRequester(requester).testTag("received-sos-${message.id}")) {
                                 ReceivedSosRow(message, currentTime, if (running) connectedNodeIds else emptySet(),
                                     onChat = { actions.openDirectChat(message) })
                             }
-                            if (index < received.lastIndex) HorizontalDivider(color = Line)
                             LaunchedEffect(sosOpenSignal, message.id) {
                                 if (message.id == notifiedSosId && sosOpenSignal != 0 && sosOpenSignal != scrolledSosSignal) {
                                     withFrameNanos { }
@@ -319,7 +320,7 @@ data class SosActions(
                             val lon = latestFix?.longitude ?: body?.longitude
                             val accuracy = latestFix?.accuracy ?: body?.accuracy
                             val capturedAt = latestFix?.capturedAt ?: body?.capturedAt
-                            val freshFix = capturedAt != null && currentTime - capturedAt in 0..300_000
+                            val freshFix = capturedAt != null && maxOf(currentTime, System.currentTimeMillis()) - capturedAt in 0..30_000
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                                 IconTile(Icons.Outlined.LocationOn, if (freshFix) SafeGreen else Amber, if (freshFix) GreenSoft else AmberSoft)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -506,47 +507,68 @@ data class SosActions(
     val context = LocalContext.current
     val status = message.displayStatus(now, connectedNodeIds)
     val accent = when (status) { SosStatus.ACTIVE -> SosRed; SosStatus.UNCONFIRMED -> Amber; else -> Muted }
+    val statusBackground = when (status) { SosStatus.ACTIVE -> RedSoft; SosStatus.UNCONFIRMED -> AmberSoft; else -> Canvas }
     val label = when (status) {
-        SosStatus.ACTIVE -> "กำลังขอความช่วยเหลือ"
-        SosStatus.UNCONFIRMED -> "รอยืนยันสถานะล่าสุด"
-        SosStatus.EXPIRED -> "ข้อมูล SOS หมดอายุ • รออัปเดตจากผู้ส่ง"
+        SosStatus.ACTIVE -> "ขอความช่วยเหลือ"
+        SosStatus.UNCONFIRMED -> "รอยืนยัน"
+        SosStatus.EXPIRED -> "ข้อมูลหมดอายุ"
         SosStatus.CLOSED -> "ปิดคำขอแล้ว"
     }
-    Column(Modifier.fillMaxWidth().testTag("sos-chat-${message.id}")
-        .clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat)
-        .padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(when (status) {
-                SosStatus.ACTIVE -> Icons.Outlined.WarningAmber
-                SosStatus.UNCONFIRMED -> Icons.Outlined.WifiOff
-                SosStatus.EXPIRED -> Icons.Outlined.Schedule
-                SosStatus.CLOSED -> Icons.Outlined.CheckCircle
-            }, accent, MaterialTheme.colorScheme.surfaceContainerLow)
-            Column(Modifier.weight(1f)) {
-                Text(body.authorName, style = MaterialTheme.typography.titleMedium)
-                Text(label, style = MaterialTheme.typography.bodySmall, color = accent)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Color.White,
+        border = BorderStroke(1.dp, Line)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconTile(Icons.Outlined.PersonOutline, PinkInk, PinkSoft, size = 42)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(body.authorName, style = MaterialTheme.typography.titleMedium)
+                    Surface(color = statusBackground, shape = RoundedCornerShape(8.dp)) {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(when (status) {
+                                SosStatus.ACTIVE -> Icons.Outlined.WarningAmber
+                                SosStatus.UNCONFIRMED -> Icons.Outlined.WifiOff
+                                SosStatus.EXPIRED -> Icons.Outlined.Schedule
+                                SosStatus.CLOSED -> Icons.Outlined.CheckCircle
+                            }, null, Modifier.size(14.dp), tint = accent)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = accent)
+                        }
+                    }
+                }
+                HelpButton("รายละเอียด SOS จาก ${body.authorName}", buildString {
+                    append("ข้อมูลล่าสุด ${timeLabel(message.updatedAt)}\n\nรับข้อมูลแล้ว แต่ยังไม่ยืนยันตัวตนผู้ส่ง")
+                    if (status == SosStatus.UNCONFIRMED) append("\n\nไม่ได้เชื่อมต่อกับผู้ส่งโดยตรง • คำขอยังไม่ถูกปิด")
+                    if (status == SosStatus.EXPIRED) append("\n\nเก็บไว้เป็นข้อมูลเดิม • ยังไม่ทราบว่าผู้ส่งได้รับความช่วยเหลือแล้วหรือไม่")
+                    if (body.latitude != null && body.longitude != null) append("\n\nพิกัด ${coordinates(body.latitude, body.longitude)}")
+                    else append("\n\nไม่มีพิกัดแนบ")
+                    body.capturedAt?.let { append("\nคลาดเคลื่อน ±${body.accuracy?.toInt()} เมตร • ${timeLabel(it)}") }
+                })
             }
-            HelpButton("รายละเอียด SOS จาก ${body.authorName}", buildString {
-                append("ข้อมูลล่าสุด ${timeLabel(message.updatedAt)}\n\nรับข้อมูลแล้ว แต่ยังไม่ยืนยันตัวตนผู้ส่ง")
-                if (status == SosStatus.UNCONFIRMED) append("\n\nไม่ได้เชื่อมต่อกับผู้ส่งโดยตรง • คำขอยังไม่ถูกปิด")
-                if (status == SosStatus.EXPIRED) append("\n\nเก็บไว้เป็นข้อมูลเดิม • ยังไม่ทราบว่าผู้ส่งได้รับความช่วยเหลือแล้วหรือไม่")
-                if (body.latitude != null && body.longitude != null) append("\n\nพิกัด ${coordinates(body.latitude, body.longitude)}")
-                body.capturedAt?.let { append("\nคลาดเคลื่อน ±${body.accuracy?.toInt()} เมตร • ${timeLabel(it)}") }
-            })
-        }
-        Text(body.text, style = MaterialTheme.typography.bodyLarge)
-        Text("อัปเดต ${timeLabel(message.updatedAt)} • ${if (body.latitude != null && body.longitude != null) "มีพิกัดแนบ" else "ไม่มีพิกัดแนบ"}",
-            style = MaterialTheme.typography.bodySmall, color = Muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onChat) {
-                Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp)); Text("แชตใกล้ตัว")
+            Text(body.text, style = MaterialTheme.typography.bodyLarge, color = Ink)
+            HorizontalDivider(color = Canvas)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Schedule, "อัปเดตล่าสุด", Modifier.size(15.dp), tint = Muted)
+                    Text(timeLabel(message.updatedAt), style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (body.latitude != null && body.longitude != null && body.capturedAt != null) {
+                        FilledTonalIconButton(onClick = {
+                            val point = LocationPoint(body.id, body.latitude, body.longitude, body.accuracy ?: 0f,
+                                body.capturedAt, body.revision, active = body.active)
+                            openLocationMap(context, "sos", body.id, body.originNodeId, point, body.authorName)
+                        }, modifier = Modifier.testTag("sos-map-${message.id}"),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Canvas, contentColor = Muted)) {
+                            Icon(Icons.Outlined.Map, "ดูพิกัด / นำทาง", Modifier.size(21.dp))
+                        }
+                    }
+                    FilledTonalIconButton(onClick = onChat, modifier = Modifier.testTag("sos-chat-${message.id}"),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = PinkSoft, contentColor = PinkInk)) {
+                        Icon(Icons.Outlined.ChatBubbleOutline, "แชตกับ ${body.authorName}", Modifier.size(21.dp))
+                    }
+                }
             }
-            if (body.latitude != null && body.longitude != null && body.capturedAt != null) TextButton(onClick = {
-                val point = LocationPoint(body.id, body.latitude, body.longitude, body.accuracy ?: 0f,
-                    body.capturedAt, body.revision, active = body.active)
-                openLocationMap(context, "sos", body.id, body.originNodeId, point, body.authorName)
-            }, modifier = Modifier.testTag("sos-map-${message.id}")) { Text("ดูพิกัด / นำทาง") }
         }
     }
 }

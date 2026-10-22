@@ -30,7 +30,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.sosapppro.data.freshGps
+import com.sosapppro.data.freshLocation
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.Locale
@@ -123,18 +123,15 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
     }
     fun location() = action {
         val manager = context.getSystemService(LocationManager::class.java)
-        @Suppress("MissingPermission")
-        val last = withContext(Dispatchers.IO) { manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time } }
-        val fresh = last?.takeIf { System.currentTimeMillis() - it.time in 0..300_000 }
-        val fix = if (fresh != null) com.sosapppro.data.Fix(fresh.latitude, fresh.longitude, fresh.accuracy, fresh.time)
-            else withTimeoutOrNull(15_000) { manager.freshGps() }
-        check(fix != null) { "ยังหาตำแหน่งล่าสุดไม่ได้ กรุณาเปิด GPS แล้วลองอีกครั้ง" }
+        check(androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) { "กรุณาเปิดตำแหน่งของเครื่องแล้วลองอีกครั้ง" }
+        val fix = withTimeoutOrNull(45_000) { manager.freshLocation() }
+        check(fix != null) { "ยังหาตำแหน่งไม่พบ ลองบริเวณโล่งหรือเปิด Wi-Fi แล้วกดใหม่" }
         check(text.length <= 1200) { "ลดข้อความเหลือไม่เกิน 1,200 ตัวอักษรก่อนแนบพิกัด" }
         locationDraft = LocationPoint(UUID.randomUUID().toString(), fix.latitude, fix.longitude, fix.accuracy, fix.capturedAt).encode()
     }
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) location()
-        else error = "กรุณาอนุญาตตำแหน่งแบบแม่นยำเพื่อส่งพิกัด GPS"
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) location()
+        else error = "กรุณาอนุญาตตำแหน่งเพื่อแนบพิกัด"
     }
     val contact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
@@ -222,7 +219,9 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                     DropdownMenuItem(text = { Text("แนบเอกสาร") }, enabled = canAttach, onClick = { menu = false; picker.launch(CHAT_MIME_TYPES.filter { !it.startsWith("image/") && !it.startsWith("video/") && !it.startsWith("audio/") }.toTypedArray()) })
                     DropdownMenuItem(text = { Text("ส่งตำแหน่งที่ตั้ง") }, onClick = {
                         menu = false
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) location()
+                        if (listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any {
+                            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                        }) location()
                         else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     })
                     DropdownMenuItem(text = { Text("แชร์ผู้ติดต่อ") }, onClick = {

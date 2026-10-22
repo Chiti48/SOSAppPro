@@ -103,12 +103,14 @@ class MainActivity : ComponentActivity() {
         if (results[Manifest.permission.POST_NOTIFICATIONS] == false)
             notice("ปิดการแจ้งเตือนอยู่ รับ SOS ในแอปได้ แต่จะไม่มีการเตือนนอกแอป เปิดได้ในการตั้งค่า")
         if (pendingSosLocation != null) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) readLocation()
+            if (hasLocationPermission()) readLocation()
             else { pendingSosLocation = null; notice("SOS บันทึกแล้ว แต่ยังไม่มีสิทธิ์อ่านพิกัด") }
         }
     }
-    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) readLocation() else {
+    private fun hasLocationPermission() = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        .any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        if (hasLocationPermission()) readLocation() else {
             pendingSosLocation = null
             notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
         }
@@ -192,8 +194,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun readLocation() {
         if (locating) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION); return
+        if (!hasLocationPermission()) {
+            locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return
         }
         locating = true
         val sosTarget = pendingSosLocation
@@ -201,22 +203,20 @@ class MainActivity : ComponentActivity() {
         locationJob = lifecycleScope.launch {
             try {
                 val manager = getSystemService(LocationManager::class.java)
-                val location = withContext(Dispatchers.IO) {
-                    manager.getProviders(true).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+                if (!androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+                    notice("ตำแหน่งของเครื่องปิดอยู่ กรุณาเปิดตำแหน่งแล้วลองอีกครั้ง")
+                    return@launch
                 }
-                val age = location?.let { System.currentTimeMillis() - it.time }
-                if (sosTarget == null && location != null && age != null && age in 0..300_000 && location.hasAccuracy()) {
-                    fix = Fix(location.latitude, location.longitude, location.accuracy, location.time)
-                    notice("ใช้พิกัดล่าสุด ความคลาดเคลื่อนประมาณ ${location.accuracy.toInt()} เมตร")
+                val requestedAt = if (sosTarget != null) System.currentTimeMillis() else 0L
+                val captured = withTimeoutOrNull(45_000) { manager.freshLocation(notBefore = requestedAt) }
+                if (captured != null) {
+                    fix = captured
+                    notice("ได้พิกัดแล้ว • คลาดเคลื่อน ±${captured.accuracy.toInt()} เมตร")
                 } else {
-                    notice("กำลังหาพิกัด GPS • ส่ง SOS โดยไม่รอพิกัดได้")
-                    val requestedAt = if (sosTarget != null) System.currentTimeMillis() else 0L
-                    fix = withTimeoutOrNull(15_000) { manager.freshGps(notBefore = requestedAt) }
-                        ?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..30_000 }
-                    notice(if (fix != null) "ได้พิกัด GPS แล้ว" else "ยังหา GPS ไม่พบ ส่งโดยไม่มีพิกัดได้ และแนบพิกัดภายหลัง")
+                    notice("ยังหาตำแหน่งไม่พบ ลองบริเวณโล่งหรือเปิด Wi-Fi แล้วกดใหม่ • ส่ง SOS โดยไม่มีพิกัดได้")
                 }
-                if (sosTarget != null && graph.session === sosTarget.first) fix?.let { captured ->
-                    withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, captured) }
+                if (sosTarget != null && graph.session === sosTarget.first) captured?.let { latest ->
+                    withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, latest) }
                     sosTarget.first.relay.requestSosFlush()
                     graph.scheduler.schedule()
                 }

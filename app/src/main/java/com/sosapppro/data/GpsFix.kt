@@ -6,26 +6,59 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
-/** Called only after location permission. GPS works without Wi-Fi/cellular, but may take time. */
+/** Ignore stale callbacks before completing the request, so a fresh update can still arrive. */
+internal fun Location.usableFix(notBefore: Long = 0L, maxAgeMillis: Long = 30_000L): Fix? {
+    val age = System.currentTimeMillis() - time
+    val elapsedAge = SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos
+    if (!hasAccuracy() || !accuracy.isFinite() || accuracy < 0 || time < notBefore ||
+        age !in 0..maxAgeMillis || elapsedRealtimeNanos <= 0 || elapsedAge !in 0..maxAgeMillis * 1_000_000 ||
+        !latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0) return null
+    return Fix(latitude, longitude, accuracy, time)
+}
+
+/** Foreground one-shot lookup. GPS remains available offline; network/fused can help indoors. */
 @SuppressLint("MissingPermission")
-suspend fun LocationManager.freshGps(notBefore: Long = 0L): Fix? = suspendCancellableCoroutine { continuation ->
-    val listener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            if (!location.hasAccuracy() || location.time < notBefore) return
-            removeUpdates(this)
-            if (continuation.isActive) continuation.resume(Fix(location.latitude, location.longitude, location.accuracy, location.time))
+suspend fun LocationManager.freshLocation(notBefore: Long = 0L): Fix? = withContext(Dispatchers.Main.immediate) {
+    val providers = getProviders(true).filter { it in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, "fused") }
+    val cached = providers.mapNotNull { provider ->
+        try { getLastKnownLocation(provider)?.usableFix(notBefore) }
+        catch (_: SecurityException) { null }
+        catch (_: IllegalArgumentException) { null }
+    }.maxByOrNull { it.capturedAt }
+    if (cached != null) return@withContext cached
+    var listener: LocationListener? = null
+    try {
+        suspendCancellableCoroutine<Fix?> { continuation ->
+            val activeProviders = providers.toMutableSet()
+            val callback = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    val fix = location.usableFix(notBefore) ?: return
+                    if (continuation.isActive) continuation.resume(fix)
+                }
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {
+                    activeProviders.remove(provider)
+                    if (activeProviders.isEmpty() && continuation.isActive) continuation.resume(null)
+                }
+                @Deprecated("Android legacy callback")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            }
+            listener = callback
+            for (provider in providers) {
+                try { requestLocationUpdates(provider, 1_000L, 0f, callback, Looper.getMainLooper()) }
+                catch (_: SecurityException) { activeProviders.remove(provider) }
+                catch (_: IllegalArgumentException) { activeProviders.remove(provider) }
+            }
+            if (activeProviders.isEmpty() && continuation.isActive) continuation.resume(null)
         }
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {
-            removeUpdates(this)
-            if (continuation.isActive) continuation.resume(null)
-        }
-        @Deprecated("Android legacy callback") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    } finally {
+        // Main-thread cleanup also runs on timeout/cancellation, after registration has finished.
+        listener?.let { removeUpdates(it) }
     }
-    continuation.invokeOnCancellation { removeUpdates(listener) }
-    if (!isProviderEnabled(LocationManager.GPS_PROVIDER)) continuation.resume(null)
-    else requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
 }
