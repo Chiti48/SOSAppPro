@@ -50,7 +50,7 @@ class PushReceiveWorker(context: Context, params: WorkerParameters) : CoroutineW
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("push_processing", "รับข้อมูลแจ้งเตือน", NotificationManager.IMPORTANCE_LOW))
         return ForegroundInfo(31, Notification.Builder(applicationContext, "push_processing")
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("กำลังรับข้อมูลแจ้งเตือน")
+            .setSmallIcon(com.sosapppro.R.drawable.ph_broadcast).setContentTitle("กำลังรับข้อมูลแจ้งเตือน")
             .setOnlyAlertOnce(true).build())
     }
 

@@ -1,5 +1,6 @@
 package com.sosapppro.chat
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -13,9 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -167,7 +165,9 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         decodeLocation(locationDraft)?.let { point ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("📍 พิกัดพร้อมส่ง • ±${point.accuracy.toInt()} ม.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Icon(PhosphorIcons.MapPin, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("พิกัดพร้อมส่ง • ±${point.accuracy.toInt()} ม.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { locationDraft = "" }) { Text("เอาพิกัดออก") }
             }
         }
@@ -182,7 +182,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                         Text("${attachmentSize(size)} · พร้อมส่ง", style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                IconButton(onClick = { attachments.discard(attachment); path = "" }, enabled = available) { Icon(Icons.Outlined.Close, "เอาไฟล์ออก") }
+                IconButton(onClick = { attachments.discard(attachment); path = "" }, enabled = available) { Icon(PhosphorIcons.X, "เอาไฟล์ออก") }
             }
         }
         if (recorder != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +196,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
             FilledIconButton(onClick = { action { send(decodeLocation(locationDraft)?.copy(caption = text)?.encode() ?: text, attachment); text = ""; path = ""; locationDraft = "" } },
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink),
                 enabled = available && (text.isNotBlank() || attachment != null || locationDraft.isNotBlank()), modifier = Modifier.testTag(sendTag)) {
-                Icon(Icons.AutoMirrored.Outlined.Send, "ส่งข้อความ")
+                Icon(PhosphorIcons.PaperPlaneTilt, "ส่งข้อความ")
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -205,16 +205,16 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                     val file = File(File(context.cacheDir, "chat_capture").apply { mkdirs() }, "photo-${UUID.randomUUID()}.jpg")
                     cameraPath = file.absolutePath; camera.launch(captureUri(file))
                 } catch (_: Exception) { error = "ไม่พบแอปกล้องที่ใช้งานได้" }
-            }, enabled = available && canAttach, modifier = Modifier.testTag("composer-camera")) { Icon(Icons.Outlined.PhotoCamera, "ถ่ายรูป") }
+            }, enabled = available && canAttach, modifier = Modifier.testTag("composer-camera")) { Icon(PhosphorIcons.Camera, "ถ่ายรูป") }
             IconButton(onClick = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                 else microphone.launch(Manifest.permission.RECORD_AUDIO)
-            }, enabled = available && canAttach, modifier = Modifier.testTag("composer-microphone")) { Icon(Icons.Outlined.Mic, "บันทึกเสียง") }
+            }, enabled = available && canAttach, modifier = Modifier.testTag("composer-microphone")) { Icon(PhosphorIcons.Microphone, "บันทึกเสียง") }
             IconButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = available && canAttach,
-                modifier = Modifier.testTag("composer-gallery")) { Icon(Icons.Outlined.PhotoLibrary, "คลังภาพและวิดีโอ") }
-            IconButton(onClick = { stickers = true }, enabled = available, modifier = Modifier.testTag("composer-stickers")) { Icon(Icons.Outlined.EmojiEmotions, "สติกเกอร์") }
+                modifier = Modifier.testTag("composer-gallery")) { Icon(PhosphorIcons.Images, "คลังภาพและวิดีโอ") }
+            IconButton(onClick = { stickers = true }, enabled = available, modifier = Modifier.testTag("composer-stickers")) { Icon(PhosphorIcons.Smiley, "สติกเกอร์") }
             Box {
-                IconButton(onClick = { menu = true }, enabled = available, modifier = Modifier.testTag("composer-more")) { Icon(Icons.Outlined.AddCircleOutline, "เพิ่มเติม") }
+                IconButton(onClick = { menu = true }, enabled = available, modifier = Modifier.testTag("composer-more")) { Icon(PhosphorIcons.PlusCircle, "เพิ่มเติม") }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("แนบเอกสาร") }, enabled = canAttach, onClick = { menu = false; picker.launch(CHAT_MIME_TYPES.filter { !it.startsWith("image/") && !it.startsWith("video/") && !it.startsWith("audio/") }.toTypedArray()) })
                     DropdownMenuItem(text = { Text("ส่งตำแหน่งที่ตั้ง") }, onClick = {

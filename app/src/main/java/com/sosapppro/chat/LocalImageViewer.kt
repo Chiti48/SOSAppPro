@@ -1,13 +1,12 @@
 package com.sosapppro.chat
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,7 +74,7 @@ internal fun readChatImage(file: File, maxSide: Int): ImageBitmap {
         Surface(Modifier.fillMaxSize().testTag("image-viewer"), color = Color.Black, contentColor = Color.White) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("image-viewer-close")) { Icon(Icons.Outlined.Close, "ปิดรูปภาพ") }
+                    IconButton(onClick = onClose, modifier = Modifier.testTag("image-viewer-close")) { Icon(PhosphorIcons.X, "ปิดรูปภาพ") }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { viewport = it }
                     .pointerInput(file.path) {
@@ -94,9 +93,9 @@ internal fun readChatImage(file: File, maxSide: Int): ImageBitmap {
                         } else CircularProgressIndicator(color = Color.White)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { scale = (scale / 1.5f).coerceAtLeast(1f); offset = Offset.Zero }) { Icon(Icons.Outlined.ZoomOut, "ย่อรูปภาพ") }
+                    IconButton(onClick = { scale = (scale / 1.5f).coerceAtLeast(1f); offset = Offset.Zero }) { Icon(PhosphorIcons.MagnifyingGlassMinus, "ย่อรูปภาพ") }
                     TextButton(onClick = { scale = 1f; offset = Offset.Zero }) { Text("${(scale * 100).toInt()}%", color = Color.White) }
-                    IconButton(onClick = { scale = (scale * 1.5f).coerceAtMost(5f) }) { Icon(Icons.Outlined.ZoomIn, "ขยายรูปภาพ") }
+                    IconButton(onClick = { scale = (scale * 1.5f).coerceAtMost(5f) }) { Icon(PhosphorIcons.MagnifyingGlassPlus, "ขยายรูปภาพ") }
                 }
             }
         }

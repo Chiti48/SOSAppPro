@@ -1,5 +1,6 @@
 package com.sosapppro.chat
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,10 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,7 +102,7 @@ import java.io.File
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             if (roomId != null) {
-                IconButton(onClick = { roomId = null; focus.clearFocus() }, enabled = !busy) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "กลับไปห้องแชต") }
+                IconButton(onClick = { roomId = null; focus.clearFocus() }, enabled = !busy) { Icon(PhosphorIcons.ArrowLeft, "กลับไปห้องแชต") }
                 ChatAvatar(room?.title.orEmpty(), small = true)
                 Spacer(Modifier.width(8.dp))
             }
@@ -115,9 +113,9 @@ import java.io.File
                     style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (roomId == null) HelpButton("การใช้งานแชต", "แชตใกล้ตัวใช้ได้ทันที เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อค้นหาและเชื่อมต่อ\n\nเข้าสู่ระบบที่หน้าโปรไฟล์เพื่อสร้างห้องหรือเข้าร่วมด้วยรหัส ห้องออนไลน์รองรับ 2 คน\n\nค้นหาชื่อห้องและข้อความที่เก็บในเครื่องได้จากช่องค้นหา")
-            if (roomId != null) IconButton(onClick = { showSearch = !showSearch; if (!showSearch) { search = ""; filter = "ทั้งหมด"; focus.clearFocus() } }, modifier = Modifier.testTag("chat-toggle-search")) { Icon(Icons.Outlined.Search, "ค้นหาและกรอง") }
-            if (roomId != null && room?.memberCount == 1) IconButton(onClick = { showInvite = true }, modifier = Modifier.testTag("chat-show-invite")) { Icon(Icons.Outlined.PersonAdd, "แสดงรหัสเชิญ") }
-            IconButton(onClick = { service.stop(); service.start() }, enabled = uid != null && !busy) { Icon(Icons.Outlined.Refresh, "รีเฟรช") }
+            if (roomId != null) IconButton(onClick = { showSearch = !showSearch; if (!showSearch) { search = ""; filter = "ทั้งหมด"; focus.clearFocus() } }, modifier = Modifier.testTag("chat-toggle-search")) { Icon(PhosphorIcons.MagnifyingGlass, "ค้นหาและกรอง") }
+            if (roomId != null && room?.memberCount == 1) IconButton(onClick = { showInvite = true }, modifier = Modifier.testTag("chat-show-invite")) { Icon(PhosphorIcons.UserPlus, "แสดงรหัสเชิญ") }
+            IconButton(onClick = { service.stop(); service.start() }, enabled = uid != null && !busy) { Icon(PhosphorIcons.ArrowClockwise, "รีเฟรช") }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (error.isNotEmpty()) Text(error, color = SosRed)
@@ -125,7 +123,7 @@ import java.io.File
         if (roomId == null || showSearch) {
         OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth().testTag("chat-search"), singleLine = true, shape = RoundedCornerShape(20.dp),
             placeholder = { Text(if (roomId == null) "ค้นหาห้องหรือข้อความในเครื่อง" else "ค้นหาข้อความ / ชื่อไฟล์ที่โหลดแล้ว") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) })
+            leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, null) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (if (roomId == null) listOf("ทั้งหมด", "ยังไม่อ่าน") else listOf("ทั้งหมด", "รูปภาพ", "ไฟล์", "รอส่ง")).forEach { item ->
                 FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item) })
@@ -135,7 +133,7 @@ import java.io.File
         if (roomId == null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { dialog = "สร้างห้อง"; input = "" }, colors = pinkButtonColors(), enabled = !busy && uid != null, modifier = Modifier.testTag("chat-create")) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("สร้างห้อง") }
+                    Icon(PhosphorIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("สร้างห้อง") }
                 OutlinedButton(onClick = { dialog = "เข้าร่วมด้วยรหัส"; input = "" }, enabled = !busy && uid != null, modifier = Modifier.testTag("chat-join")) { Text("เข้าร่วมด้วยรหัส") }
             }
             if (uid == null) Text("เข้าสู่ระบบที่โปรไฟล์เพื่อใช้ห้องออนไลน์", style = MaterialTheme.typography.bodySmall, color = Muted)

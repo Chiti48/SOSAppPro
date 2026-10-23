@@ -22,7 +22,7 @@ class RelayService : Service() {
         try {
             startForeground(10, Notification.Builder(this, "relay").setContentTitle("SOSAppPro • เปิดเครือข่ายใกล้ตัว")
                 .setContentText("ค้นหาและเชื่อมต่ออัตโนมัติ • พร้อมรับและส่งต่อ SOS")
-                .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(open).setOngoing(true)
+                .setSmallIcon(com.sosapppro.R.drawable.ph_broadcast).setContentIntent(open).setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "หยุด", stop).build()).build())
             scope.launch {
                 try {

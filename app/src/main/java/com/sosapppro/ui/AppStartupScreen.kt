@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -9,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,6 +54,8 @@ import kotlin.math.PI
             fill.animateTo(.78f, tween(1_800, easing = FastOutSlowInEasing))
         }
     }
+    val sosAccent = SosRed
+    val mutedColor = Muted
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(Modifier.fillMaxSize().background(com.sosapppro.ui.Canvas).safeDrawingPadding()) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
@@ -68,21 +69,21 @@ import kotlin.math.PI
         Box(Modifier.size(246.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val radius = size.minDimension / 2
-                drawCircle(Brush.radialGradient(listOf(SosRed.copy(alpha = .1f), Color.Transparent),
+                drawCircle(Brush.radialGradient(listOf(sosAccent.copy(alpha = .1f), Color.Transparent),
                     center = center, radius = radius), radius)
                 listOf(.82f, .94f).forEach { factor ->
-                    drawCircle(SosRed.copy(alpha = .08f), radius * factor, style = Stroke(1.dp.toPx()))
+                    drawCircle(sosAccent.copy(alpha = .08f), radius * factor, style = Stroke(1.dp.toPx()))
                 }
-                if (error == null) drawCircle(SosRed.copy(alpha = .17f * (1f - phase.value)),
+                if (error == null) drawCircle(sosAccent.copy(alpha = .17f * (1f - phase.value)),
                     radius * (.73f + .26f * phase.value), style = Stroke(1.5.dp.toPx()))
             }
-            Box(Modifier.size(176.dp).shadow(12.dp, CircleShape, ambientColor = SosRed.copy(alpha = .16f),
-                spotColor = SosRed.copy(alpha = .2f)).background(Color.White, CircleShape)
+            Box(Modifier.size(176.dp).shadow(12.dp, CircleShape, ambientColor = sosAccent.copy(alpha = .16f),
+                spotColor = sosAccent.copy(alpha = .2f)).background(Color.White, CircleShape)
                 .padding(7.dp).clip(CircleShape).background(SosIdleBrush)
                 .border(1.dp, Color.White.copy(alpha = .4f), CircleShape), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.matchParentSize()) { drawSosWater(fill.value, phase.value * 2f * PI.toFloat()) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.WifiTethering, null, Modifier.size(25.dp), tint = Color.White)
+                    Icon(PhosphorIcons.Broadcast, null, Modifier.size(25.dp), tint = Color.White)
                     Text("SOS", color = Color.White, fontWeight = FontWeight.Bold,
                         fontSize = (48f / fontScale).sp, lineHeight = (57f / fontScale).sp)
                 }
@@ -98,7 +99,7 @@ import kotlin.math.PI
         if (error != null) {
             Spacer(Modifier.height(20.dp))
             Button(onClick = onRetry, shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SosRed),
+                colors = ButtonDefaults.buttonColors(containerColor = sosAccent),
                 modifier = Modifier.heightIn(min = 50.dp).testTag("startup-retry")) { Text("ลองเปิดอีกครั้ง") }
         }
     }

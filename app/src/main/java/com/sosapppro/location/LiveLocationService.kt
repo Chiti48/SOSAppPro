@@ -39,7 +39,7 @@ class LiveLocationService : Service() {
             manager.createNotificationChannel(NotificationChannel("live_location", "แชร์ตำแหน่งสด", NotificationManager.IMPORTANCE_LOW))
             val stop = PendingIntent.getService(this, 30, Intent(this, LiveLocationService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
             val open = PendingIntent.getActivity(this, 31, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            val notification = Notification.Builder(this, "live_location").setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            val notification = Notification.Builder(this, "live_location").setSmallIcon(com.sosapppro.R.drawable.ph_map_pin)
                 .setContentTitle("SOSAppPro • กำลังแชร์ตำแหน่งสด")
                 .setContentText("อัปเดตต่อเมื่อดับจอ • แตะหยุดเพื่อยุติการแชร์")
                 .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "หยุดแชร์", stop).build()).build()

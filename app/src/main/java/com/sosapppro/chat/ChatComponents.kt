@@ -1,5 +1,6 @@
 package com.sosapppro.chat
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,8 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,7 +41,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
 @Composable internal fun NearbyBanner(running: Boolean, connected: Int, startNetwork: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.WifiTethering, null, tint = PinkInk)
+            Icon(PhosphorIcons.Broadcast, null, tint = PinkInk)
             Column(Modifier.weight(1f)) {
                 Text(if (running) "ใกล้ตัว • เชื่อมต่อ $connected เครื่อง" else "แชตใกล้ตัว", style = MaterialTheme.typography.titleSmall, color = Ink)
                 if (!running) Text("ใช้ได้แม้ไม่มีอินเทอร์เน็ต", style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -65,7 +64,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
     Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(64.dp).background(PinkSoft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Forum, null, tint = PinkInk, modifier = Modifier.size(30.dp))
+            Icon(PhosphorIcons.ChatsCircle, null, tint = PinkInk, modifier = Modifier.size(30.dp))
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
         Text(description, style = MaterialTheme.typography.bodyMedium, color = Muted,
@@ -91,7 +90,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                     color = if (unread > 0) PinkInk else Muted, style = MaterialTheme.typography.labelSmall)
                 if (unread > 0) Badge(containerColor = BrandPink, contentColor = OnPink) {
                     Text(if (unread > 99) "99+" else "$unread", Modifier.padding(horizontal = 3.dp))
-                } else Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
+                } else Icon(PhosphorIcons.CaretRight, null, tint = Muted, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -105,7 +104,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!mine) Text(message.senderName, Modifier.padding(start = 12.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
         Surface(Modifier.widthIn(max = 300.dp).padding(start = if (mine) 24.dp else 0.dp, end = if (mine) 0.dp else 24.dp),
-            color = if (mine) BrandPink else Color.White,
+            color = if (mine) BrandPink else MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (message.mime.startsWith("image/")) ChatImagePreview(message, service, enabled, onOpen)
@@ -117,7 +116,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                     color = if (mine) PinkSoft else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(if (message.mime.startsWith("image/")) Icons.Outlined.Image else Icons.Outlined.Description, null, tint = foreground)
+                        Icon(if (message.mime.startsWith("image/")) PhosphorIcons.Image else PhosphorIcons.FileText, null, tint = foreground)
                         Column(Modifier.weight(1f)) {
                             Text(message.fileName, color = foreground, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                             Text("${attachmentSize(message.bytes)} · แตะเพื่อเปิด", color = secondary, style = MaterialTheme.typography.labelSmall)
@@ -127,7 +126,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(chatTime(message.createdAt), color = secondary, style = MaterialTheme.typography.labelSmall)
                     if (mine) {
-                        Icon(when (message.state) { "SYNCED" -> Icons.Outlined.CloudDone; "FAILED" -> Icons.Outlined.ErrorOutline; else -> Icons.Outlined.Schedule },
+                        Icon(when (message.state) { "SYNCED" -> PhosphorIcons.CloudCheck; "FAILED" -> PhosphorIcons.WarningCircle; else -> PhosphorIcons.Clock },
                             null, tint = secondary, modifier = Modifier.size(14.dp))
                         Text(when (message.state) { "SYNCED" -> "Cloud เก็บแล้ว"; "FAILED" -> "ส่งไม่สำเร็จ"; else -> "รอส่ง" },
                             color = secondary, style = MaterialTheme.typography.labelSmall)

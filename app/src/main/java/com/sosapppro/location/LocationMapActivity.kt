@@ -1,5 +1,6 @@
 package com.sosapppro.location
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.*
@@ -117,7 +118,7 @@ class LocationMapActivity : ComponentActivity() {
                 mapNotice = "เปิดแผนที่ไม่ได้: ${e.message.orEmpty().take(160)}"
             } finally { busy = false }
         }
-        setContent { SosTheme { MapScreen() } }
+        setContent { val themeMode by graph.preferences.themeMode.collectAsState(); SosTheme(mode = themeMode) { MapScreen() } }
     }
     override fun onStart() {
         super.onStart()
@@ -187,7 +188,7 @@ class LocationMapActivity : ComponentActivity() {
         }
         Surface { Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { finish() }) { Text("‹ กลับ") }
+                TextButton(onClick = { finish() }) { Icon(PhosphorIcons.ArrowLeft, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("กลับ") }
                 TextButton(onClick = { renderer?.center() }, enabled = mapReady) { Text("ดูทั้งสองจุด") }
             }
             Text(intent.getStringExtra("title").orEmpty(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)

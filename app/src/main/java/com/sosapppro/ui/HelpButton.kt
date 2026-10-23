@@ -1,10 +1,9 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,7 +12,7 @@ import androidx.compose.ui.Modifier
 @Composable fun HelpButton(title: String, explanation: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = modifier) {
-        Icon(Icons.Outlined.Info, contentDescription = "ข้อมูลเพิ่มเติม: $title",
+        Icon(PhosphorIcons.Info, contentDescription = "ข้อมูลเพิ่มเติม: $title",
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open) AlertDialog(onDismissRequest = { open = false },

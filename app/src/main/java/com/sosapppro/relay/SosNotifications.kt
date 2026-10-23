@@ -36,7 +36,7 @@ class SosNotifications(private val context: Context, private val sessionId: Stri
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setSmallIcon(com.sosapppro.R.drawable.ph_siren)
             .setContentTitle(if (previous == null) "SOS • ${current.authorName} ขอความช่วยเหลือ" else "SOS • ${current.authorName} อัปเดตคำขอ")
             .setContentText(current.text).setStyle(Notification.BigTextStyle().bigText(current.text))
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PRIVATE)

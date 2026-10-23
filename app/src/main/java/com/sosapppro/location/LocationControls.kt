@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -67,7 +69,10 @@ import java.util.Locale
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(point) { while (isActive) { delay(5000); now = System.currentTimeMillis() } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("location-card")) {
-        Text("📍 ${if (point.live) "แชร์ตำแหน่งสด" else "ตำแหน่งที่แชร์"}", color = color, style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(PhosphorIcons.MapPin, null, Modifier.size(20.dp), tint = color)
+            Text(if (point.live) "แชร์ตำแหน่งสด" else "ตำแหน่งที่แชร์", color = color, style = MaterialTheme.typography.titleMedium)
+        }
         if (point.caption.isNotBlank()) Text(point.caption, color = color)
         Text(locationStatus(point, now), color = color, style = MaterialTheme.typography.bodySmall)
         Text(String.format(Locale.US, "%.6f, %.6f", point.latitude, point.longitude), color = color, style = MaterialTheme.typography.labelSmall)

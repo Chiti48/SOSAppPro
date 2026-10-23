@@ -1,5 +1,6 @@
 package com.sosapppro.chat
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -10,8 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +44,7 @@ import java.io.File
     LaunchedEffect(peer, messages.size, viewport) { if (messages.isNotEmpty()) scroll.requestScrollToItem(messages.lastIndex) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = back) { Text("‹ กลับ") }
+            TextButton(onClick = back) { Icon(PhosphorIcons.ArrowLeft, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("กลับ") }
             ChatAvatar(name, small = true, connectionColor = if (connected) PinkInk else Muted)
             Text(name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
@@ -88,7 +87,7 @@ import java.io.File
         }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start) {
-        Surface(Modifier.widthIn(max = 300.dp), color = if (message.mine) BrandPink else Color.White, shape = RoundedCornerShape(18.dp)) {
+        Surface(Modifier.widthIn(max = 300.dp), color = if (message.mine) BrandPink else MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val foreground = if (message.mine) OnPink else MaterialTheme.colorScheme.onSurface
                 val point = decodeLocation(message.text) ?: legacyLocation(message.text, message.id, message.createdAt)
@@ -109,7 +108,7 @@ import java.io.File
                         val progress = if (media.bytes > 0) (received.toFloat() / media.bytes).coerceIn(0f, 1f) else 0f
                         Surface(color = PinkSoft, shape = RoundedCornerShape(12.dp)) {
                             Column(Modifier.widthIn(max = 240.dp).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(if (media.mime.startsWith("image/")) Icons.Outlined.Image else Icons.Outlined.Description,
+                                Icon(if (media.mime.startsWith("image/")) PhosphorIcons.Image else PhosphorIcons.FileText,
                                     null, tint = PinkInk, modifier = Modifier.size(38.dp))
                                 Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
                                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = PinkInk)
@@ -140,11 +139,11 @@ import java.io.File
                     Text(chatTime(message.createdAt), style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
                     if (message.mine) {
-                        Icon(if (message.delivered) Icons.Outlined.Done else Icons.Outlined.Schedule,
+                        Icon(if (message.delivered) PhosphorIcons.Check else PhosphorIcons.Clock,
                             delivery, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                     }
-                    Icon(if (message.cloudSynced) Icons.Outlined.CloudDone else if (message.cloudError.isNotEmpty()) Icons.Outlined.ErrorOutline else Icons.Outlined.CloudUpload,
+                    Icon(if (message.cloudSynced) PhosphorIcons.CloudCheck else if (message.cloudError.isNotEmpty()) PhosphorIcons.WarningCircle else PhosphorIcons.CloudArrowUp,
                         backup, Modifier.size(18.dp))
                 }
                 if (message.cloudError.isNotEmpty()) Text("สำรองไม่สำเร็จ • แตะสถานะเพื่อดูรายละเอียด", color = foreground, style = MaterialTheme.typography.labelSmall)

@@ -47,7 +47,7 @@ class ChatNotifications(private val context: Context, private val sessionId: Str
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setSmallIcon(com.sosapppro.R.drawable.ph_chat_circle)
             .setContentTitle("${sender.ifBlank { "ผู้ใช้" }} • ${if (kind == "nearby") "แชตใกล้ตัว" else "แชตออนไลน์"}")
             .setContentText(preview).setStyle(Notification.BigTextStyle().bigText(preview))
             .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE)

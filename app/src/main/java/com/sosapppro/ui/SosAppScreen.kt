@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,8 +15,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -127,9 +126,11 @@ data class SosActions(
     var deletionPassword by remember { mutableStateOf("") }
     val active = messages.firstOrNull { it.mine && it.active && !it.deleted }
     var draft by rememberSaveable(active?.id) { mutableStateOf(active?.signed()?.body?.text.orEmpty()) }
-    val tabs = listOf("ภาพรวม" to Icons.Outlined.Home, "SOS" to Icons.Outlined.WarningAmber,
-        "คิวซิงก์" to Icons.Outlined.CloudUpload, "โปรไฟล์" to Icons.Outlined.PersonOutline,
-        "แชต" to Icons.Outlined.ChatBubbleOutline)
+    val tabs = listOf("ภาพรวม" to PhosphorIcons.House, "SOS" to PhosphorIcons.Warning,
+        "คิวซิงก์" to PhosphorIcons.CloudArrowUp, "โปรไฟล์" to PhosphorIcons.User,
+        "แชต" to PhosphorIcons.ChatCircle)
+    val selectedIcons = listOf(PhosphorIcons.HouseFill, PhosphorIcons.WarningFill,
+        PhosphorIcons.CloudArrowUpFill, PhosphorIcons.UserFill, PhosphorIcons.ChatCircleFill)
     // Stable destinations are also used by notifications and saved state.
     val tabOrder = listOf(0, 4, 1, 2, 3)
     val context = LocalContext.current
@@ -159,10 +160,11 @@ data class SosActions(
                 (tab != 4 || settingsOpen || !chatConversationOpen),
                 enter = expandVertically(tween(180)) + fadeIn(tween(180)),
                 exit = shrinkVertically(tween(160)) + fadeOut(tween(120))) {
-            Surface(color = Color.White, shadowElevation = 0.dp) {
-                NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 0.dp) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     tabOrder.forEach { index ->
-                        val (label, icon) = tabs[index]
+                        val (label, regularIcon) = tabs[index]
+                        val icon = if (!settingsOpen && tab == index) selectedIcons[index] else regularIcon
                         val iconScale by animateFloatAsState(if (!settingsOpen && tab == index) 1.1f else 1f,
                             tween(220), label = "tab-icon-$index")
                         NavigationBarItem(
@@ -170,10 +172,10 @@ data class SosActions(
                             onClick = { selectTab(index) },
                             icon = { BadgedBox(badge = {
                                 val count = if (index == 4) unreadChats else if (index == 2) pendingSync else 0
-                                if (count > 0) Badge(containerColor = if (index == 2) WarningOrange else SosRed,
-                                    contentColor = if (index == 2) Ink else Color.White) { Text(if (count > 99) "99+" else "$count") }
+                                if (count > 0) Badge(containerColor = if (index == 2) WarningOrange else SosAction,
+                                    contentColor = if (index == 2) Color(0xFF142D40) else Color.White) { Text(if (count > 99) "99+" else "$count") }
                             }) {
-                                if (index == 1) Surface(shape = CircleShape, color = SosRed, shadowElevation = 2.dp) {
+                                if (index == 1) Surface(shape = CircleShape, color = SosAction, shadowElevation = 2.dp) {
                                     Icon(icon, null, Modifier.padding(13.dp).size(28.dp), tint = Color.White)
                                 } else Icon(icon, null, Modifier.size(25.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                             } }, label = { Text(label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
@@ -235,9 +237,9 @@ data class SosActions(
                     if (page == 2) HelpButton("การส่งและซิงก์ข้อมูล",
                         "ข้อมูลอยู่ในเครื่อง และรอส่งต่อเมื่อเชื่อมต่อได้\n\nNearby ส่งต่อให้อุปกรณ์ใกล้ตัวโดยไม่ใช้อินเทอร์เน็ต ส่วน Cloud สำรองข้อมูลโดยใช้อินเทอร์เน็ตและบัญชี\n\nสถานะการส่งข้อมูล ไม่ได้ยืนยันว่ามีเจ้าหน้าที่อ่านหรือกำลังเดินทางมาช่วย")
                     IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
-                        Icon(Icons.Outlined.Settings, "ตั้งค่าแอป")
+                        Icon(PhosphorIcons.GearSix, "ตั้งค่าแอป")
                     }
-                    if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", Icons.Outlined.Science, Amber, AmberSoft)
+                    if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", PhosphorIcons.Flask, Amber, AmberSoft)
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = PinkInk)
                 when (page) {
@@ -250,19 +252,19 @@ data class SosActions(
                             actions.relay,
                             openRescue = { focusManager.clearFocus(); rescueOpen = true })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Metric(Modifier.weight(1f), "อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }}", Icons.Outlined.PhonelinkRing)
-                            Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", Icons.Outlined.CloudUpload, if (pendingSync > 0) Amber else SafeGreen)
+                            Metric(Modifier.weight(1f), "อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }}", PhosphorIcons.DeviceMobile)
+                            Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", PhosphorIcons.CloudArrowUp, if (pendingSync > 0) Amber else SafeGreen)
                         }
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.isCurrentRequest(currentTime)) &&
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
                         SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             OutlinedTextField(sosSearch, { sosSearch = it }, placeholder = { Text("ค้นหา SOS / ชื่อผู้ส่ง") },
-                                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, null) },
                                 shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
                             FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
                         }
-                        if (received.isEmpty()) EmptyCard(Icons.Outlined.Inbox, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
+                        if (received.isEmpty()) EmptyCard(PhosphorIcons.Tray, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         received.forEach { message ->
                             key(message.id) {
@@ -284,12 +286,12 @@ data class SosActions(
                         SectionTitle("อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }} เชื่อมต่อ")
                         if (relayStatus.isNotBlank()) Text(relayStatus, color = Muted,
                             style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("relay-status"))
-                        if (peers.isEmpty()) EmptyCard(Icons.Outlined.Devices, "ยังไม่มีอุปกรณ์เชื่อมต่อ",
+                        if (peers.isEmpty()) EmptyCard(PhosphorIcons.Devices, "ยังไม่มีอุปกรณ์เชื่อมต่อ",
                             if (running) "เปิดเครือข่ายใกล้ตัวบนอีกเครื่อง ระบบจะค้นหาและเชื่อมต่อให้อัตโนมัติ" else "เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อเริ่มเชื่อมต่อ")
                         peers.forEach { peer -> Panel {
                             Text(peer.name, style = MaterialTheme.typography.titleMedium)
-                            if (peer.connected) StatusPill("เชื่อมต่อแล้ว", Icons.Outlined.CheckCircle, PinkInk, PinkSoft)
-                            else StatusPill("กำลังเชื่อมต่ออัตโนมัติ", Icons.Outlined.Sync, Amber, AmberSoft)
+                            if (peer.connected) StatusPill("เชื่อมต่อแล้ว", PhosphorIcons.CheckCircle, PinkInk, PinkSoft)
+                            else StatusPill("กำลังเชื่อมต่ออัตโนมัติ", PhosphorIcons.ArrowsClockwise, Amber, AmberSoft)
                         } }
                         val rescuers = nearbyNodes.filter { node -> node.available && messages.none { it.originNodeId == node.nodeId && it.active && !it.deleted && it.expiresAt > currentTime } }
                         SectionTitle("ผู้ช่วยเหลือใกล้ตัว", "${rescuers.count { it.expiresAt > currentTime }} สถานะล่าสุด")
@@ -297,14 +299,14 @@ data class SosActions(
                             Text(node.name, style = MaterialTheme.typography.titleMedium)
                             val fresh = node.expiresAt > currentTime
                             StatusPill(if (fresh) "พร้อมช่วยเหลือ • ประกาศตนเอง" else "สถานะเก่า • ยังไม่ทราบว่าพร้อมช่วยเหลือหรือไม่",
-                                Icons.Outlined.HealthAndSafety, if (fresh) SafeGreen else Muted,
+                                PhosphorIcons.ShieldPlus, if (fresh) SafeGreen else Muted,
                                 if (fresh) GreenSoft else Canvas)
                             Text("อัปเดต ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(node.issuedAt))}", color = Muted)
                             TextButton(onClick = { actions.openRescuer(node.nodeId) }, modifier = Modifier.testTag("rescuer-chat-${node.nodeId}")) { Text("แชตกับผู้ช่วยเหลือ") }
                         } }
                     }
                     1 -> {
-                        if (active != null) StatusPill("คุณมี SOS ที่เปิดอยู่", Icons.Outlined.WarningAmber, SosRed, RedSoft)
+                        if (active != null) StatusPill("คุณมี SOS ที่เปิดอยู่", PhosphorIcons.Warning, SosRed, RedSoft)
                         Panel {
                             Text("เลือกประเภท", style = MaterialTheme.typography.titleMedium)
                             // Suggestions fill the draft; they never send a request by themselves.
@@ -322,7 +324,7 @@ data class SosActions(
                             val capturedAt = latestFix?.capturedAt ?: body?.capturedAt
                             val freshFix = capturedAt != null && maxOf(currentTime, System.currentTimeMillis()) - capturedAt in 0..30_000
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                                IconTile(Icons.Outlined.LocationOn, if (freshFix) SafeGreen else Amber, if (freshFix) GreenSoft else AmberSoft)
+                                IconTile(PhosphorIcons.MapPin, if (freshFix) SafeGreen else Amber, if (freshFix) GreenSoft else AmberSoft)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(if (locating) "กำลังหาพิกัด…" else if (freshFix) "แนบพิกัดล่าสุดแล้ว" else if (lat != null) "พิกัดเก่า • กดเพื่ออัปเดต" else "ยังไม่มีพิกัด", style = MaterialTheme.typography.titleMedium)
                                     if (lat != null && lon != null) {
@@ -334,11 +336,11 @@ data class SosActions(
                             OutlinedButton(onClick = actions.location, enabled = !locating && !busy,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp)) {
                                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                else Icon(Icons.Outlined.MyLocation, null, Modifier.size(20.dp))
+                                else Icon(PhosphorIcons.Crosshair, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp)); Text(if (locating) "กำลังหาพิกัด…" else "ใช้พิกัดล่าสุด")
                             }
                             if (draft.isBlank()) Text("เลือกประเภทหรือพิมพ์รายละเอียดเพื่อส่ง SOS", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            PrimaryAction(if (active == null) "กระจายสัญญาณ SOS" else "บันทึกการแก้ไข", Icons.Outlined.WarningAmber,
+                            PrimaryAction(if (active == null) "กระจายสัญญาณ SOS" else "บันทึกการแก้ไข", PhosphorIcons.Warning,
                                 enabled = !busy && draft.isNotBlank(), danger = true, modifier = Modifier.testTag("save-sos")) {
                                 focusManager.clearFocus()
                                 actions.saveSos(draft)
@@ -359,7 +361,7 @@ data class SosActions(
                             }
                         }
                         SectionTitle("คำขอของคุณ", "${mine.size} รายการ")
-                        if (mine.isEmpty()) EmptyCard(Icons.Outlined.History, if (showClosed) "ยังไม่มีประวัติที่ปิดแล้ว" else "ยังไม่มีคำขอ SOS", "คำขอและสถานะการส่งของคุณจะแสดงที่นี่")
+                        if (mine.isEmpty()) EmptyCard(PhosphorIcons.ClockCounterClockwise, if (showClosed) "ยังไม่มีประวัติที่ปิดแล้ว" else "ยังไม่มีคำขอ SOS", "คำขอและสถานะการส่งของคุณจะแสดงที่นี่")
                         if (active != null && !showClosed) Panel { LiveShareControl("sos", active.id) }
                         mine.forEach { message -> SosCard(message, currentTime, onHide = if (message.active) null else ({
                             confirmation = "ซ่อนประวัตินี้? ระบบยังเก็บข้อมูลยกเลิกเพื่อป้องกัน SOS เก่ากลับมาอีกครั้ง" to { actions.hideSos(message.id) }
@@ -368,15 +370,15 @@ data class SosActions(
                     2 -> {
                         Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(if (pendingSync == 0) Icons.Outlined.CloudDone else Icons.Outlined.CloudUpload,
+                                IconTile(if (pendingSync == 0) PhosphorIcons.CloudCheck else PhosphorIcons.CloudArrowUp,
                                     if (pendingSync == 0) SafeGreen else Amber, if (pendingSync == 0) GreenSoft else AmberSoft, 52)
                                 Column(Modifier.weight(1f)) {
                                     Text(if (pendingSync == 0) "ไม่มีข้อมูลค้างส่ง" else "รอซิงก์ $pendingSync รายการ", style = MaterialTheme.typography.headlineSmall)
                                     Text(if (signedIn) "ผูกบัญชีแล้ว • ส่งเมื่อเข้าถึง Cloud ได้" else "ยังไม่ได้ผูกบัญชี Cloud", color = Muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", Icons.Outlined.PersonOutline) { profilePage = ProfilePage.ACCOUNT; tab = 3 }
-                            else PrimaryAction("ลองซิงก์อีกครั้ง", Icons.Outlined.Refresh, enabled = !busy && pendingSync > 0, onClick = actions.retry)
+                            if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", PhosphorIcons.User) { profilePage = ProfilePage.ACCOUNT; tab = 3 }
+                            else PrimaryAction("ลองซิงก์อีกครั้ง", PhosphorIcons.ArrowClockwise, enabled = !busy && pendingSync > 0, onClick = actions.retry)
                         }
                         SectionTitle("รายการรอส่ง", "$pendingSync รายการ")
                         if (pendingBackups > 0) Panel {
@@ -385,7 +387,7 @@ data class SosActions(
                         }
                         outbox.forEach { item -> Panel {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(if (item.type == "USER") Icons.Outlined.PersonOutline else Icons.Outlined.WarningAmber,
+                                IconTile(if (item.type == "USER") PhosphorIcons.User else PhosphorIcons.Warning,
                                     if (item.state == "BLOCKED") SosRed else Amber, if (item.state == "BLOCKED") RedSoft else AmberSoft)
                                 Column(Modifier.weight(1f)) {
                                     val queued = messages.firstOrNull { it.id == item.entityId }
@@ -402,7 +404,7 @@ data class SosActions(
                             }
                             item.errorCode?.let { Text(errorLabel(it), color = SosRed, style = MaterialTheme.typography.bodyMedium) }
                         } }
-                        if (pendingSync == 0) EmptyCard(Icons.Outlined.TaskAlt, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
+                        if (pendingSync == 0) EmptyCard(PhosphorIcons.CheckCircle, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
                     }
 
                 }
@@ -412,7 +414,7 @@ data class SosActions(
         }
     }
     confirmation?.let { (message, confirm) ->
-        AlertDialog(onDismissRequest = { confirmation = null }, icon = { Icon(Icons.Outlined.Info, null) },
+        AlertDialog(onDismissRequest = { confirmation = null }, icon = { Icon(PhosphorIcons.Info, null) },
             title = { Text("ยืนยันรายการ") }, text = { Text(message) },
             confirmButton = { TextButton(enabled = !busy, onClick = { confirmation = null; confirm() }, modifier = Modifier.testTag("confirm-action")) { Text("ยืนยัน") } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text("กลับ") } })
@@ -420,7 +422,7 @@ data class SosActions(
     if (deletingAccount && signedIn) {
         fun dismissDeletion() { deletingAccount = false; deletionPassword = "" }
         AlertDialog(onDismissRequest = { dismissDeletion() },
-            icon = { Icon(Icons.Outlined.DeleteForever, null, tint = SosRed) },
+            icon = { Icon(PhosphorIcons.Trash, null, tint = SosRed) },
             title = { Text("ลบบัญชีถาวร?") },
             text = { Column(Modifier.verticalScroll(remember { ScrollState(0) }), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(accountLabel.ifBlank { "บัญชีที่ลงชื่อเข้าใช้อยู่" })
@@ -443,7 +445,7 @@ data class SosActions(
 
 @Composable internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
@@ -451,7 +453,7 @@ data class SosActions(
 @Composable internal fun PrimaryAction(label: String, icon: ImageVector, enabled: Boolean = true, danger: Boolean = false,
     modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (danger) SosRed else BrandPink,
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) SosAction else BrandPink,
             contentColor = if (danger) Color.White else OnPink), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
         Icon(icon, null, Modifier.size(21.dp)); Spacer(Modifier.width(10.dp)); Text(label)
     }
@@ -514,21 +516,21 @@ data class SosActions(
         SosStatus.EXPIRED -> "ข้อมูลหมดอายุ"
         SosStatus.CLOSED -> "ปิดคำขอแล้ว"
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Color.White,
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, Line)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile(Icons.Outlined.PersonOutline, PinkInk, PinkSoft, size = 42)
+                IconTile(PhosphorIcons.User, PinkInk, PinkSoft, size = 42)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(body.authorName, style = MaterialTheme.typography.titleMedium)
                     Surface(color = statusBackground, shape = RoundedCornerShape(8.dp)) {
                         Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(when (status) {
-                                SosStatus.ACTIVE -> Icons.Outlined.WarningAmber
-                                SosStatus.UNCONFIRMED -> Icons.Outlined.WifiOff
-                                SosStatus.EXPIRED -> Icons.Outlined.Schedule
-                                SosStatus.CLOSED -> Icons.Outlined.CheckCircle
+                                SosStatus.ACTIVE -> PhosphorIcons.Warning
+                                SosStatus.UNCONFIRMED -> PhosphorIcons.WifiSlash
+                                SosStatus.EXPIRED -> PhosphorIcons.Clock
+                                SosStatus.CLOSED -> PhosphorIcons.CheckCircle
                             }, null, Modifier.size(14.dp), tint = accent)
                             Text(label, style = MaterialTheme.typography.labelSmall, color = accent)
                         }
@@ -549,7 +551,7 @@ data class SosActions(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Schedule, "อัปเดตล่าสุด", Modifier.size(15.dp), tint = Muted)
+                    Icon(PhosphorIcons.Clock, "อัปเดตล่าสุด", Modifier.size(15.dp), tint = Muted)
                     Text(timeLabel(message.updatedAt), style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -560,12 +562,12 @@ data class SosActions(
                             openLocationMap(context, "sos", body.id, body.originNodeId, point, body.authorName)
                         }, modifier = Modifier.testTag("sos-map-${message.id}"),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Canvas, contentColor = Muted)) {
-                            Icon(Icons.Outlined.Map, "ดูพิกัด / นำทาง", Modifier.size(21.dp))
+                            Icon(PhosphorIcons.MapTrifold, "ดูพิกัด / นำทาง", Modifier.size(21.dp))
                         }
                     }
                     FilledTonalIconButton(onClick = onChat, modifier = Modifier.testTag("sos-chat-${message.id}"),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = PinkSoft, contentColor = PinkInk)) {
-                        Icon(Icons.Outlined.ChatBubbleOutline, "แชตกับ ${body.authorName}", Modifier.size(21.dp))
+                        Icon(PhosphorIcons.ChatCircle, "แชตกับ ${body.authorName}", Modifier.size(21.dp))
                     }
                 }
             }
@@ -592,10 +594,10 @@ data class SosActions(
     Panel(cardModifier.then(if (onChat != null) Modifier.testTag("sos-chat-${message.id}").clickable(onClickLabel = "แชตส่วนตัวกับผู้ส่ง SOS", onClick = onChat) else Modifier)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(when (status) {
-                SosStatus.ACTIVE -> Icons.Outlined.WarningAmber
-                SosStatus.UNCONFIRMED -> Icons.Outlined.WifiOff
-                SosStatus.EXPIRED -> Icons.Outlined.Schedule
-                SosStatus.CLOSED -> Icons.Outlined.Cancel
+                SosStatus.ACTIVE -> PhosphorIcons.Warning
+                SosStatus.UNCONFIRMED -> PhosphorIcons.WifiSlash
+                SosStatus.EXPIRED -> PhosphorIcons.Clock
+                SosStatus.CLOSED -> PhosphorIcons.XCircle
             }, accent, if (status == SosStatus.ACTIVE) RedSoft else Canvas)
             Column(Modifier.weight(1f)) {
                 Text(body.authorName, style = MaterialTheme.typography.titleMedium)
@@ -614,7 +616,7 @@ data class SosActions(
                 style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Outlined.LocationOn, null, Modifier.size(18.dp), tint = Muted)
+            Icon(PhosphorIcons.MapPin, null, Modifier.size(18.dp), tint = Muted)
             Column(Modifier.weight(1f)) {
                 Text(if (body.latitude != null && body.longitude != null) coordinates(body.latitude, body.longitude) else "ไม่มีพิกัดแนบ", style = MaterialTheme.typography.bodySmall, color = Muted)
                 body.capturedAt?.let { Text("±${body.accuracy?.toInt()} เมตร • ${timeLabel(it)}", style = MaterialTheme.typography.bodySmall, color = Muted) }
@@ -622,7 +624,7 @@ data class SosActions(
         }
         HorizontalDivider(color = Line)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        onChat?.let { Button(onClick = it, colors = pinkButtonColors()) { Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("แชตใกล้ตัว") } }
+        onChat?.let { Button(onClick = it, colors = pinkButtonColors()) { Icon(PhosphorIcons.ChatCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("แชตใกล้ตัว") } }
         if (body.latitude != null && body.longitude != null && body.capturedAt != null) {
             OutlinedButton(onClick = {
                 val point = LocationPoint(body.id, body.latitude, body.longitude, body.accuracy ?: 0f, body.capturedAt,
@@ -631,13 +633,13 @@ data class SosActions(
             }, modifier = Modifier.testTag("sos-map-${message.id}")) { Text("ดูพิกัด / นำทาง") }
         }
         }
-        if (!message.mine) StatusPill("รับข้อมูลแล้ว • ยังไม่ยืนยันตัวตนผู้ส่ง", Icons.Outlined.Devices, Muted, Canvas)
+        if (!message.mine) StatusPill("รับข้อมูลแล้ว • ยังไม่ยืนยันตัวตนผู้ส่ง", PhosphorIcons.Devices, Muted, Canvas)
         else {
             StatusPill(if (message.peerAckRevision == message.revision) "Nearby • อุปกรณ์ใกล้ตัวบันทึกแล้ว" else "Nearby • รอส่งต่อ",
-                Icons.Outlined.Devices, if (message.peerAckRevision == message.revision) PinkInk else Amber,
+                PhosphorIcons.Devices, if (message.peerAckRevision == message.revision) PinkInk else Amber,
                 if (message.peerAckRevision == message.revision) PinkSoft else AmberSoft)
             StatusPill(if (message.cloudAckRevision == message.revision) "Cloud • สำรองแล้ว" else "Cloud • ยังไม่ได้สำรอง",
-                Icons.Outlined.CloudDone, if (message.cloudAckRevision == message.revision) SafeGreen else Muted,
+                PhosphorIcons.CloudCheck, if (message.cloudAckRevision == message.revision) SafeGreen else Muted,
                 if (message.cloudAckRevision == message.revision) GreenSoft else Canvas)
         }
         if (status == SosStatus.EXPIRED) Text(if (message.mine) "หมดเวลาส่งต่อ • อัปเดต SOS เพื่อส่งอีกครั้ง"

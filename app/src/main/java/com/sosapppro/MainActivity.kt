@@ -130,7 +130,13 @@ class MainActivity : ComponentActivity() {
             session.relay.notices.collectLatest { snackbar.showSnackbar(it) }
         } }
         setContent {
-            SosTheme {
+            val themeMode by graph.preferences.themeMode.collectAsState()
+            SosTheme(mode = themeMode, onThemeChange = { mode ->
+                lifecycleScope.launch {
+                    try { withContext(Dispatchers.IO) { graph.preferences.setThemeMode(mode) } }
+                    catch (_: Exception) { notice("บันทึกธีมไม่ได้ กรุณาลองอีกครั้ง") }
+                }
+            }) {
                 var startupFinished by rememberSaveable { mutableStateOf(false) }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Crossfade(targetState = ready && startupFinished, animationSpec = tween(220), label = "app-startup") { showApp ->

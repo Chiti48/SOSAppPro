@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.os.SystemClock
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -9,10 +10,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,6 +64,8 @@ private const val SOS_HOLD_MS = 3_000L
     } else rememberUpdatedState(.35f)
     val label = if (active) "ปิด SOS" else "เปิด SOS ด่วน"
     // Central lettering is a graphic mark; surrounding instructions scale normally.
+    val sosAccent = SosRed
+    val mutedColor = Muted
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
     Column(Modifier.fillMaxWidth().testTag("sos-hero"), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -79,7 +78,7 @@ private const val SOS_HOLD_MS = 3_000L
             .onGloballyPositioned { visible = !it.boundsInWindow().isEmpty }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val radius = size.minDimension / 2
-                val ringColor = if (active || pressed) SosRed else Muted
+                val ringColor = if (active || pressed) sosAccent else mutedColor
                 drawCircle(Brush.radialGradient(listOf(ringColor.copy(alpha = if (active || pressed) .12f else .04f), ringColor.copy(alpha = 0f)),
                     center = center, radius = radius), radius)
                 listOf(.82f, .94f).forEach { factor ->
@@ -87,7 +86,7 @@ private const val SOS_HOLD_MS = 3_000L
                 }
                 if (active || pressed) {
                     val phase = wave.value
-                    drawCircle(SosRed.copy(alpha = .15f * (1f - phase)), radius * (.75f + .24f * phase),
+                    drawCircle(sosAccent.copy(alpha = .15f * (1f - phase)), radius * (.75f + .24f * phase),
                         style = Stroke(1.5.dp.toPx()))
                     val dot = center + Offset(radius * .57f, -radius * .67f)
                     drawCircle(Coral.copy(alpha = .1f), 7.dp.toPx(), dot)
@@ -95,15 +94,15 @@ private const val SOS_HOLD_MS = 3_000L
                 }
                 val trackRadius = 94.dp.toPx()
                 drawCircle(ringColor.copy(alpha = .09f), trackRadius, style = Stroke(3.dp.toPx()))
-                if (progress.floatValue > 0f) drawArc(SosRed, -90f, 360f * progress.floatValue, false,
+                if (progress.floatValue > 0f) drawArc(sosAccent, -90f, 360f * progress.floatValue, false,
                     topLeft = center - Offset(trackRadius, trackRadius),
                     size = Size(trackRadius * 2, trackRadius * 2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
             Box(Modifier.size(176.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .5f }
                 .shadow(if (pressed) 4.dp else 12.dp, CircleShape,
-                    ambientColor = (if (active || pressed) SosRed else Muted).copy(alpha = .22f),
-                    spotColor = (if (active || pressed) SosRed else Muted).copy(alpha = .28f))
+                    ambientColor = (if (active || pressed) sosAccent else mutedColor).copy(alpha = .22f),
+                    spotColor = (if (active || pressed) sosAccent else mutedColor).copy(alpha = .28f))
                 .background(Color.White, CircleShape).border(1.dp, Color.White, CircleShape).padding(7.dp)
                 .clip(CircleShape)
                 .background(SosIdleBrush, CircleShape)
@@ -152,7 +151,7 @@ private const val SOS_HOLD_MS = 3_000L
                     drawSosWater(fraction, progress.floatValue * 6f * PI.toFloat())
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.WifiTethering, null, Modifier.size(25.dp), tint = Color.White.copy(alpha = .95f))
+                    Icon(PhosphorIcons.Broadcast, null, Modifier.size(25.dp), tint = Color.White.copy(alpha = .95f))
                     Text("SOS", color = Color.White, fontWeight = FontWeight.Bold,
                         fontSize = (48f / fontScale).sp, lineHeight = (57f / fontScale).sp)
                     Text(if (active) "กดค้างเพื่อปิด" else "กดค้างเพื่อเปิด", color = Color.White,
@@ -161,11 +160,11 @@ private const val SOS_HOLD_MS = 3_000L
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (active) Icons.Outlined.CheckCircleOutline else Icons.Outlined.TouchApp, null,
-                Modifier.size(16.dp), tint = if (pressed) SosRed else Muted)
+            Icon(if (active) PhosphorIcons.CheckCircle else PhosphorIcons.HandTap, null,
+                Modifier.size(16.dp), tint = if (pressed) sosAccent else mutedColor)
             Spacer(Modifier.width(6.dp))
             Text(if (pressed) "ปล่อยก่อนครบเพื่อยกเลิก" else if (active) "เปิด SOS อยู่ • แก้รายละเอียดได้ที่แท็บ SOS" else "ส่งข้อความ “ขอความช่วยเหลือด่วน”",
-                style = MaterialTheme.typography.bodySmall, color = if (pressed) SosRed else Muted, textAlign = TextAlign.Center)
+                style = MaterialTheme.typography.bodySmall, color = if (pressed) sosAccent else mutedColor, textAlign = TextAlign.Center)
         }
     }
     if (confirmAccessibleAction && canInteract) AlertDialog(

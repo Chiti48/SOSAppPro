@@ -26,7 +26,7 @@ import java.io.File
 class SosLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {})
-    private fun render(fontScale: Float, ownedHistory: Boolean = false) {
+    private fun render(fontScale: Float, ownedHistory: Boolean = false, themeMode: com.sosapppro.data.ThemeMode = com.sosapppro.data.ThemeMode.LIGHT) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             it.setTurnScreenOn(true)
@@ -42,7 +42,7 @@ class SosLayoutTest {
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-                SosTheme {
+                SosTheme(mode = themeMode) {
                     SosAppScreen(
                         user = UserEntity(localUuid = "ui-preview-device", nodeId = "preview", displayName = "ธนกร", createdAt = 1, updatedAt = 1),
                         messages = listOf(closed), outbox = listOf(OutboxEntity("preview", "USER", "preview", 1)), peers = emptyList(),
@@ -62,6 +62,18 @@ class SosLayoutTest {
         File(folder, "$name.png").outputStream().use {
             compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+    }
+    @Test fun darkThemeKeepsMainScreensAndSettingsUsable() {
+        render(1f, themeMode = com.sosapppro.data.ThemeMode.DARK)
+        compose.onNodeWithTag("home-sos-button").assertIsDisplayed()
+        screenshot("11-home-dark")
+        compose.onNodeWithTag("nav-1").performClick()
+        screenshot("12-sos-dark")
+        compose.onNodeWithTag("nav-3").performClick()
+        screenshot("13-profile-dark")
+        compose.onNodeWithTag("open-settings").performClick()
+        compose.onNodeWithTag("theme-dark").assertIsSelected()
+        screenshot("14-settings-dark")
     }
     @Test fun captureFourScreensAndVerifySuggestionsDoNotSubmit() {
         render(1f)

@@ -1,14 +1,11 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,11 +35,11 @@ enum class ProfilePage(val title: String) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (page != ProfilePage.OVERVIEW) IconButton(onClick = { navigate(ProfilePage.OVERVIEW) },
                 modifier = Modifier.testTag("profile-back")) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "กลับไปโปรไฟล์")
+                Icon(PhosphorIcons.ArrowLeft, "กลับไปโปรไฟล์")
             }
             Text(page.title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = openSettings, modifier = Modifier.testTag("open-settings")) {
-                Icon(Icons.Outlined.Settings, "ตั้งค่าแอป")
+                Icon(PhosphorIcons.GearSix, "ตั้งค่าแอป")
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = PinkInk)
@@ -51,11 +48,11 @@ enum class ProfilePage(val title: String) {
                 RescueId(profile)
                 Text("จัดการข้อมูลของคุณ", style = MaterialTheme.typography.titleMedium, color = Ink)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileMenu("แก้ไขโปรไฟล์", "ชื่อที่แสดงและสถานะพร้อมช่วยเหลือ", Icons.Outlined.Edit,
+                    ProfileMenu("แก้ไขโปรไฟล์", "ชื่อที่แสดงและสถานะพร้อมช่วยเหลือ", PhosphorIcons.PencilSimple,
                         "profile-edit") { navigate(ProfilePage.EDIT) }
                     ProfileMenu("บัญชี Cloud", if (signedIn) accountLabel.ifBlank { "ลงชื่อเข้าใช้แล้ว" } else "เข้าสู่ระบบและจัดการบัญชี",
-                        Icons.Outlined.Cloud, "profile-account") { navigate(ProfilePage.ACCOUNT) }
-                    ProfileMenu("ข้อมูลอุปกรณ์", "ดูรหัสอุปกรณ์ของโปรไฟล์นี้", Icons.Outlined.PhonelinkRing,
+                        PhosphorIcons.Cloud, "profile-account") { navigate(ProfilePage.ACCOUNT) }
+                    ProfileMenu("ข้อมูลอุปกรณ์", "ดูรหัสอุปกรณ์ของโปรไฟล์นี้", PhosphorIcons.DeviceMobile,
                         "profile-device") { navigate(ProfilePage.DEVICE) }
                 }
             }
@@ -73,13 +70,13 @@ enum class ProfilePage(val title: String) {
                             colors = SwitchDefaults.colors(checkedTrackColor = SafeGreen))
                     }
                     val dirty = profile.deleted || name != profile.displayName || rescuer != profile.rescuer
-                    PrimaryAction(when { profile.deleted -> "สร้างโปรไฟล์อีกครั้ง"; dirty -> "บันทึกโปรไฟล์"; else -> "บันทึกโปรไฟล์แล้ว" }, Icons.Outlined.Check,
+                    PrimaryAction(when { profile.deleted -> "สร้างโปรไฟล์อีกครั้ง"; dirty -> "บันทึกโปรไฟล์"; else -> "บันทึกโปรไฟล์แล้ว" }, PhosphorIcons.Check,
                         enabled = !busy && name.isNotBlank() && dirty, modifier = Modifier.testTag("save-profile")) {
                         focus.clearFocus(); actions.saveProfile(name, rescuer)
                     }
                 }
                 if (!profile.deleted) TextButton(enabled = !busy, onClick = deleteProfile, modifier = Modifier.testTag("delete-profile")) {
-                    Icon(Icons.Outlined.DeleteOutline, null, tint = SosRed)
+                    Icon(PhosphorIcons.Trash, null, tint = SosRed)
                     Spacer(Modifier.width(8.dp)); Text("ลบโปรไฟล์", color = SosRed)
                 }
             }
@@ -88,7 +85,7 @@ enum class ProfilePage(val title: String) {
                 var password by remember { mutableStateOf("") }
                 Panel {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(Icons.Outlined.Cloud, PinkInk, PinkSoft)
+                        IconTile(PhosphorIcons.Cloud, PinkInk, PinkSoft)
                         Column(Modifier.weight(1f)) {
                             Text(if (signedIn) "เชื่อมต่อบัญชีแล้ว" else "ยังไม่ได้ผูกบัญชี", style = MaterialTheme.typography.titleMedium)
                             if (signedIn) Text(accountLabel.ifBlank { "ลงชื่อเข้าใช้แล้ว" }, style = MaterialTheme.typography.bodySmall, color = Muted)
@@ -97,7 +94,7 @@ enum class ProfilePage(val title: String) {
                     }
                     if (hasActiveSos) Text("กรุณาปิด SOS ที่ยังเปิดอยู่ก่อนเปลี่ยนหรือลบบัญชี", color = SosRed)
                     if (BuildConfig.CLOUD_MODE == "EMULATOR" && !signedIn) {
-                        StatusPill("บัญชีทดสอบเท่านั้น", Icons.Outlined.Science, Amber, AmberSoft)
+                        StatusPill("บัญชีทดสอบเท่านั้น", PhosphorIcons.Flask, Amber, AmberSoft)
                         OutlinedTextField(email, { email = it }, label = { Text("อีเมลทดสอบ") }, singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("auth-email"))
                         OutlinedTextField(password, { password = it }, label = { Text("รหัสผ่านทดสอบ (6 ตัวขึ้นไป)") }, singleLine = true,
@@ -108,7 +105,7 @@ enum class ProfilePage(val title: String) {
                             }
                         }
                     } else if (BuildConfig.CLOUD_MODE == "CLOUD" && !signedIn) {
-                        PrimaryAction("ผูกบัญชี Google", Icons.Outlined.AccountCircle, enabled = !busy, onClick = actions.googleSignIn)
+                        PrimaryAction("ผูกบัญชี Google", PhosphorIcons.UserCircle, enabled = !busy, onClick = actions.googleSignIn)
                     } else if (BuildConfig.CLOUD_MODE == "OFFLINE") Text("รุ่น Offline • ไม่มีการเชื่อมต่อ Cloud", style = MaterialTheme.typography.bodySmall)
                     if (signedIn) OutlinedButton(onClick = actions.signOut, enabled = !busy && !hasActiveSos,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ออกจากบัญชี / เปลี่ยนบัญชี") }
@@ -116,7 +113,7 @@ enum class ProfilePage(val title: String) {
                 if (signedIn) OutlinedButton(onClick = deleteAccount, enabled = !busy && !hasActiveSos,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = SosRed),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete-account")) {
-                    Icon(Icons.Outlined.DeleteForever, null)
+                    Icon(PhosphorIcons.Trash, null)
                     Spacer(Modifier.width(8.dp)); Text("ลบบัญชีถาวร")
                 }
             }
@@ -124,7 +121,7 @@ enum class ProfilePage(val title: String) {
                 var showDeviceId by rememberSaveable { mutableStateOf(false) }
                 Panel {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(Icons.Outlined.PhonelinkRing, PinkInk, PinkSoft)
+                        IconTile(PhosphorIcons.DeviceMobile, PinkInk, PinkSoft)
                         Text("รหัสอุปกรณ์", style = MaterialTheme.typography.titleMedium)
                     }
                     Text("โปรไฟล์ SOS และแชตแยกตามบัญชี กลับเข้าบัญชีเดิมแล้วจะเห็นประวัติเดิมบนเครื่องนี้",
@@ -141,14 +138,14 @@ enum class ProfilePage(val title: String) {
 
 @Composable private fun ProfileMenu(title: String, subtitle: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag), shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconTile(icon, PinkInk, PinkSoft)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Muted)
+            Icon(PhosphorIcons.CaretRight, null, tint = Muted)
         }
     }
 }

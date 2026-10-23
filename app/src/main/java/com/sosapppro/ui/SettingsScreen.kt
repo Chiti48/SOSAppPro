@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.PhosphorIcons
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -16,12 +17,18 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import com.sosapppro.data.ThemeMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -77,80 +84,160 @@ data class SettingsActions(
     signedIn: Boolean, busy: Boolean, actions: SettingsActions, relay: (Boolean) -> Unit,
     retry: () -> Unit, openQueue: () -> Unit, back: () -> Unit,
 ) {
-    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-        .padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back, Modifier.testTag("settings-back")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "กลับจากการตั้งค่า") }
-            Text("ตั้งค่า", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            IconButton(actions.refresh) { Icon(Icons.Outlined.Refresh, "ตรวจสถานะอีกครั้ง") }
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back, Modifier.testTag("settings-back")) { Icon(PhosphorIcons.ArrowLeft, "กลับจากการตั้งค่า") }
+            Text("ตั้งค่า", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(actions.refresh) { Icon(PhosphorIcons.ArrowClockwise, "ตรวจสถานะอีกครั้ง", tint = Muted) }
         }
-        Text("ปรับการแสดงผล และตรวจความพร้อมของเครื่อง", color = Muted)
-        SettingsCard("เครือข่ายใกล้ตัว") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (running) "เปิดเครือข่ายอยู่" else "เครือข่ายปิดอยู่", style = MaterialTheme.typography.titleMedium)
-                    Text("เชื่อมต่อ $peers อุปกรณ์", color = Muted)
-                }
-                Switch(running, relay, enabled = !busy, modifier = Modifier.testTag("settings-relay"))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("ปรับให้เป็นคุณ", style = MaterialTheme.typography.headlineMedium)
+                Text("หน้าตาที่สบายตา พร้อมเชื่อมต่อเมื่อคุณต้องการ", color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
-            Text("เปิดทั้งสองเครื่อง ระบบจะค้นหาและเชื่อมต่ออัตโนมัติ ใช้ส่ง SOS และแชตได้โดยไม่ต้องมีอินเทอร์เน็ต", color = Muted)
-            SystemRow("Bluetooth", status.bluetooth) { actions.system(SystemSetting.BLUETOOTH) }
-            SystemRow("Wi-Fi", status.wifi) { actions.system(SystemSetting.WIFI) }
-            SystemRow("ตำแหน่ง", status.location) { actions.system(SystemSetting.LOCATION) }
-            SystemRow("สิทธิ์ของแอป", status.permissions) { actions.system(SystemSetting.PERMISSIONS) }
-        }
-        SettingsCard("การแสดง SOS") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("เริ่มต้นแสดงเฉพาะคำขอที่เปิดอยู่", style = MaterialTheme.typography.titleMedium)
-                    Text("ซ่อนคำขอที่ปิดแล้วหรือหมดอายุ ดูข้อมูลเดิมได้โดยปิดตัวกรองในหน้าภาพรวม การตั้งค่านี้ใช้ร่วมกันบนเครื่องนี้", color = Muted)
+            SettingsSection("การแสดงผล") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingIcon(PhosphorIcons.Palette)
+                    Column(Modifier.weight(1f)) {
+                        Text("ธีมของแอป", style = MaterialTheme.typography.titleMedium)
+                        Text("เปลี่ยนได้ทันที • จำไว้บนเครื่องนี้", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
                 }
-                Switch(activeOnly, actions.activeOnly, enabled = !busy, modifier = Modifier.testTag("settings-active-only"))
+                ThemePicker()
+                HorizontalDivider(color = Line)
+                SettingToggle("เฉพาะ SOS ที่เปิดอยู่", "เลือกตัวกรองนี้ให้เมื่อเปิดหน้าภาพรวม", activeOnly,
+                    actions.activeOnly, !busy, "settings-active-only")
             }
-        }
-        SettingsCard("การซิงก์ข้อมูล") {
-            Text(status.internet, color = Muted)
-            Text(if (signedIn) "คิว SOS / โปรไฟล์ของบัญชีนี้: $pending รายการ" else "ยังไม่ได้เข้าสู่บัญชี • ข้อมูลเก็บไว้ในเครื่อง")
-            Text("ซิงก์อัตโนมัติเมื่อเข้าถึง Cloud ได้ การกดลองอีกครั้งเป็นการจัดคิว ยังไม่ใช่การยืนยันว่าปลายทางได้รับแล้ว", color = Muted)
-            OutlinedButton(retry, enabled = signedIn && pending > 0 && !busy, modifier = Modifier.fillMaxWidth()) { Text("ลองซิงก์ SOS / โปรไฟล์อีกครั้ง") }
-            TextButton(openQueue, modifier = Modifier.fillMaxWidth()) { Text("ดูรายละเอียดคิวข้อมูล") }
-        }
-        SettingsCard("การแจ้งเตือนและแบตเตอรี่") {
-            SystemRow("การแจ้งเตือน", status.notifications) { actions.system(SystemSetting.NOTIFICATIONS) }
-            Text("แจ้งเมื่อรับ SOS ใหม่หรือข้อมูลคำขอที่ยังเปิดอยู่มีการอัปเดต รวมพิกัด และเมื่อมีข้อความใหม่จากแชตออนไลน์หรือใกล้ตัว แตะเพื่อเปิดคำขอหรือบทสนทนา", color = Muted)
-            Text("เมื่อเข้าสู่บัญชี Cloud และมีอินเทอร์เน็ต จะรับ Push แชตและอัปเดต SOS ที่เคยได้รับได้แม้ไม่ได้เปิดหน้าจอแอป หากกดบังคับหยุดแอป ต้องเปิดแอปใหม่ ส่วนออฟไลน์ต้องเปิดเครือข่ายใกล้ตัวไว้", color = Muted)
-            SystemRow("แบตเตอรี่", status.battery) { actions.system(SystemSetting.BATTERY) }
-            Text("เปิดเครือข่ายเฉพาะช่วงที่ต้องการรับส่งข้อมูล หากระบบจำกัดการทำงานเบื้องหลัง ให้ตรวจการตั้งค่าแบตเตอรี่ของเครื่อง", color = Muted)
-        }
-        SettingsCard("คู่มือออฟไลน์") {
-            Text("1. เปิดเครือข่ายใกล้ตัวทั้งสองเครื่อง ระบบเชื่อมต่อให้อัตโนมัติ\n2. แตะ SOS ที่ได้รับหรือการแจ้งเตือนเพื่อดูคำขอ แล้วเปิดแชตกับเครื่องต้นทาง\n3. ไอคอนกากบาทหมายถึงคำขอถูกปิดแล้ว\n4. ปิด SOS ของคุณก่อนออกจากบัญชีหรือเปลี่ยนบัญชี", color = Muted)
-            Text("รอส่ง = เก็บในเครื่อง • Sent = เครื่องใกล้ตัวบันทึกแล้ว • Synced = Cloud ยืนยันแล้ว สถานะเหล่านี้ไม่ได้แปลว่ามีเจ้าหน้าที่รับเรื่อง")
-        }
-        SettingsCard("เกี่ยวกับแอป") {
-            AppLogo(64.dp)
-            Text("SOSAppPro ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-            Text("โปรไฟล์ SOS และแชตแยกตามบัญชี การล้างข้อมูลแอปหรือถอนการติดตั้งทำให้ประวัติออฟไลน์บนเครื่องสูญหาย", color = Muted)
+            SettingsSection("การเชื่อมต่อ") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingIcon(PhosphorIcons.Broadcast)
+                    Column(Modifier.weight(1f)) {
+                        Text("เครือข่ายใกล้ตัว", style = MaterialTheme.typography.titleMedium)
+                        Text(if (running) "เปิดอยู่ • เชื่อมต่อ $peers อุปกรณ์" else "ปิดอยู่ • เปิดเพื่อรับส่งแบบออฟไลน์",
+                            style = MaterialTheme.typography.bodySmall, color = if (running) SafeGreen else Muted)
+                    }
+                    Switch(running, relay, enabled = !busy, modifier = Modifier.testTag("settings-relay")
+                        .semantics { contentDescription = "เครือข่ายใกล้ตัว" })
+                }
+                HorizontalDivider(color = Line)
+                SystemRow(PhosphorIcons.Bluetooth, "Bluetooth", status.bluetooth) { actions.system(SystemSetting.BLUETOOTH) }
+                SystemRow(PhosphorIcons.WifiHigh, "Wi-Fi", status.wifi) { actions.system(SystemSetting.WIFI) }
+                SystemRow(PhosphorIcons.MapPin, "ตำแหน่ง", status.location) { actions.system(SystemSetting.LOCATION) }
+                SystemRow(PhosphorIcons.ShieldPlus, "สิทธิ์ของแอป", status.permissions) { actions.system(SystemSetting.PERMISSIONS) }
+                DetailDisclosure("ใช้งานออฟไลน์อย่างไร", "เปิดเครือข่ายใกล้ตัวทั้งสองเครื่อง ระบบค้นหาและเชื่อมต่ออัตโนมัติ ใช้ส่ง SOS และแชตได้โดยไม่ต้องมีอินเทอร์เน็ต\n\nแตะ SOS ที่ได้รับเพื่อดูคำขอหรือเปิดแชต ปิด SOS ของคุณก่อนเปลี่ยนบัญชี")
+            }
+            SettingsSection("การแจ้งเตือนและพลังงาน") {
+                SystemRow(PhosphorIcons.BellRinging, "การแจ้งเตือน", status.notifications) { actions.system(SystemSetting.NOTIFICATIONS) }
+                HorizontalDivider(color = Line)
+                SystemRow(PhosphorIcons.BatteryFull, "แบตเตอรี่", status.battery) { actions.system(SystemSetting.BATTERY) }
+                DetailDisclosure("รับแจ้งเตือนให้ต่อเนื่อง", "รับแจ้งเตือนเมื่อมี SOS หรือข้อความใหม่ แตะเพื่อเปิดคำขอหรือบทสนทนา\n\nเมื่อเข้าสู่บัญชีและมีอินเทอร์เน็ต Cloud รับ Push ได้แม้ไม่ได้เปิดหน้าจอแอป ส่วนออฟไลน์ต้องเปิดเครือข่ายใกล้ตัวไว้ หากบังคับหยุดแอปต้องเปิดแอปใหม่\n\nหากแจ้งเตือนล่าช้า ให้ตรวจสิทธิ์และข้อจำกัดการทำงานเบื้องหลังในเมนูแบตเตอรี่")
+            }
+            SettingsSection("ข้อมูลและการซิงก์") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SettingIcon(PhosphorIcons.CloudArrowUp)
+                    Column(Modifier.weight(1f)) {
+                        Text(if (signedIn) if (pending > 0) "รอซิงก์ $pending รายการ" else "ไม่มีรายการรอซิงก์" else "เก็บข้อมูลไว้ในเครื่อง",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(if (signedIn) status.internet else "เข้าสู่บัญชีเพื่อซิงก์กับ Cloud", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (signedIn && pending > 0) OutlinedButton(retry, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Icon(PhosphorIcons.ArrowsClockwise, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("ลองซิงก์อีกครั้ง")
+                }
+                SystemRow(PhosphorIcons.Tray, "ดูรายละเอียดคิวข้อมูล", "ตรวจรายการและสถานะการส่ง", openQueue)
+                DetailDisclosure("สถานะการส่งหมายถึงอะไร", "รอส่ง = เก็บในเครื่อง • Sent = เครื่องใกล้ตัวบันทึกแล้ว • Synced = Cloud ยืนยันแล้ว\n\nสถานะเหล่านี้ไม่ได้แปลว่ามีเจ้าหน้าที่รับเรื่อง การลองซิงก์อีกครั้งเป็นการจัดคิว และจะซิงก์อัตโนมัติเมื่อเข้าถึง Cloud ได้")
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppLogo(44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("SOSAppPro ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                    Text("อยู่ใกล้กัน ช่วยกันได้", style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+            }
+            Text("โปรไฟล์ SOS และแชตแยกตามบัญชี การล้างข้อมูลหรือถอนการติดตั้งจะลบประวัติออฟไลน์บนเครื่อง",
+                style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }
 
-@Composable private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Line),
-        colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
+@Composable private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = Muted, modifier = Modifier.padding(start = 4.dp))
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
         }
     }
 }
 
-@Composable private fun SystemRow(title: String, detail: String, open: () -> Unit) {
-    HorizontalDivider(color = Line)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+@Composable private fun SettingIcon(icon: ImageVector) {
+    Surface(color = PinkSoft, shape = RoundedCornerShape(12.dp)) {
+        Icon(icon, null, Modifier.padding(10.dp).size(22.dp), tint = PinkInk)
+    }
+}
+
+@Composable private fun SettingToggle(title: String, detail: String, checked: Boolean,
+    change: (Boolean) -> Unit, enabled: Boolean, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-        IconButton(open) { Icon(Icons.AutoMirrored.Outlined.ArrowForward, "ตั้งค่า $title") }
+        Switch(checked, change, enabled = enabled, modifier = Modifier.testTag(tag).semantics { contentDescription = title })
+    }
+}
+
+@Composable private fun SystemRow(icon: ImageVector, title: String, detail: String, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "ตั้งค่า $title", onClick = open)
+        .semantics(mergeDescendants = true) { contentDescription = "ตั้งค่า $title" }.heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, Modifier.size(22.dp), tint = Muted)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        Icon(PhosphorIcons.CaretRight, null, Modifier.size(18.dp), tint = Muted)
+    }
+}
+
+@Composable private fun DetailDisclosure(title: String, detail: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column {
+        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Icon(if (expanded) PhosphorIcons.CaretUp else PhosphorIcons.CaretDown, null, Modifier.size(18.dp))
+        }
+        if (expanded) Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
+    }
+}
+
+@Composable private fun ThemePicker() {
+    val mode = LocalThemeMode.current
+    val select = LocalSetThemeMode.current
+    val choices = listOf(Triple(ThemeMode.LIGHT, "สว่าง", PhosphorIcons.Sun),
+        Triple(ThemeMode.DARK, "มืด", PhosphorIcons.Moon), Triple(ThemeMode.SYSTEM, "ตามระบบ", PhosphorIcons.DeviceMobile))
+    val largeText = LocalDensity.current.fontScale > 1.2f
+    @Composable fun Option(value: ThemeMode, label: String, icon: ImageVector, modifier: Modifier) {
+        val selected = value == mode
+        Surface(modifier.selectable(selected, role = Role.RadioButton, onClick = { select(value) })
+            .testTag("theme-${value.name.lowercase()}"), shape = RoundedCornerShape(16.dp),
+            color = if (selected) PinkSoft else Canvas, border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) PinkInk else Line)) {
+            if (largeText) Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(icon, null, tint = if (selected) PinkInk else Muted)
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                if (selected) Icon(PhosphorIcons.CheckCircle, null, tint = PinkInk)
+            } else Column(Modifier.padding(horizontal = 4.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(icon, null, Modifier.size(26.dp), tint = if (selected) PinkInk else Muted)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) PinkInk else Muted)
+            }
+        }
+    }
+    if (largeText) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { (value, label, icon) -> Option(value, label, icon, Modifier.fillMaxWidth()) }
+    } else Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { (value, label, icon) -> Option(value, label, icon, Modifier.weight(1f)) }
     }
 }

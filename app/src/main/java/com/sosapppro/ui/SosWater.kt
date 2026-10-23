@@ -25,5 +25,5 @@ internal fun DrawScope.drawSosWater(fraction: Float, phase: Float) {
         lineTo(size.width, size.height)
         close()
     }
-    drawPath(water, Brush.linearGradient(listOf(Color(0xFFFF6378), Color(0xFFEF3354), SosRed)))
+    drawPath(water, Brush.linearGradient(listOf(Color(0xFFFF6378), Color(0xFFEF3354), SosAction)))
 }
