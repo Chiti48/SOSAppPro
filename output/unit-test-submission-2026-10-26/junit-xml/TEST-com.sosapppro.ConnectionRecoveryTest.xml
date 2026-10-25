@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.sosapppro.ConnectionRecoveryTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-10-25T18:17:22.063Z" hostname="CHITI" time="0.021">
+  <properties/>
+  <testcase name="successResetsBackoffAndPeersAreIndependent" classname="com.sosapppro.ConnectionRecoveryTest" time="0.018"/>
+  <testcase name="repeatedIncomingCallbacksDoNotExtendDeadline" classname="com.sosapppro.ConnectionRecoveryTest" time="0.001"/>
+  <testcase name="missingCallbackTimesOutAndRetriesWithBoundedBackoff" classname="com.sosapppro.ConnectionRecoveryTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
