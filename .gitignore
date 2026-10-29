@@ -26,3 +26,4 @@ docs/offline-map/*.jsonl.gz
 
 # Local verification artifacts (existing tracked reports remain tracked)
 /output/verification/
+*.png
