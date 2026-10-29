@@ -51,7 +51,7 @@ class NearbyImageTest {
         assertEquals(digest, fileDigest(File(cloud.path)))
         val nearby = attachments.import(Uri.fromFile(original), "camera.jpg", "image/jpeg", optimizeImage = true)
         assertTrue("Large photos should need far fewer radio chunks", nearby.bytes < original.length() / 4)
-        assertTrue(nearby.bytes <= 256 * 1024)
+        assertTrue(nearby.bytes <= 128 * 1024)
         assertEquals(nearby.bytes, File(nearby.path).length())
         assertEquals("image/jpeg", nearby.mime)
         val bitmap = BitmapFactory.decodeFile(nearby.path)!!
@@ -76,6 +76,17 @@ class NearbyImageTest {
         val bitmap = BitmapFactory.decodeFile(nearby.path)!!
         try { assertTrue(bitmap.hasAlpha()); assertEquals(128, bitmap.getPixel(100, 100) ushr 24) }
         finally { bitmap.recycle() }
+    }
+
+    @Test fun cameraOriginalOverTenMegabytesIsOptimizedBeforeTheSendLimit() = runBlocking {
+        val original = image("large-camera.jpg")
+        java.io.RandomAccessFile(original, "rw").use { it.setLength(11L * 1024 * 1024) }
+        val before = fileDigest(original)
+        val nearby = attachments.import(Uri.fromFile(original), "large-camera.jpg", "image/jpeg", optimizeImage = true)
+        assertTrue(nearby.bytes <= 128 * 1024)
+        assertNotNull(BitmapFactory.decodeFile(nearby.path)?.also { it.recycle() })
+        assertEquals(before, fileDigest(original))
+        assertTrue(runCatching { attachments.import(Uri.fromFile(original), "large-camera.jpg", "image/jpeg") }.isFailure)
     }
 
     @Test fun smallPhotosDocumentsWebpAndUndecodableImagesAreNotReencoded() = runBlocking {

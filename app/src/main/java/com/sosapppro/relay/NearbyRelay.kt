@@ -20,12 +20,14 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
-data class Peer(val id: String, val name: String, val connected: Boolean = false)
+enum class PeerStage { FOUND, CONNECTING, VERIFYING, RETRYING }
+data class Peer(val id: String, val name: String, val connected: Boolean = false,
+    val stage: PeerStage = PeerStage.CONNECTING, val detail: String = "")
 class NearbyRelay(context: Context, private val repo: SosRepository, private val scope: CoroutineScope,
     directChat: DirectChatService, private val client: ConnectionsClient = Nearby.getConnectionsClient(context),
     private val presence: NearbyPresence? = null, private val mesh: MeshChatService? = null,
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
-    private val serviceId: String = SERVICE) {
+    private val serviceId: String = SERVICE, private val telemetry: NearbyTelemetry? = null) {
     val running = MutableStateFlow(false)
     val peers = MutableStateFlow<List<Peer>>(emptyList())
     val notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -34,7 +36,11 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         transmit(endpoint, encoded)
     }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true })
     val chatNodes = direct.nodes
+    val deviceReports: StateFlow<Map<String, DeviceReport>> = telemetry?.reports ?: MutableStateFlow(emptyMap())
+    @Volatile private var scanRequested = false
+    fun requestDiscovery() { if (running.value) scanRequested = true }
     private var pump: Job? = null
+    private var maintenance: Job? = null
     private var sessionScope: CoroutineScope? = null
     @Volatile private var urgent = false
     fun requestSosFlush() { urgent = true }
@@ -59,11 +65,16 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             if (epoch != generation || !running.value || peers.value.none { it.id == endpointId && it.connected }) return
             val bytes = payload.asBytes() ?: return
             if (bytes.size > 32_000) return
-            sessionScope?.launch {
+            sessionScope?.launch(Dispatchers.IO) {
                 if (epoch != generation || !running.value) return@launch
                 try {
                     val encoded = bytes.toString(Charsets.UTF_8)
                     val kind = wireJson.parseToJsonElement(encoded).jsonObject["kind"]?.jsonPrimitive?.content
+                    if (kind == "DEVICE_STATUS_V1") {
+                        val peer = direct.nodes.value[endpointId] ?: return@launch
+                        telemetry?.receive(wireJson.decodeFromString<DeviceStatusPacket>(encoded), peer)
+                        return@launch
+                    }
                     if (kind == "PRESENCE_V1") {
                         presence?.receive(wireJson.decodeFromString(bytes.toString(Charsets.UTF_8)))
                         return@launch
@@ -123,7 +134,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             client.acceptConnection(id, payloads).addOnFailureListener {
                 if (epoch == generation && running.value) {
                     client.disconnectFromEndpoint(id)
-                    clearPeer(id)
+                    clearPeer(id, "รับการเชื่อมต่อไม่สำเร็จ • กำลังลองใหม่")
                     notices.tryEmit("เชื่อมต่อยังไม่สำเร็จ ระบบจะลองใหม่อัตโนมัติ")
                 }
             }
@@ -131,17 +142,19 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
             if (epoch != generation) return
             if (!running.value || !scope.isActive) { client.disconnectFromEndpoint(id); return }
+            // A duplicate success callback must not tear down an already healthy link.
+            if (id !in connecting && connectedAt.containsKey(id)) return
             if (id !in connecting) { client.disconnectFromEndpoint(id); return }
-            connecting.remove(id)
             if (result.status.isSuccess) {
+                connecting.remove(id)
                 recovery.connected(id)
                 connectedAt[id] = elapsed()
                 sessionBindings[id]?.let { direct.connected(id, it) }
                     ?: notices.tryEmit("ยืนยันอุปกรณ์สำหรับแชตไม่ได้ ลองเชื่อมต่อใหม่")
-                peers.update { list -> list.map { if (it.id == id) it.copy(connected = true) else it } }
+                peers.update { list -> list.map { if (it.id == id) it.copy(connected = true, stage = PeerStage.VERIFYING, detail = "") else it } }
                 requestSosFlush()
             } else {
-                clearPeer(id)
+                clearPeer(id, "เชื่อมต่อไม่สำเร็จ (${result.status.statusCode}) • กำลังลองใหม่")
             }
         }
         override fun onDisconnected(id: String) {
@@ -153,34 +166,41 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             if (epoch != generation || !running.value || info.serviceId != serviceId) return
             discovered.add(id)
+            peers.update { list -> if (list.any { it.id == id }) list else list + Peer(id, info.endpointName.take(48), stage = PeerStage.FOUND) }
             requestPeer(id)
         }
         override fun onEndpointLost(id: String) {
             if (epoch == generation) {
                 discovered.remove(id)
-                if (id !in connecting && peers.value.none { it.id == id }) recovery.forget(id)
+                if (id !in connecting && peers.value.none { it.id == id && it.connected }) {
+                    peers.update { list -> list.map { if (it.id == id) it.copy(stage = PeerStage.RETRYING,
+                        detail = "ไม่พบเครื่องในขณะนี้ • รอพบอีกครั้ง") else it } }
+                    recovery.forget(id)
+                }
             }
         }
     }
-    private fun clearPeer(id: String) {
-        if (id !in connecting && !connectedAt.containsKey(id) && peers.value.none { it.id == id }) return
+    private fun clearPeer(id: String, reason: String = "การเชื่อมต่อหลุด • กำลังรอพบเครื่องอีกครั้ง") {
+        if (id !in connecting && !connectedAt.containsKey(id)) return
         direct.disconnected(id)
         sessionBindings.remove(id)
         connecting.remove(id)
         connectedAt.remove(id)
-        peers.update { list -> list.filterNot { it.id == id } }
-        attempts.keys.filter { it.startsWith("$id/") || it.startsWith("mesh/$id/") || it.startsWith("presence/$id/") }.forEach(attempts::remove)
+        peers.update { list -> list.map { if (it.id == id) it.copy(connected = false, stage = PeerStage.RETRYING, detail = reason) else it } }
+        attempts.keys.filter { it.startsWith("$id/") || it.startsWith("mesh/$id/") || it.startsWith("presence/$id/") || it.startsWith("device/$id/") }.forEach(attempts::remove)
         transfers.entries.removeIf { it.value.startsWith("$id/") }
         recovery.failed(id)
     }
     private fun requestPeer(id: String) {
-        if (!running.value || !scope.isActive || peers.value.any { it.id == id } ||
+        if (!running.value || !scope.isActive || id in connecting || peers.value.any { it.id == id && it.connected } ||
             !recovery.begin(id)) return
         connecting.add(id)
+        peers.update { list -> list.map { if (it.id == id) it.copy(stage = PeerStage.CONNECTING, detail = "") else it } }
         val epoch = generation
         client.requestConnection(localName, id, activeLifecycle).addOnFailureListener {
             // A simultaneous incoming request may already be in progress.
-            if (epoch == generation && running.value && peers.value.none { it.id == id }) clearPeer(id)
+            if (epoch == generation && running.value && !sessionBindings.containsKey(id) && peers.value.none { it.id == id && it.connected })
+                clearPeer(id, "ส่งคำขอเชื่อมต่อไม่สำเร็จ • กำลังลองใหม่")
         }
     }
     suspend fun start() = lock.withLock {
@@ -198,17 +218,36 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 advertisedAt = elapsed()
                 startDiscovery(epoch)
             }
+            maintenance = requireNotNull(sessionScope).launch {
+                while (isActive) {
+                    isolated { maintainConnections(epoch) }
+                    isolated { discovered.forEach(::requestPeer) }
+                    val ready = direct.nodes.value.values.toSet().size
+                    status.value = when {
+                        ready > 0 -> "พร้อมรับและส่งต่อ $ready เครื่อง • ${if (discovering) "กำลังค้นหาเครื่องเพิ่ม" else "ดูแลการเชื่อมต่ออยู่"}"
+                        peers.value.any { it.connected } -> "เชื่อมต่อแล้ว • กำลังยืนยันอุปกรณ์"
+                        connecting.isNotEmpty() -> "กำลังเชื่อมต่อ • หากไม่สำเร็จจะลองใหม่อัตโนมัติ"
+                        else -> "กำลังค้นหา • เปิดเครือข่ายใกล้ตัวบนอีกเครื่องด้วย"
+                    }
+                    delay(1_000)
+                }
+            }
             pump = requireNotNull(sessionScope).launch {
                 var round = 0
                 while (isActive) {
                     try {
                         if (urgent || round++ % 5 == 0) { urgent = false; flush() }
-                        isolated { maintainConnections(epoch) }
-                        discovered.forEach(::requestPeer)
-                        direct.flush()
-                        presence?.refresh()
+                        withContext(Dispatchers.IO) { direct.flush(); presence?.refresh() }
+                        withContext(Dispatchers.IO) { telemetry?.refresh(repo.dao.user()?.displayName.orEmpty(), direct.nodes.value.values) }
+                        for ((endpoint, node) in direct.nodes.value) isolated {
+                            for (packet in telemetry?.outgoing(node).orEmpty()) {
+                                val attempt = "device/$endpoint/${packet.body.nodeId}/${packet.body.issuedAt}"
+                                if (attempts[attempt]?.let { elapsed() - it < 15_000 } == true) continue
+                                transmit(endpoint, wireJson.encodeToString(packet)); attempts[attempt] = elapsed()
+                            }
+                        }
                         attempts.entries.removeIf { elapsed() - it.value > 60_000 }
-                        val announcements = presence?.outgoing().orEmpty()
+                        val announcements = withContext(Dispatchers.IO) { presence?.outgoing().orEmpty() }
                         for (peer in peers.value.filter { it.connected }) isolated {
                           for (packet in announcements) {
                             val key = "presence/${peer.id}/${packet.body.nodeId}/${packet.body.revision}"
@@ -219,14 +258,14 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                             }
                           }
                         }
-                        try { mesh?.processIncoming() }
+                        try { withContext(Dispatchers.IO) { mesh?.processIncoming() } }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notices.tryEmit("แชตที่รับไว้ยังประมวลผลไม่สำเร็จ ข้อมูลยังอยู่ในคิว") }
-                        try { mesh?.prepare(direct.nodes.value.values.toSet()) }
+                        try { withContext(Dispatchers.IO) { mesh?.prepare(direct.nodes.value.values.toSet()) } }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notices.tryEmit("ยังเตรียมไฟล์แชตไม่สำเร็จ ตรวจสอบพื้นที่เก็บข้อมูล") }
                         if (mesh != null) for ((endpoint, node) in direct.nodes.value) isolated {
-                            for (packet in mesh.outgoing(node, direct.nodes.value.values.toSet())) {
+                            for (packet in withContext(Dispatchers.IO) { mesh.outgoing(node, direct.nodes.value.values.toSet()) }) {
                                 if (urgent) { urgent = false; flush() }
                                 val key = "mesh/$endpoint/${packet.body.header.id}"
                                 val now = elapsed()
@@ -238,13 +277,6 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                     } catch (_: TimeoutCancellationException) { notices.tryEmit("เชื่อมต่อช้า กำลังลองใหม่โดยเก็บข้อมูลในคิว") }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { notices.tryEmit("ส่งต่อยังไม่สำเร็จ ระบบจะลองใหม่") }
-                    val ready = direct.nodes.value.size
-                    status.value = when {
-                        ready > 0 -> "พร้อมรับและส่งต่อ $ready เครื่อง • ${if (discovering) "กำลังค้นหาเครื่องเพิ่ม" else "ดูแลการเชื่อมต่ออยู่"}"
-                        peers.value.any { it.connected } -> "เชื่อมต่อแล้ว • กำลังยืนยันอุปกรณ์"
-                        connecting.isNotEmpty() -> "กำลังเชื่อมต่อ • หากไม่สำเร็จจะลองใหม่อัตโนมัติ"
-                        else -> "กำลังค้นหา • เปิดเครือข่ายใกล้ตัวบนอีกเครื่องด้วย"
-                    }
                     delay(1_000)
                 }
             }
@@ -254,6 +286,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         if (!running.value && pump == null) return
         direct.stop()
         running.value = false; pump?.cancel(); pump = null
+        maintenance?.cancel(); maintenance = null; telemetry?.clear(); scanRequested = false
         sessionScope?.cancel(); sessionScope = null
         client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()
         peers.value = emptyList(); attempts.clear(); transfers.clear(); connecting.clear(); sessionBindings.clear()
@@ -301,7 +334,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         }.keys
         for (id in stalled.distinct()) {
             client.disconnectFromEndpoint(id)
-            clearPeer(id)
+            clearPeer(id, "รอการเชื่อมต่อหรือยืนยันอุปกรณ์นานเกินไป • กำลังลองใหม่")
         }
         // Give connected links quiet radio time, but keep looking for new carriers periodically.
         val connected = peers.value.any { it.connected }
@@ -317,7 +350,13 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             // A fresh discovery callback will replace stale endpoint IDs after a radio restart.
             discovered.clear()
         }
-        if (!discovering && elapsed() - discoveryChangedAt >= if (connected) 30_000 else 2_000) {
+        if (scanRequested) {
+            scanRequested = false
+            if (discovering) client.stopDiscovery()
+            discovering = false
+            startDiscovery(epoch)
+        }
+        if (!discovering && elapsed() - discoveryChangedAt >= if (connected) 5_000 else 2_000) {
             startDiscovery(epoch)
         }
     }

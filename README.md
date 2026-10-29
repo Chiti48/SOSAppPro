@@ -1,5 +1,7 @@
 # SOSAppPro — Android offline-first prototype
 
+รุ่น **0.10.9** ใช้แอพเดียวรองรับออนไลน์และออฟไลน์: บันทึกในเครื่องและส่งผ่าน Nearby ได้โดยไม่ต้องมีอินเทอร์เน็ต; เข้าสู่ระบบเพื่อใช้แชต Cloud, Push และซิงก์เมื่อมีอินเทอร์เน็ต ชื่อ `cloud` เป็นชื่อ build ภายในเท่านั้น ไม่มี APK Offline แยกอีกต่อไป ติดตั้ง/อัปเดตโทรศัพท์ด้วย `scripts/update-phone.ps1` โดยไม่ล้างข้อมูลเดิม
+
 รุ่น **0.10.8** เปลี่ยนธีมจากสีน้ำเงินเป็นชมพู `#FFC0CB` พร้อมตัวอักษรและไอคอนชมพูเข้มเพื่อให้อ่านชัด
 
 รุ่น **0.10.7** ปรับ UI ให้โปร่งขึ้น: หัวข้อหลักชุดเดียว คำอธิบายเพิ่มเติมผ่าน ⓘ การ์ดประเภทพื้นโทนเดียว และรายการแชต/SOS แบบแถวคั่นเส้นบาง ดู [รายละเอียด UI](docs/UI_REFINEMENT_TH.md)
@@ -62,8 +64,7 @@ npm ci
 | Flavor | การใช้งาน |
 |---|---|
 | `emulatorDebug` | Auth/Firestore บนคอมพิวเตอร์ผ่าน `10.0.2.2`; อีเมล/รหัสผ่านทดสอบเท่านั้น |
-| `offlineDebug` | Room + P2P; ไม่สร้าง Firebase client |
-| `cloudDebug` | Google Sign-In + Firestore จริง; ใช้ `scripts/setup-firebase.ps1` ดึง config ของ `sosapp-8a3ef` และตรวจครบก่อน build |
+| `cloudDebug` | แอพหลักออนไลน์ + ออฟไลน์: Room + Nearby และ Google Sign-In + Firestore จริง; ใช้ `scripts/setup-firebase.ps1` ตั้งค่า Firebase ก่อน build |
 
 Android Emulator: หน้าโปรไฟล์ → ใส่อีเมลทดสอบและรหัสผ่านอย่างน้อย 6 ตัว → สร้างบัญชี → บันทึกโปรไฟล์/SOS → ดูผลที่ `http://127.0.0.1:4000` ถ้า server ปิดอยู่ ข้อมูลยังอยู่ใน Room
 
@@ -83,6 +84,12 @@ npm run test:rules
 `tests/firestore.rules.test.mjs` ตรวจ owner access, schema/size, injection, immutable identity, revision และ tombstone; `OfflineFlowTest` ตรวจ Room reopen, revision race และส่งต่อจำลอง 3 nodes; `EmulatorCloudTest` ตรวจ Auth → Room → Worker → Firestore server; `UiFlowTest` กรอกฟอร์มจริงและตรวจ Room/outbox
 
 ดูผลการตรวจจริงและขั้นตอนทดสอบโทรศัพท์ใน [docs/TESTING_TH.md](docs/TESTING_TH.md) และ schema/ข้อแก้ไขจากข้อเสนอใน [docs/IMPLEMENTATION_TH.md](docs/IMPLEMENTATION_TH.md)
+
+การปรับความเสถียร A → B → C สำหรับ MiniProject, อายุของกุญแจ, สถานะการรับฝากไฟล์ และขั้นตอนทดสอบสามเครื่อง อยู่ใน [docs/ABC_RELIABILITY_TH.md](docs/ABC_RELIABILITY_TH.md)
+
+การปรับความเร็วส่งรูปและถ่ายรูปในแชตใกล้ตัว พร้อมผลวัดจำนวนรอบรับ–ส่ง อยู่ใน [docs/PHOTO_SPEED_TH.md](docs/PHOTO_SPEED_TH.md)
+
+ดูชื่อเครื่อง แบตเตอรี่ และแยกการเชื่อมตรงกับข้อมูลผ่านตัวกลางตาม [คู่มือทดสอบเครือข่ายสามเครื่อง](docs/NETWORK_VISIBILITY_TH.md)
 
 ## โครงสร้าง
 

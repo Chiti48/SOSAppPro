@@ -5,6 +5,9 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sosapppro.data.*
 import com.sosapppro.domain.*
+import com.sosapppro.chat.PEER_KEY_LIFETIME
+import com.sosapppro.chat.PeerKey
+import com.sosapppro.chat.rememberPeerKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -28,11 +31,13 @@ fun verifyNodeSignature(node: String, publicKey: String, signature: String, byte
         update(bytes); verify(Base64.getDecoder().decode(signature))
     }
 }.getOrDefault(false)
-fun PresencePacket.valid(now: Long): Boolean = runCatching {
+fun PresencePacket.valid(now: Long): Boolean = body.expiresAt > now && validForRelay(now)
+fun PresencePacket.validForRelay(now: Long): Boolean = runCatching {
     require(kind == "PRESENCE_V1" && hops in 0..MAX_HOPS)
     require(body.name.isNotBlank() && body.name.length <= 40 && body.revision > 0)
-    require(body.issuedAt > 0 && body.issuedAt <= now + 120_000 && body.expiresAt > now)
+    require(body.issuedAt > 0 && body.issuedAt <= now + 120_000)
     require(body.expiresAt - body.issuedAt == PRESENCE_LIFETIME && body.encryptionKey.length <= 1024)
+    require(body.expiresAt > now || (body.encryptionKey.isNotEmpty() && body.issuedAt > now - PEER_KEY_LIFETIME))
     if (body.encryptionKey.isNotEmpty()) com.sosapppro.chat.meshPublicKey(body.encryptionKey)
     require(verifyNodeSignature(body.nodeId, publicKey, signature, body.bytes()))
 }.isSuccess
@@ -45,14 +50,15 @@ data class NearbyNode(@PrimaryKey val nodeId: String, val name: String, val avai
     @Query("SELECT * FROM nearby_nodes WHERE nodeId != :mine ORDER BY issuedAt DESC LIMIT 200") fun observeNodes(mine: String): Flow<List<NearbyNode>>
     @Query("SELECT * FROM nearby_nodes WHERE nodeId = :id") suspend fun node(id: String): NearbyNode?
     @Upsert suspend fun save(node: NearbyNode)
-    @Query("SELECT * FROM nearby_nodes WHERE expiresAt > :now AND hops > 0 ORDER BY issuedAt DESC LIMIT 100") suspend fun candidates(now: Long): List<NearbyNode>
+    @Query("SELECT * FROM nearby_nodes WHERE (expiresAt > :now OR (encryptionKey != '' AND issuedAt > :keyCutoff)) AND hops > 0 ORDER BY issuedAt DESC LIMIT 100")
+    suspend fun candidates(now: Long, keyCutoff: Long): List<NearbyNode>
     @Query("SELECT COUNT(*) FROM nearby_nodes") suspend fun count(): Int
 }
 
 class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySigner,
     private val encryptionKey: () -> String = { "" }, private val now: () -> Long = System::currentTimeMillis) {
     val nodes = db.nearbyDao().observeNodes(signer.nodeId)
-    suspend fun hasEncryptionKey(node: String) = db.nearbyDao().node(node)?.encryptionKey?.isNotEmpty() == true
+    suspend fun hasEncryptionKey(node: String) = db.peerKeyDao().usable(node, now()) != null
     suspend fun refresh(): Unit = db.withTransaction {
         val user = db.dao().user() ?: return@withTransaction
         val previous = db.nearbyDao().node(signer.nodeId)
@@ -66,7 +72,7 @@ class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySi
         store(packet)
     }
     suspend fun receive(packet: PresencePacket): Boolean = db.withTransaction {
-        require(packet.valid(now())) { "ประกาศสถานะไม่ถูกต้องหรือหมดอายุ" }
+        require(packet.validForRelay(now())) { "ประกาศสถานะไม่ถูกต้องหรือกุญแจหมดอายุ" }
         if (packet.body.nodeId == signer.nodeId) return@withTransaction false
         val previous = db.nearbyDao().node(packet.body.nodeId)
         if (previous != null && previous.revision >= packet.body.revision) {
@@ -80,8 +86,10 @@ class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySi
     private suspend fun store(packet: PresencePacket) = packet.body.let { body ->
         db.nearbyDao().save(NearbyNode(body.nodeId, body.name, body.available, body.revision, body.issuedAt,
             body.expiresAt, body.encryptionKey, wireJson.encodeToString(packet), packet.hops))
+        if (body.encryptionKey.isNotEmpty()) db.rememberPeerKey(
+            PeerKey(body.nodeId, body.encryptionKey, body.issuedAt, body.issuedAt + PEER_KEY_LIFETIME))
     }
-    suspend fun outgoing(): List<PresencePacket> = db.nearbyDao().candidates(now()).map {
+    suspend fun outgoing(): List<PresencePacket> = db.nearbyDao().candidates(now(), now() - PEER_KEY_LIFETIME).map {
         wireJson.decodeFromString<PresencePacket>(it.payload).copy(hops = it.hops - 1)
     }
 }

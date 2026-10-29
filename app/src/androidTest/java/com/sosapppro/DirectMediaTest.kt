@@ -17,6 +17,70 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class DirectMediaTest {
+    @Test fun photoBatchesReduceRoundTripsAndRecoverAMissingMiddleChunk() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<SOSApplication>()
+        for (loseChunk in listOf(false, true)) {
+            val root = File(app.cacheDir, "photo-speed-${UUID.randomUUID()}").apply { mkdirs() }
+            val dbs = (0..1).map { Room.inMemoryDatabaseBuilder(app, SosDatabase::class.java).build() }
+            try {
+                val keys = (0..1).map { DirectTestSigner() }
+                dbs.forEachIndexed { i, db -> SosRepository(db, keys[i]).initialize() }
+                val chats = dbs.mapIndexed { i, db -> DirectChatService(db, keys[i], File(root, "$i")) }
+                val wire = ArrayDeque<Triple<Int, Int, String>>()
+                var clock = 1_000L
+                val links = chats.mapIndexed { i, chat -> DirectChatLink(chat,
+                    { endpoint, payload -> wire.add(Triple(i, endpoint.toInt(), payload)) }, { clock }) }
+                links[0].connected("1", "b".repeat(64)); links[1].connected("0", "b".repeat(64))
+                links.forEach { it.flush() }
+                repeat(4) {
+                    repeat(wire.size) { val (from, to, payload) = wire.removeFirst(); links[to].receive(from.toString(), payload) }
+                }
+                assertTrue(wire.isEmpty())
+                chats[0].dao.saveRoom(DirectRoom(chats[1].nodeId, "Receiver", clock))
+                val input = File(root, "photo.jpg").apply { writeBytes(ByteArray(300_013) { (it % 251).toByte() }) }
+                chats[0].send(chats[1].nodeId, "batched photo", ChatAttachment(input.path, input.name, "image/jpeg", input.length()))
+                val message = chats[0].dao.pending(chats[1].nodeId).single()
+                links[0].flush()
+                var rounds = 0
+                var dropped = false
+                var largestBatch = 0
+                while (!chats[0].dao.message(message.id)!!.delivered && rounds < 60) {
+                    if (wire.isEmpty()) { clock += 3_001; links.forEach { it.flush() } }
+                    val count = wire.size
+                    // Nearby callbacks may reorder the four in-flight chunks.
+                    val flight = List(count) { wire.removeFirst() }
+                    if (!loseChunk && flight.all { wireJson.decodeFromString<DirectPacket>(it.third).body.type == "CHUNK" })
+                        wire.addAll(flight.reversed()) else wire.addAll(flight)
+                    var chunks = 0
+                    repeat(count) {
+                        val (from, to, payload) = wire.removeFirst()
+                        val packet = wireJson.decodeFromString<DirectPacket>(payload)
+                        if (packet.body.type == "CHUNK") {
+                            chunks++
+                            assertTrue(payload.toByteArray(Charsets.UTF_8).size < 32_000)
+                            val offset = wireJson.decodeFromString<DirectChunk>(packet.body.text).offset
+                            if (loseChunk && !dropped && offset == DIRECT_CHUNK_BYTES.toLong()) {
+                                dropped = true
+                                return@repeat
+                            }
+                        }
+                        links[to].receive(from.toString(), payload)
+                    }
+                    largestBatch = maxOf(largestBatch, chunks)
+                    rounds++; clock += 50 // Deterministic link steps, not a real-radio speed claim.
+                }
+                assertEquals(4, largestBatch)
+                assertTrue(chats[0].dao.message(message.id)!!.delivered)
+                assertArrayEquals(input.readBytes(), chats[1].attachmentFile(chats[1].dao.message(message.id)!!).readBytes())
+                assertEquals(1, chats[1].dao.count())
+                if (loseChunk) assertTrue(dropped) else {
+                    val chunkCount = (input.length() + DIRECT_CHUNK_BYTES - 1) / DIRECT_CHUNK_BYTES
+                    assertTrue("Expected batch latency rather than one round trip per chunk", rounds <= 2 * ((chunkCount + 3) / 4) + 2)
+                    println("Photo transfer: $chunkCount chunks, $rounds one-way link steps; stop-and-wait needs ${chunkCount * 2 + 2}")
+                }
+            } finally { dbs.forEach { it.close() }; root.deleteRecursively() }
+        }
+    }
     @Test fun meshCapablePeersResumeLargeOfflinePhotoDirectlyAfterDisconnectAndLostAck() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<SOSApplication>()
         val root = File(app.cacheDir, "media-link-${UUID.randomUUID()}").apply { mkdirs() }

@@ -54,12 +54,12 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
         db.withTransaction { dao.expire(now()); dao.releaseDelivered(); dao.expireProgress(now()); dao.pruneReceipts() }
         // Queue the complete file in bounded batches, so a carrier can leave before the recipient is online.
         var budget = 16
-        for (message in direct.dao.pendingMesh()) {
+        for (message in direct.dao.pendingMesh(now())) {
             try {
             // Connected recipients can resume files with OFFSETs without building hundreds
             // of encrypted carrier frames. Fall back to Mesh as soon as they disconnect.
             if (message.peerNodeId in directPeers && message.media() != null) continue
-            val key = db.nearbyDao().node(message.peerNodeId)?.encryptionKey?.takeIf { it.isNotEmpty() } ?: continue
+            val key = db.peerKeyDao().usable(message.peerNodeId, now()) ?: continue
             val manifest = wireJson.decodeFromString<DirectPacket>(message.payload)
             val source = "${message.id}/manifest"
             if (dao.source(source) == null) save(sealMesh(manifest, key, signer, identity, now()), source)
@@ -94,6 +94,7 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
         for (frame in page) {
             try {
             val outer = wireJson.decodeFromString<MeshPacket>(frame.payload)
+            require(outer.valid(now()))
             val packet = try { identity.decrypt(outer) } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { dao.processed(frame.id); continue }
             require(packet.body.id == frame.messageId)
@@ -105,6 +106,8 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
             val reply = try { direct.receive(packet, packet.body.sender) }
             catch (e: CancellationException) { throw e }
             catch (_: IllegalArgumentException) { dao.processed(frame.id); continue }
+            val header = outer.body.header
+            db.rememberPeerKey(PeerKey(header.sender, header.replyKey, header.issuedAt, header.expiresAt))
             if (reply?.body?.type == "ACK") {
                 val source = "${reply.body.id}/ack/${reply.body.text}"
                 if (dao.source(source) == null) save(sealMesh(reply, outer.body.header.replyKey, signer, identity, now()), source)

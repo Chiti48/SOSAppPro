@@ -44,7 +44,12 @@ class SosStatusUiTest {
     }
 
     private fun status(message: MessageEntity, text: String) = compose.onNode(
-        hasText(text) and hasAnyAncestor(hasTestTag("received-sos-${message.id}")), useUnmergedTree = true)
+        hasText(when (text) {
+            "กำลังขอความช่วยเหลือ" -> "ขอความช่วยเหลือ"
+            "รอยืนยันสถานะล่าสุด" -> "รอยืนยัน"
+            "ข้อมูล SOS หมดอายุ • รออัปเดตจากผู้ส่ง" -> "ข้อมูลหมดอายุ"
+            else -> text
+        }) and hasAnyAncestor(hasTestTag("received-sos-${message.id}")), useUnmergedTree = true)
 
     @Test fun multipleSendersDisconnectIndependentlyAndExpiredRequestsLeaveActiveFilter() {
         val now = System.currentTimeMillis()
@@ -64,7 +69,7 @@ class SosStatusUiTest {
         compose.runOnIdle { running.value = false }
         status(second, "รอยืนยันสถานะล่าสุด").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { connected.value = emptySet() }
-        compose.onAllNodesWithText("กำลังขอความช่วยเหลือ").assertCountEquals(0)
+        compose.onAllNodesWithText("ขอความช่วยเหลือ").assertCountEquals(0)
 
         compose.onNodeWithTag("received-active-filter").performScrollTo().performClick()
         compose.onNodeWithTag("received-sos-${expired.id}").assertDoesNotExist()

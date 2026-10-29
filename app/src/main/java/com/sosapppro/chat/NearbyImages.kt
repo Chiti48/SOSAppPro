@@ -9,7 +9,7 @@ import java.io.File
 import java.io.IOException
 
 private const val NEARBY_IMAGE_EDGE = 1280
-private const val NEARBY_IMAGE_BYTES = 256 * 1024
+private const val NEARBY_IMAGE_BYTES = 128 * 1024
 
 /** Runs on the import IO dispatcher and changes only our private draft, never the gallery original. */
 internal fun prepareNearbyImage(attachment: ChatAttachment): ChatAttachment {
@@ -47,7 +47,7 @@ internal fun prepareNearbyImage(attachment: ChatAttachment): ChatAttachment {
         val alpha = bitmap.hasAlpha()
         @Suppress("DEPRECATION")
         val format = if (alpha) Bitmap.CompressFormat.WEBP else Bitmap.CompressFormat.JPEG
-        var quality = 82
+        var quality = 76
         while (true) {
             output.outputStream().use { check(bitmap.compress(format, quality, it)) { "เตรียมรูปไม่สำเร็จ" } }
             if (output.length() <= NEARBY_IMAGE_BYTES || maxOf(bitmap.width, bitmap.height) <= 640) break

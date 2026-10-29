@@ -1,6 +1,7 @@
 package com.sosapppro.chat
 
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "mesh_frames", indices = [Index(value = ["sourceKey"], unique = true)])
 data class MeshFrame(@PrimaryKey val id: String, val messageId: String, val sourceKey: String?, val recipient: String,
@@ -11,6 +12,18 @@ data class MeshPeerReceipt(val frameId: String, val peer: String)
 @Entity(tableName = "mesh_progress")
 data class MeshProgress(@PrimaryKey val messageId: String, val offset: Long, val expiresAt: Long, val complete: Boolean = false)
 @Dao interface MeshDao {
+    @Query("""SELECT d.id, k.expiresAt AS keyExpiresAt, p.complete,
+        (SELECT MIN(f.expiresAt) FROM mesh_frames f WHERE f.messageId = d.id AND f.sourceKey IS NOT NULL AND f.priority > 0) AS expiresAt,
+        (SELECT COUNT(*) FROM mesh_frames f WHERE f.messageId = d.id AND f.sourceKey IS NOT NULL AND f.priority > 0) AS preparedFrames,
+        COALESCE((SELECT MAX(c.parts) FROM (
+            SELECT f.messageId, r.peer, COUNT(*) AS parts FROM mesh_frames f
+            JOIN mesh_receipts r ON r.frameId = f.id
+            WHERE f.sourceKey IS NOT NULL AND f.priority > 0 AND r.peer != f.recipient
+            GROUP BY f.messageId, r.peer) c WHERE c.messageId = d.id), 0) AS carrierFrames
+        FROM direct_messages d LEFT JOIN peer_keys k ON k.nodeId = d.peerNodeId
+        LEFT JOIN mesh_progress p ON p.messageId = d.id
+        WHERE d.peerNodeId = :peer AND d.mine = 1 AND d.delivered = 0""")
+    fun deliveryProgress(peer: String): Flow<List<DeliveryProgress>>
     @Query("SELECT * FROM mesh_frames WHERE id = :id") suspend fun frame(id: String): MeshFrame?
     @Query("SELECT * FROM mesh_frames WHERE sourceKey = :key") suspend fun source(key: String): MeshFrame?
     @Insert suspend fun insert(frame: MeshFrame)

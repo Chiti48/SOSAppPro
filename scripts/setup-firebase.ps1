@@ -30,7 +30,7 @@ try {
 
     $taskKeytool = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/keytool.exe' } else { 'keytool' }
     $taskKeystore = Join-Path $env:USERPROFILE '.android/debug.keystore'
-    if (!(Test-Path -LiteralPath $taskKeystore)) { throw 'Build offlineDebug first to generate the Android debug keystore, then rerun this script.' }
+    if (!(Test-Path -LiteralPath $taskKeystore)) { throw 'Build emulatorDebug first to generate the Android debug keystore, then rerun this script.' }
     $taskCertificate = & $taskKeytool '-J-Duser.language=en' -list -v -keystore $taskKeystore -alias androiddebugkey -storepass android
     if ($LASTEXITCODE -ne 0) { throw 'Could not read the Android debug certificate.' }
     $taskHashes = @([regex]::Matches(($taskCertificate -join "`n"), 'SHA(?:1|256):\s*([A-Fa-f0-9:]+)') | ForEach-Object { $_.Groups[1].Value })

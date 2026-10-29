@@ -28,19 +28,23 @@ class ChatAttachments(private val context: Context, namespace: String) {
             if (it.moveToFirst()) it.getString(0) else null
         }).orEmpty().replace(Regex("[\\p{Cntrl}/\\\\]"), "_").take(120).ifBlank { "attachment" }
         val file = File(folder, UUID.randomUUID().toString())
+        // Camera originals can exceed the send limit; shrink the private draft first.
+        val importLimit = if (optimizeImage && mime in setOf("image/jpeg", "image/png")) 32L * 1024 * 1024 else MAX_ATTACHMENT_BYTES
         try {
             var size = 0L
             requireNotNull(resolver.openInputStream(uri)).use { input -> file.outputStream().use { output ->
                 val buffer = ByteArray(8192)
                 while (true) {
                     val count = input.read(buffer); if (count < 0) break
-                    size += count; require(size <= MAX_ATTACHMENT_BYTES) { "ไฟล์ต้องไม่เกิน 10 MB" }
+                    size += count; require(size <= importLimit) { "ไฟล์ต้นฉบับต้องไม่เกิน ${importLimit / (1024 * 1024)} MB" }
                     output.write(buffer, 0, count)
                 }
             } }
             require(size > 0) { "ไฟล์ว่างเปล่า" }
             val attachment = ChatAttachment(file.absolutePath, name, mime, size)
-            if (optimizeImage) prepareNearbyImage(attachment) else attachment
+            (if (optimizeImage) prepareNearbyImage(attachment) else attachment).also {
+                require(it.bytes <= MAX_ATTACHMENT_BYTES) { "ไฟล์หลังเตรียมต้องไม่เกิน 10 MB" }
+            }
         } catch (e: Exception) { file.delete(); throw e }
     }
     fun discard(attachment: ChatAttachment) {

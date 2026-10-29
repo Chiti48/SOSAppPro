@@ -5,6 +5,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import java.util.UUID
@@ -18,6 +20,9 @@ class DirectChatLink(private val chat: DirectChatService,
     private val challenges = ConcurrentHashMap<String, String>()
     private val bindings = ConcurrentHashMap<String, String>()
     private val attempts = ConcurrentHashMap<String, Long>()
+    private data class Batch(val end: Long, val sentAt: Long)
+    private val batches = ConcurrentHashMap<String, Batch>()
+    private val batchLock = Mutex()
     val nodes = MutableStateFlow<Map<String, String>>(emptyMap())
 
     fun connected(endpoint: String, binding: String) {
@@ -31,6 +36,7 @@ class DirectChatLink(private val chat: DirectChatService,
         bindings.remove(endpoint)
         nodes.update { it - endpoint }
         attempts.keys.filter { it.startsWith("$endpoint/") }.forEach(attempts::remove)
+        batches.keys.filter { it.startsWith("$endpoint/") }.forEach(batches::remove)
     }
     fun stop() { challenges.keys.toList().forEach(::disconnected) }
 
@@ -56,9 +62,31 @@ class DirectChatLink(private val chat: DirectChatService,
         } else {
             val peer = nodes.value[endpoint] ?: return true // The durable sender queue retries after handshake.
             if (packet.body.type == "OFFSET") {
-                val chunk = chat.nextChunk(packet, peer)
-                if (chunk != null && challenges[endpoint] == challenge) {
-                    attempts["$endpoint/${packet.body.id}"] = now()
+                require(packet.body.sender == peer && packet.body.recipient == chat.nodeId)
+                val offset = wireJson.decodeFromString<DirectOffset>(packet.body.text).offset
+                val key = "$endpoint/${packet.body.id}"
+                val chunks = batchLock.withLock {
+                    val previous = batches[key]
+                    // Intermediate cumulative OFFSETs acknowledge durable bytes, not a new batch.
+                    // A repeated offset after the timeout recovers a missing or reordered chunk.
+                    if (previous != null && offset < previous.end && now() - previous.sentAt < 2_000) emptyList()
+                    else {
+                        val first = chat.nextChunk(packet, peer) ?: return@withLock emptyList()
+                        val message = requireNotNull(chat.dao.message(packet.body.id))
+                        val size = requireNotNull(message.media()).bytes
+                        val result = mutableListOf(first)
+                        var next = offset + DIRECT_CHUNK_BYTES
+                        while (result.size < 4 && next < size) {
+                            result += chat.chunk(message, next, DIRECT_CHUNK_BYTES)
+                            next += DIRECT_CHUNK_BYTES
+                        }
+                        batches[key] = Batch(minOf(next, size), now())
+                        attempts[key] = now()
+                        result
+                    }
+                }
+                for (chunk in chunks) {
+                    if (challenges[endpoint] != challenge) break
                     transmit(endpoint, chunk.encode())
                 }
                 return true
@@ -66,8 +94,10 @@ class DirectChatLink(private val chat: DirectChatService,
             val ack = chat.receive(packet, peer)
             if (packet.body.type == "MEDIA" || packet.body.type == "CHUNK")
                 attempts["$endpoint/receive/${packet.body.id}"] = now()
-            if (packet.body.type == "ACK" && chat.dao.message(packet.body.id)?.delivered == true)
+            if (packet.body.type == "ACK" && chat.dao.message(packet.body.id)?.delivered == true) {
                 attempts.remove("$endpoint/${packet.body.id}")
+                batches.remove("$endpoint/${packet.body.id}")
+            }
             if (ack != null && challenges[endpoint] == challenge) transmit(endpoint, ack.encode())
         }
         return true
@@ -88,13 +118,13 @@ class DirectChatLink(private val chat: DirectChatService,
                         // this peer also supports store-and-forward. The receiver's OFFSET
                         // comes from its durable partial file; Cloud is never involved.
                         if (useMesh && message.media() == null) continue
-                        if (due("$endpoint/${message.id}", 10_000)) transmit(endpoint, message.payload)
+                        if (due("$endpoint/${message.id}", if (message.media() != null) 3_000 else 10_000)) transmit(endpoint, message.payload)
                     }
                     // Ask for the next missing bytes after reconnection even if the sender
                     // is an older Mesh-capable build that no longer retries MEDIA directly.
                     for (message in chat.dao.incompleteFiles(peer)) {
                         if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
-                        if (due("$endpoint/receive/${message.id}", 10_000)) {
+                        if (due("$endpoint/receive/${message.id}", 3_000)) {
                             val reply = chat.receive(wireJson.decodeFromString<DirectPacket>(message.payload), peer)
                             if (reply != null && challenges[endpoint] == challenge) transmit(endpoint, reply.encode())
                         }

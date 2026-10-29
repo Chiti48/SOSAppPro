@@ -1,0 +1,55 @@
+package com.sosapppro
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.sosapppro.relay.*
+import com.sosapppro.ui.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class NearbyNetworkUiTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Test fun distinguishesDirectRelayUnverifiedAndStaleBatteryAndOffersScan() {
+        val a = DirectTestSigner(); val b = DirectTestSigner(); val c = DirectTestSigner()
+        val time = System.currentTimeMillis()
+        val now = mutableStateOf(time)
+        val at = NearbyTelemetry(a, { BatterySnapshot(88, false) }, { time })
+        val bt = NearbyTelemetry(b, { BatterySnapshot(64, true) }, { time })
+        val ct = NearbyTelemetry(c, { BatterySnapshot(19, false) }, { time })
+        at.refresh("เครื่อง A", listOf(b.nodeId)); bt.refresh("เครื่อง B", listOf(a.nodeId, c.nodeId)); ct.refresh("เครื่อง C", listOf(b.nodeId))
+        bt.receive(ct.outgoing(b.nodeId).single(), c.nodeId)
+        bt.outgoing(a.nodeId).forEach { at.receive(it, b.nodeId) }
+        val reports = at.reports.value
+        var scans = 0
+        compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
+        compose.setContent { SosTheme { Column {
+            NearbyNetworkCard(a.nodeId, "เครื่อง A", listOf(Peer("B", "เครื่อง B", true), Peer("D", "กำลังตรวจ", true)),
+                mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, { scans++ }, {})
+        } } }
+        compose.onNodeWithText("เชื่อมตรงพร้อมใช้งาน 1 เครื่อง").assertIsDisplayed()
+        compose.onNodeWithTag("network-scan").performClick(); assertEquals(1, scans)
+        compose.onNodeWithTag("network-details").performClick()
+        compose.onNodeWithText("แบตเตอรี่ 64% • กำลังชาร์จ").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("กำลังยืนยันอุปกรณ์ • ยังไม่พร้อมส่งแชต").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("network-indirect-${c.nodeId}").performScrollTo()
+        compose.onNodeWithText("ได้รับข้อมูลล่าสุดผ่าน เครื่อง B · ${b.nodeId.take(8)}").assertIsDisplayed()
+        compose.onNodeWithText("แบตเตอรี่ 19%").assertIsDisplayed()
+        val output = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        if (output != null) File(output, "network-fresh.png").outputStream().use {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        compose.runOnIdle { now.value = time + DEVICE_STATUS_LIFETIME }
+        compose.onNodeWithText("แบตล่าสุด 19%").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("ข้อมูลเก่า • 1 นาทีที่แล้ว").assertCountEquals(3)
+        if (output != null) File(output, "network-details.png").outputStream().use {
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}

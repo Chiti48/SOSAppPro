@@ -86,8 +86,12 @@ data class SosActions(
     connectedNodeIds: Set<String> = emptySet(),
     rescueCases: List<RescueCase> = emptyList(),
     relayStatus: String = "",
+    networkLinks: Map<String, String> = emptyMap(),
+    deviceReports: Map<String, com.sosapppro.relay.DeviceReport> = emptyMap(),
+    scanNetwork: () -> Unit = {},
 ) {
     val pendingSync = outbox.size + pendingBackups
+    val readyPeers = if (running) connectedNodeIds.size else 0
     val currentTime by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(5_000) }
     }
@@ -200,11 +204,11 @@ data class SosActions(
                 selectTab = { selectTab(tabOrder[it]) }) { position ->
             val page = if (position >= 5) position else tabOrder[position]
             if (page == 6) {
-                RescueScreen(user, messages, rescueCases, running, peers.count { it.connected }, busy,
+                RescueScreen(user, messages, rescueCases, running, readyPeers, busy,
                     currentTime, if (running) connectedNodeIds else emptySet(), fix, locating, actions,
                     back = { rescueOpen = false })
             } else if (page == 5) {
-                SettingsScreen(deviceStatus, defaultActiveOnly, running, peers.count { it.connected }, pendingSync,
+                SettingsScreen(deviceStatus, defaultActiveOnly, running, readyPeers, pendingSync,
                     signedIn, busy, settingsActions, actions.relay, actions.retry,
                     openQueue = { settingsOpen = false; tab = 2 }, back = { settingsOpen = false })
             } else if (page == 4) {
@@ -248,11 +252,13 @@ data class SosActions(
                             if (active == null) actions.saveSos("ขอความช่วยเหลือด่วน")
                             else actions.cancelSos(active.id)
                         }
-                        StatusControls(running, user?.rescuer == true, peers.count { it.connected },
+                        StatusControls(running, user?.rescuer == true, readyPeers,
                             actions.relay,
                             openRescue = { focusManager.clearFocus(); rescueOpen = true })
+                        NearbyNetworkCard(user?.nodeId.orEmpty(), user?.displayName.orEmpty(), peers, networkLinks,
+                            nearbyNodes, deviceReports, running, relayStatus, currentTime, scanNetwork, { actions.relay(true) })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Metric(Modifier.weight(1f), "อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }}", PhosphorIcons.DeviceMobile)
+                            Metric(Modifier.weight(1f), "เครื่องพร้อมใช้งาน", "$readyPeers", PhosphorIcons.DeviceMobile)
                             Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", PhosphorIcons.CloudArrowUp, if (pendingSync > 0) Amber else SafeGreen)
                         }
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.isCurrentRequest(currentTime)) &&
@@ -283,16 +289,6 @@ data class SosActions(
                             }
                         }
                         }
-                        SectionTitle("อุปกรณ์ใกล้ตัว", "${peers.count { it.connected }} เชื่อมต่อ")
-                        if (relayStatus.isNotBlank()) Text(relayStatus, color = Muted,
-                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("relay-status"))
-                        if (peers.isEmpty()) EmptyCard(PhosphorIcons.Devices, "ยังไม่มีอุปกรณ์เชื่อมต่อ",
-                            if (running) "เปิดเครือข่ายใกล้ตัวบนอีกเครื่อง ระบบจะค้นหาและเชื่อมต่อให้อัตโนมัติ" else "เปิดเครือข่ายใกล้ตัวบนทั้งสองเครื่องเพื่อเริ่มเชื่อมต่อ")
-                        peers.forEach { peer -> Panel {
-                            Text(peer.name, style = MaterialTheme.typography.titleMedium)
-                            if (peer.connected) StatusPill("เชื่อมต่อแล้ว", PhosphorIcons.CheckCircle, PinkInk, PinkSoft)
-                            else StatusPill("กำลังเชื่อมต่ออัตโนมัติ", PhosphorIcons.ArrowsClockwise, Amber, AmberSoft)
-                        } }
                         val rescuers = nearbyNodes.filter { node -> node.available && messages.none { it.originNodeId == node.nodeId && it.active && !it.deleted && it.expiresAt > currentTime } }
                         SectionTitle("ผู้ช่วยเหลือใกล้ตัว", "${rescuers.count { it.expiresAt > currentTime }} สถานะล่าสุด")
                         rescuers.forEach { node -> Panel {

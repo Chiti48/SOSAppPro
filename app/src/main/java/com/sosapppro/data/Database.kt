@@ -90,12 +90,13 @@ interface SosDao {
 
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
     ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class, NearbyNode::class,
-    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class], version = 5, exportSchema = true)
+    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class, PeerKey::class], version = 6, exportSchema = true)
 abstract class SosDatabase : RoomDatabase() {
     abstract fun dao(): SosDao
     abstract fun chatDao(): ChatDao
     abstract fun directDao(): DirectDao
     abstract fun nearbyDao(): NearbyDao
     abstract fun meshDao(): MeshDao
+    abstract fun peerKeyDao(): PeerKeyDao
     abstract fun rescueDao(): RescueDao
 }

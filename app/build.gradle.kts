@@ -37,17 +37,13 @@ android {
         applicationId = "th.ac.rmutt.sosapppro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.10.8"
+        versionCode = 22
+        versionName = "0.10.9"
         resValue("string", "app_name", "SOSAppPro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     flavorDimensions += "backend"
     productFlavors {
-        create("offline") {
-            dimension = "backend"
-            buildConfigField("String", "CLOUD_MODE", "\"OFFLINE\"")
-        }
         create("emulator") {
             dimension = "backend"
             applicationIdSuffix = ".emulator"
@@ -55,6 +51,9 @@ android {
             buildConfigField("String", "CLOUD_MODE", "\"EMULATOR\"")
         }
         create("cloud") {
+            // One user-facing app: local storage and Nearby work without Internet;
+            // Firebase adds online features when a connection/account is available.
+            isDefault = true
             dimension = "backend"
             buildConfigField("String", "CLOUD_MODE", "\"CLOUD\"")
         }

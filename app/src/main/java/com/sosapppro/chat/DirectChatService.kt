@@ -16,7 +16,11 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
     val dao = db.directDao()
     val nodeId get() = signer.nodeId
     val canAttach get() = files != null
+    fun deliveryProgress(peer: String) = db.meshDao().deliveryProgress(peer)
     private val mediaLock = Mutex()
+    // Only authenticated chunks enter this bounded reorder buffer. Durable OFFSETs
+    // still come from disk; losing this cache on restart simply requests those bytes again.
+    private val reorderedChunks = linkedMapOf<Pair<String, Long>, ByteArray>()
     fun attachmentFile(message: DirectMessage): File {
         require(UUID.fromString(message.id).toString() == message.id)
         return File(requireNotNull(files) { "ยังไม่พร้อมเก็บไฟล์แนบ" }.apply { mkdirs() }, "${message.id}.bin")
@@ -165,13 +169,27 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             require(chunk.digest == manifest.digest())
             val data = Base64.getDecoder().decode(chunk.data)
             require(data.size in 1..DIRECT_CHUNK_BYTES && chunk.offset + data.size <= media.bytes)
-            if (chunk.offset <= part.length() && chunk.offset + data.size > part.length()) {
-                check(requireNotNull(files).usableSpace > data.size + 1024 * 1024) { "พื้นที่จัดเก็บไม่พอ" }
-                val skip = (part.length() - chunk.offset).toInt()
-                RandomAccessFile(part, "rw").use { it.seek(part.length()); it.write(data, skip, data.size - skip); it.fd.sync() }
+            if (chunk.offset + data.size > part.length()) {
+                reorderedChunks[message.id to chunk.offset] = data
+                while (reorderedChunks.size > 32) reorderedChunks.remove(reorderedChunks.keys.first())
+                val ready = reorderedChunks.entries.filter { it.key.first == message.id }.sortedBy { it.key.second }
+                if (ready.firstOrNull()?.key?.second?.let { it <= part.length() } == true) {
+                    check(requireNotNull(files).usableSpace > ready.sumOf { it.value.size } + 1024 * 1024) { "พื้นที่จัดเก็บไม่พอ" }
+                    RandomAccessFile(part, "rw").use { output ->
+                        output.seek(output.length())
+                        for ((key, bytes) in ready) {
+                            if (key.second > output.length()) break
+                            val skip = (output.length() - key.second).coerceAtMost(bytes.size.toLong()).toInt()
+                            output.write(bytes, skip, bytes.size - skip)
+                        }
+                        output.fd.sync()
+                    }
+                    reorderedChunks.entries.removeAll { it.key.first == message.id && it.key.second + it.value.size <= part.length() }
+                }
             }
         }
         if (part.length() == media.bytes) {
+            reorderedChunks.keys.removeAll { it.first == message.id }
             if (fileDigest(part) == media.sha256) {
                 check(part.renameTo(target)) { "บันทึกไฟล์ไม่สำเร็จ" }
                 dao.completeFile(message.id)

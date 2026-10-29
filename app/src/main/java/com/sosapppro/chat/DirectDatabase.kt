@@ -21,7 +21,8 @@ data class DirectMessage(@PrimaryKey val id: String, val peerNodeId: String, val
     @Query("UPDATE direct_messages SET cloudSynced = 1, cloudError = '' WHERE id = :id AND payload = :payload") suspend fun backupAck(id: String, payload: String)
     @Query("UPDATE direct_messages SET cloudError = :error WHERE id = :id") suspend fun backupError(id: String, error: String)
     @Query("UPDATE direct_messages SET cloudError = '' WHERE cloudSynced = 0") suspend fun retryBackup()
-    @Query("SELECT d.* FROM direct_messages d JOIN nearby_nodes n ON n.nodeId = d.peerNodeId LEFT JOIN mesh_progress p ON p.messageId = d.id WHERE d.mine = 1 AND d.delivered = 0 AND n.encryptionKey != '' AND (p.messageId IS NULL OR p.complete = 0) ORDER BY d.receivedAt, d.id LIMIT 50") suspend fun pendingMesh(): List<DirectMessage>
+    @Query("SELECT d.* FROM direct_messages d JOIN peer_keys k ON k.nodeId = d.peerNodeId LEFT JOIN mesh_progress p ON p.messageId = d.id WHERE d.mine = 1 AND d.delivered = 0 AND k.expiresAt > :now AND (p.messageId IS NULL OR p.complete = 0) ORDER BY d.receivedAt, d.id LIMIT 50")
+    suspend fun pendingMesh(now: Long = System.currentTimeMillis()): List<DirectMessage>
     @Query("DELETE FROM direct_messages WHERE peerNodeId = :peer AND mine = 1 AND delivered = 0 AND text LIKE :prefix")
     suspend fun removePendingLocation(peer: String, prefix: String)
     @Query("SELECT * FROM direct_messages ORDER BY receivedAt, id") fun allMessages(): Flow<List<DirectMessage>>

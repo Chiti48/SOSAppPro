@@ -23,7 +23,7 @@ if ($Serial) {
     }
     $Serial = $taskDevices[0]
 }
-Write-Host "Building SOSAppPro Cloud for device $Serial..."
+Write-Host "Building SOSAppPro (online + offline) for device $Serial..."
 & (Join-Path $taskRoot 'gradlew.ps1') :app:assembleCloudDebug --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Build failed. Nothing was installed.' }
 if (-not (Test-Path -LiteralPath $taskApk)) { throw "APK not found: $taskApk" }

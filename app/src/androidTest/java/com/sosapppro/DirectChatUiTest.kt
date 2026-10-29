@@ -121,12 +121,13 @@ class DirectChatUiTest {
             compose.onNodeWithTag("direct-input").assertIsDisplayed().performTextInput("กำลังไปช่วย อยู่ตรงไหนครับ")
             compose.onNodeWithTag("direct-send").performClick()
             compose.waitUntil(5000) { runBlocking { service.dao.pending(remoteSigner.nodeId).size == 1 } }
-            compose.onNodeWithContentDescription("รอส่งถึงอุปกรณ์ผู้รับ").assertExists()
+            val waitingForKey = "รอกุญแจผู้รับ • เปิดเครือข่ายเพื่อแลกข้อมูลผ่านตัวกลาง"
+            compose.onNodeWithContentDescription(waitingForKey).assertExists()
             val pending = runBlocking { service.dao.pending(remoteSigner.nodeId).single() }
             // A cloud backup must never imply delivery to the recipient.
             runBlocking { service.dao.backupAck(pending.id, pending.payload) }
             compose.onNodeWithTag("direct-status-${pending.id}").performClick()
-            compose.onNodeWithText("รอส่งถึงอุปกรณ์ผู้รับ").assertIsDisplayed()
+            compose.onAllNodesWithText(waitingForKey).onLast().assertIsDisplayed()
             compose.onNodeWithText("สำรอง Cloud แล้ว").assertIsDisplayed()
             compose.onNodeWithText("ปิด").performClick()
             compose.waitUntil(5_000) {
@@ -141,7 +142,7 @@ class DirectChatUiTest {
             File(folder, "offline-conversation.png").outputStream().use {
                 compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
-            compose.onNodeWithText("‹ กลับ").performClick()
+            compose.onNodeWithText("กลับ").performClick()
             compose.onNodeWithTag("nav-4").assertIsDisplayed()
             compose.onNodeWithTag("direct-room-${remoteSigner.nodeId}").assertIsDisplayed().performClick()
             compose.onNodeWithText("กำลังไปช่วย อยู่ตรงไหนครับ").assertIsDisplayed()

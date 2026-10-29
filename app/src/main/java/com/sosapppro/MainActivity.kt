@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
         }
         val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
+        val deviceReports by session.relay.deviceReports.collectAsState()
         val directUnread by session.directChat.dao.unread().collectAsState(0)
         val pendingBackups by session.directChat.dao.backupCount().collectAsState(0)
         val user by session.repository.user.collectAsState(initial = null)
@@ -352,6 +353,9 @@ class MainActivity : ComponentActivity() {
             connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,
             relayStatus = relayStatus,
+            networkLinks = chatNodes,
+            deviceReports = deviceReports,
+            scanNetwork = { session.relay.requestDiscovery() },
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
             initialProfilePage = if (accountScreen) com.sosapppro.ui.ProfilePage.ACCOUNT else com.sosapppro.ui.ProfilePage.OVERVIEW,

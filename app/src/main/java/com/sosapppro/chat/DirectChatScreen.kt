@@ -33,6 +33,11 @@ import java.io.File
 @Composable internal fun DirectConversation(chat: DirectChatService, peer: String, name: String,
     running: Boolean, connected: Boolean, startNetwork: () -> Unit, attachments: ChatAttachments, back: () -> Unit) {
     val storedMessages by remember(chat, peer) { chat.dao.messages(peer) }.collectAsState(emptyList())
+    val progress by remember(chat, peer) { chat.deliveryProgress(peer) }.collectAsState(emptyList())
+    val byMessage = remember(progress) { progress.associateBy { it.id } }
+    val now by produceState(System.currentTimeMillis(), peer) {
+        while (true) { delay(1_000); value = System.currentTimeMillis() }
+    }
     val messages = remember(storedMessages) { collapseLocations(storedMessages, { it.text }, { it.mine.toString() }) }
     val scroll = rememberLazyListState()
     var viewport by remember { mutableIntStateOf(0) }
@@ -52,7 +57,9 @@ import java.io.File
         if (!running) NearbyBanner(false, 0, startNetwork)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = it.height }, state = scroll,
             verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(messages, key = { it.id }) { DirectBubble(it, chat, running, startNetwork) }
+            items(messages, key = { it.id }) {
+                DirectBubble(it, chat, running, startNetwork, deliveryLabel(it, byMessage[it.id], running, connected, now))
+            }
         }
         ChatComposer("nearby:$peer", attachments, chat.canAttach, "direct-input", "direct-send",
             locationTarget = ShareTarget("nearby", peer), optimizeImages = true) { text, file ->
@@ -63,7 +70,7 @@ import java.io.File
     }
 }
 
-@Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService, running: Boolean, startNetwork: () -> Unit) {
+@Composable private fun DirectBubble(message: DirectMessage, chat: DirectChatService, running: Boolean, startNetwork: () -> Unit, delivery: String) {
     val context = LocalContext.current
     val media = remember(message.payload) { message.media() }
     val isImage = media?.mime?.startsWith("image/") == true
@@ -71,7 +78,6 @@ import java.io.File
     var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
     var viewing by remember(message.id) { mutableStateOf<File?>(null) }
     var showStatus by remember(message.id) { mutableStateOf(false) }
-    val delivery = if (message.delivered) "อุปกรณ์ผู้รับบันทึกแล้ว" else "รอส่งถึงอุปกรณ์ผู้รับ"
     val backup = when {
         message.cloudSynced -> "สำรอง Cloud แล้ว"
         message.cloudError.isNotEmpty() -> "สำรองไม่สำเร็จ • กดลองซิงก์ใหม่ที่หน้าคิวซิงก์"
@@ -146,6 +152,7 @@ import java.io.File
                     Icon(if (message.cloudSynced) PhosphorIcons.CloudCheck else if (message.cloudError.isNotEmpty()) PhosphorIcons.WarningCircle else PhosphorIcons.CloudArrowUp,
                         backup, Modifier.size(18.dp))
                 }
+                if (message.mine && !message.delivered) Text(delivery, color = foreground, style = MaterialTheme.typography.labelSmall)
                 if (message.cloudError.isNotEmpty()) Text("สำรองไม่สำเร็จ • แตะสถานะเพื่อดูรายละเอียด", color = foreground, style = MaterialTheme.typography.labelSmall)
             }
         }
