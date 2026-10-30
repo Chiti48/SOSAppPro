@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.sosapppro.ui.NoticeController
 import com.sosapppro.data.*
 import com.sosapppro.relay.RelayService
 import com.sosapppro.relay.SosNotifications
@@ -40,6 +43,8 @@ import com.sosapppro.chat.ChatNotifications
 class MainActivity : ComponentActivity() {
     private val graph get() = (application as SOSApplication).graph
     private val snackbar = SnackbarHostState()
+    private val notices by lazy { NoticeController(snackbar, lifecycleScope, android.os.SystemClock::elapsedRealtime) }
+    private var noticeSessionId: String? = null
     private var ready by mutableStateOf(false)
     private var startupError by mutableStateOf<String?>(null)
     private var initializationJob: Job? = null
@@ -120,15 +125,23 @@ class MainActivity : ComponentActivity() {
         if (!granted) notice("รับ SOS และแชตในแอปได้ เปิดการแจ้งเตือนเพิ่มเติมได้ในการตั้งค่า")
     }
     override fun onStart() { super.onStart(); if (ready) graph.chat.retain("main") }
-    override fun onStop() { graph.chat.release("main"); super.onStop() }
+    override fun onStop() { notices.dismiss(); graph.chat.release("main"); super.onStop() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readSosIntent(intent)
         readChatIntent(intent)
         initialize()
-        lifecycleScope.launch { graph.sessions.collectLatest { session ->
-            session.relay.notices.collectLatest { snackbar.showSnackbar(it) }
-        } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                graph.sessions.collectLatest { session ->
+                    if (noticeSessionId != session.id) {
+                        notices.reset()
+                        noticeSessionId = session.id
+                    }
+                    session.relay.notices.collect { notices.show(it.message, background = !it.requiresAction) }
+                }
+            }
+        }
         setContent {
             val themeMode by graph.preferences.themeMode.collectAsState()
             SosTheme(mode = themeMode, onThemeChange = { mode ->
@@ -172,7 +185,9 @@ class MainActivity : ComponentActivity() {
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { ready = false; startupError = "เปิดข้อมูลในเครื่องไม่ได้ กรุณาตรวจสอบพื้นที่เก็บข้อมูล แล้วลองอีกครั้ง" }
     } }
-    private fun notice(message: String) { lifecycleScope.launch { snackbar.showSnackbar(message) } }
+    private fun notice(message: String) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) notices.show(message)
+    }
     private fun action(success: String, block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -217,14 +232,17 @@ class MainActivity : ComponentActivity() {
                 val captured = withTimeoutOrNull(45_000) { manager.freshLocation(notBefore = requestedAt) }
                 if (captured != null) {
                     fix = captured
-                    notice("ได้พิกัดแล้ว • คลาดเคลื่อน ±${captured.accuracy.toInt()} เมตร")
+                    // The SOS form shows the fix without interrupting automatic location refreshes.
                 } else {
-                    notice("ยังหาตำแหน่งไม่พบ ลองบริเวณโล่งหรือเปิด Wi-Fi แล้วกดใหม่ • ส่ง SOS โดยไม่มีพิกัดได้")
+                    notice("ยังหาพิกัดไม่พบ • ลองในที่โล่ง ส่ง SOS ได้โดยไม่รอพิกัด")
                 }
                 if (sosTarget != null && graph.session === sosTarget.first) captured?.let { latest ->
-                    withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, latest) }
-                    sosTarget.first.relay.requestSosFlush()
-                    graph.scheduler.schedule()
+                    val updated = withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, latest) }
+                    if (updated) {
+                        sosTarget.first.relay.requestSosFlush()
+                        graph.scheduler.schedule()
+                        notice("อัปเดตพิกัด SOS แล้ว • คลาดเคลื่อน ±${latest.accuracy.toInt()} ม.")
+                    }
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { notice("อ่านตำแหน่งไม่ได้ ส่ง SOS โดยไม่มีพิกัดได้") }
@@ -265,7 +283,7 @@ class MainActivity : ComponentActivity() {
             SosActions(
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
-                saveSos = { text -> action("บันทึก SOS แล้ว กำลังเตรียมเครือข่ายและพิกัดล่าสุด") {
+                saveSos = { text -> action("บันทึก SOS แล้ว • กำลังหาพิกัดและเตรียมส่งต่อ") {
                     val id = session.repository.saveSos(text, fix?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..30_000 })
                     session.relay.requestSosFlush()
                     withContext(Dispatchers.Main) {
@@ -298,7 +316,7 @@ class MainActivity : ComponentActivity() {
                     graph.signIn { graph.cloud.emailSignIn(email, password, register) }
                     withContext(Dispatchers.Main) { signedIn = true; fix = null }
                 } },
-                signOut = { action("ออกจากบัญชีแล้ว ประวัติถูกเก็บแยกไว้ เข้าสู่ระบบเพื่อเปลี่ยนบัญชีได้เลย") {
+                signOut = { action("ออกจากบัญชีแล้ว • เก็บประวัติไว้ในบัญชีเดิม") {
                     withContext(Dispatchers.Main) { accountScreen = true; locationJob?.cancel() }
                     graph.signOut()
                     withContext(Dispatchers.Main) { signedIn = false; fix = null }
@@ -317,7 +335,7 @@ class MainActivity : ComponentActivity() {
                         if (!signedIn) { fix = null; pendingSosLocation = null; locating = false }
                     } }
                 } },
-                retry = { action("จัดคิวลองซิงก์ใหม่แล้ว") { session.repository.dao.retryBlocked(); session.directChat.dao.retryBackup() } },
+                retry = { action("เข้าคิวซิงก์ใหม่แล้ว • ส่งเมื่อเชื่อมต่อ Cloud ได้") { session.repository.dao.retryBlocked(); session.directChat.dao.retryBackup() } },
                 openDirectChat = { sos -> lifecycleScope.launch {
                     try {
                         directPeer = withContext(Dispatchers.IO) { session.directChat.open(sos) }
@@ -335,7 +353,7 @@ class MainActivity : ComponentActivity() {
                 } },
                 setRescueStage = { id, stage -> action("บันทึกสถานะเคสบนเครื่องแล้ว") { session.rescue.setStage(id, stage) } },
                 saveRescueNote = { id, note -> action("บันทึกภารกิจบนเครื่องแล้ว") { session.rescue.saveNote(id, note) } },
-                refreshRescue = { action("ตรวจสถานะแล้ว • รับข้อมูลใหม่เมื่อเชื่อมต่อกับอุปกรณ์ใกล้ตัว") {
+                refreshRescue = { action("ขออัปเดตเคสแล้ว • รอข้อมูลจากเครื่องใกล้ตัว") {
                     session.presence.refresh()
                     session.relay.requestSosFlush()
                 } },

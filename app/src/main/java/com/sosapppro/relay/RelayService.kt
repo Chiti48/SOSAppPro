@@ -33,9 +33,9 @@ class RelayService : Service() {
                         relay.start()
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { relay.notices.emit("เปิดเครือข่ายไม่ได้ ตรวจสอบ Bluetooth, Wi-Fi และสิทธิ์ของแอป"); stopSelf() }
+                catch (_: Exception) { relay.notices.emit(RelayNotice("เปิดเครือข่ายไม่ได้ • ตรวจสอบ Bluetooth, Wi-Fi และสิทธิ์แอป", requiresAction = true)); stopSelf() }
             }
-        } catch (_: Exception) { relay.notices.tryEmit("เปิดบริการส่งต่อไม่ได้ กรุณาตรวจสอบสิทธิ์"); stopSelf() }
+        } catch (_: Exception) { relay.notices.tryEmit(RelayNotice("เปิดบริการส่งต่อไม่ได้ • ตรวจสอบสิทธิ์แอป", requiresAction = true)); stopSelf() }
         return START_NOT_STICKY
     }
     override fun onDestroy() { activeRelay?.stop(); scope.cancel(); super.onDestroy() }

@@ -39,8 +39,8 @@ import com.sosapppro.data.UserEntity
                 Icon(PhosphorIcons.ShieldPlus, null, tint = if (ready) SafeGreen else Muted)
                 Column(Modifier.weight(1f)) {
                     Text("ศูนย์กู้ภัย", style = MaterialTheme.typography.titleMedium)
-                    Text(if (ready) "พร้อมช่วยเหลือ • จัดการเคส" else "ดูและจัดการเคส SOS",
-                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Text(if (ready) "เปิดโหมดกู้ภัย • พร้อมรับเคส" else "ปิดโหมดกู้ภัย • พักรับเคส",
+                        style = MaterialTheme.typography.bodySmall, color = if (ready) SafeGreen else Muted)
                 }
                 Icon(PhosphorIcons.CaretRight, null, tint = PinkInk)
             }

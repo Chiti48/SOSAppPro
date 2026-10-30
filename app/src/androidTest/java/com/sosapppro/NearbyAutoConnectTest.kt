@@ -65,6 +65,38 @@ class NearbyAutoConnectTest {
         } as ConnectionsClient
     }
 
+    @Test fun repeatedTransferFailuresUpdateStatusWithoutPopupAndExpireAfterRecovery() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val signer = DirectTestSigner(); val repo = SosRepository(db, signer)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO); val radio = Radio()
+        val clock = java.util.concurrent.atomic.AtomicLong(100_000)
+        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer), radio.client,
+            elapsed = { clock.get() })
+        val notices = CopyOnWriteArrayList<com.sosapppro.relay.RelayNotice>()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { relay.notices.collect { notices += it } }
+        try {
+            repo.initialize(); relay.start()
+            radio.lifecycle.onConnectionInitiated("peer", ConnectionInfo("Test", "1234", true))
+            radio.lifecycle.onConnectionResult("peer", ConnectionResolution(Status.RESULT_SUCCESS))
+            repeat(30) {
+                radio.payloads.onPayloadTransferUpdate("peer", PayloadTransferUpdate.Builder()
+                    .setPayloadId(it.toLong()).setStatus(PayloadTransferUpdate.Status.FAILURE).build())
+            }
+            yield()
+            assertTrue(notices.isEmpty())
+            assertEquals("ส่งข้อมูลสะดุด • เก็บคิวไว้และจะลองส่งใหม่", relay.status.value)
+            clock.addAndGet(15_000)
+            withTimeout(3_000) { while (relay.status.value.contains("ส่งข้อมูลสะดุด")) delay(25) }
+            assertTrue(relay.running.value)
+            relay.stop()
+            assertEquals("ปิดเครือข่ายใกล้ตัว", relay.status.value)
+            radio.payloads.onPayloadTransferUpdate("peer", PayloadTransferUpdate.Builder()
+                .setPayloadId(100).setStatus(PayloadTransferUpdate.Status.FAILURE).build())
+            assertEquals("ปิดเครือข่ายใกล้ตัว", relay.status.value)
+        } finally { collector.cancelAndJoin(); relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
+    }
+
     @Test fun stalledPayloadDoesNotBlockDiscoveryOrConnectionMaintenance() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()

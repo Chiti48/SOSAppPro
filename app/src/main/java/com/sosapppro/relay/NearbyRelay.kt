@@ -21,6 +21,7 @@ import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
 enum class PeerStage { FOUND, CONNECTING, VERIFYING, RETRYING }
+data class RelayNotice(val message: String, val requiresAction: Boolean = false)
 data class Peer(val id: String, val name: String, val connected: Boolean = false,
     val stage: PeerStage = PeerStage.CONNECTING, val detail: String = "")
 class NearbyRelay(context: Context, private val repo: SosRepository, private val scope: CoroutineScope,
@@ -30,8 +31,14 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     private val serviceId: String = SERVICE, private val telemetry: NearbyTelemetry? = null) {
     val running = MutableStateFlow(false)
     val peers = MutableStateFlow<List<Peer>>(emptyList())
-    val notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val notices = MutableSharedFlow<RelayNotice>(extraBufferCapacity = 16)
     val status = MutableStateFlow("ปิดเครือข่ายใกล้ตัว")
+    @Volatile private var retryStatus: Pair<String, Long>? = null
+    private fun reportRetry(message: String = "เครือข่ายใกล้ตัวสะดุด • กำลังลองใหม่อัตโนมัติ") {
+        if (!running.value) return
+        retryStatus = message to elapsed()
+        status.value = message
+    }
     private val direct = DirectChatLink(directChat, { endpoint, encoded ->
         transmit(endpoint, encoded)
     }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true })
@@ -110,14 +117,14 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         }
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { notices.tryEmit("รับข้อมูลไม่ได้ ข้อความไม่ถูกต้องหรือพื้นที่จัดเก็บไม่พอ") }
+                catch (_: Exception) { notices.tryEmit(RelayNotice("รับข้อมูลใกล้ตัวไม่ได้ • ตรวจสอบข้อมูลและพื้นที่เก็บข้อมูล")) }
             }
         }
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
             if (epoch != generation || !running.value) return
             if (update.status == PayloadTransferUpdate.Status.FAILURE || update.status == PayloadTransferUpdate.Status.CANCELED) {
                 transfers.remove(update.payloadId)?.let(attempts::remove)
-                notices.tryEmit("การเชื่อมต่อขาด ข้อมูลยังอยู่ในคิวและจะลองใหม่")
+                reportRetry("ส่งข้อมูลสะดุด • เก็บคิวไว้และจะลองส่งใหม่")
             } else if (update.status == PayloadTransferUpdate.Status.SUCCESS) transfers.remove(update.payloadId)
         }
     }
@@ -135,7 +142,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 if (epoch == generation && running.value) {
                     client.disconnectFromEndpoint(id)
                     clearPeer(id, "รับการเชื่อมต่อไม่สำเร็จ • กำลังลองใหม่")
-                    notices.tryEmit("เชื่อมต่อยังไม่สำเร็จ ระบบจะลองใหม่อัตโนมัติ")
+                    reportRetry("เชื่อมต่อไม่สำเร็จ • กำลังลองใหม่อัตโนมัติ")
                 }
             }
         }
@@ -150,7 +157,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 recovery.connected(id)
                 connectedAt[id] = elapsed()
                 sessionBindings[id]?.let { direct.connected(id, it) }
-                    ?: notices.tryEmit("ยืนยันอุปกรณ์สำหรับแชตไม่ได้ ลองเชื่อมต่อใหม่")
+                    ?: reportRetry("ยังยืนยันเครื่องคู่สนทนาไม่ได้ • กำลังเชื่อมต่อใหม่")
                 peers.update { list -> list.map { if (it.id == id) it.copy(connected = true, stage = PeerStage.VERIFYING, detail = "") else it } }
                 requestSosFlush()
             } else {
@@ -223,7 +230,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                     isolated { maintainConnections(epoch) }
                     isolated { discovered.forEach(::requestPeer) }
                     val ready = direct.nodes.value.values.toSet().size
-                    status.value = when {
+                    status.value = retryStatus?.takeIf { elapsed() - it.second < 15_000 }?.first ?: when {
                         ready > 0 -> "พร้อมรับและส่งต่อ $ready เครื่อง • ${if (discovering) "กำลังค้นหาเครื่องเพิ่ม" else "ดูแลการเชื่อมต่ออยู่"}"
                         peers.value.any { it.connected } -> "เชื่อมต่อแล้ว • กำลังยืนยันอุปกรณ์"
                         connecting.isNotEmpty() -> "กำลังเชื่อมต่อ • หากไม่สำเร็จจะลองใหม่อัตโนมัติ"
@@ -260,10 +267,10 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         }
                         try { withContext(Dispatchers.IO) { mesh?.processIncoming() } }
                         catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { notices.tryEmit("แชตที่รับไว้ยังประมวลผลไม่สำเร็จ ข้อมูลยังอยู่ในคิว") }
+                        catch (_: Exception) { notices.tryEmit(RelayNotice("เปิดแชตที่รับมายังไม่ได้ • เก็บข้อมูลไว้ลองใหม่แล้ว")) }
                         try { withContext(Dispatchers.IO) { mesh?.prepare(direct.nodes.value.values.toSet()) } }
                         catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { notices.tryEmit("ยังเตรียมไฟล์แชตไม่สำเร็จ ตรวจสอบพื้นที่เก็บข้อมูล") }
+                        catch (_: Exception) { notices.tryEmit(RelayNotice("เตรียมไฟล์แชตไม่ได้ • ตรวจสอบพื้นที่เก็บข้อมูล")) }
                         if (mesh != null) for ((endpoint, node) in direct.nodes.value) isolated {
                             for (packet in withContext(Dispatchers.IO) { mesh.outgoing(node, direct.nodes.value.values.toSet()) }) {
                                 if (urgent) { urgent = false; flush() }
@@ -274,9 +281,9 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                                 attempts[key] = now
                             }
                         }
-                    } catch (_: TimeoutCancellationException) { notices.tryEmit("เชื่อมต่อช้า กำลังลองใหม่โดยเก็บข้อมูลในคิว") }
+                    } catch (_: TimeoutCancellationException) { reportRetry("เครื่องใกล้ตัวยังไม่ตอบ • กำลังลองใหม่อัตโนมัติ") }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { notices.tryEmit("ส่งต่อยังไม่สำเร็จ ระบบจะลองใหม่") }
+                    catch (_: Exception) { reportRetry() }
                     delay(1_000)
                 }
             }
@@ -291,6 +298,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()
         peers.value = emptyList(); attempts.clear(); transfers.clear(); connecting.clear(); sessionBindings.clear()
         discovered.clear(); recovery.clear(); connectedAt.clear(); discovering = false
+        retryStatus = null
         status.value = "ปิดเครือข่ายใกล้ตัว"
     }
     private suspend fun send(peer: String, packet: Packet, attempt: String? = null) {
@@ -316,9 +324,9 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     }
     private suspend fun isolated(block: suspend () -> Unit) {
         try { block() }
-        catch (_: TimeoutCancellationException) { notices.tryEmit("อุปกรณ์บางเครื่องยังไม่ตอบ ข้อมูลจะส่งใหม่อัตโนมัติ") }
+        catch (_: TimeoutCancellationException) { reportRetry("เครื่องใกล้ตัวยังไม่ตอบ • กำลังลองใหม่อัตโนมัติ") }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { notices.tryEmit("ส่งต่อบางเครื่องไม่ได้ กำลังลองใหม่") }
+        catch (_: Exception) { reportRetry() }
     }
     private suspend fun startDiscovery(epoch: Long) {
         discoveryChangedAt = elapsed()

@@ -31,12 +31,15 @@ class NearbyNetworkUiTest {
             NearbyNetworkCard(a.nodeId, "เครื่อง A", listOf(Peer("B", "เครื่อง B", true), Peer("D", "กำลังตรวจ", true)),
                 mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, { scans++ }, {})
         } } }
-        compose.onNodeWithText("เชื่อมตรงพร้อมใช้งาน 1 เครื่อง").assertIsDisplayed()
+        compose.onNodeWithText("เชื่อมต่ออยู่ 1 เครื่อง").assertIsDisplayed()
         compose.onNodeWithTag("network-scan").performClick(); assertEquals(1, scans)
         compose.onNodeWithTag("network-details").performClick()
+        compose.onNodeWithText("แบตเตอรี่ 64% • กำลังชาร์จ").assertDoesNotExist()
+        compose.onNodeWithTag("network-peer-B").performScrollTo().performClick()
         compose.onNodeWithText("แบตเตอรี่ 64% • กำลังชาร์จ").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("กำลังยืนยันอุปกรณ์ • ยังไม่พร้อมส่งแชต").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("network-indirect-${c.nodeId}").performScrollTo()
+        compose.onNodeWithText("กำลังยืนยัน").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("network-known-tab").performScrollTo().performClick()
+        compose.onNodeWithTag("network-indirect-${c.nodeId}").performScrollTo().performClick()
         compose.onNodeWithText("ได้รับข้อมูลล่าสุดผ่าน เครื่อง B · ${b.nodeId.take(8)}").assertIsDisplayed()
         compose.onNodeWithText("แบตเตอรี่ 19%").assertIsDisplayed()
         val output = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
@@ -46,7 +49,7 @@ class NearbyNetworkUiTest {
         }
         compose.runOnIdle { now.value = time + DEVICE_STATUS_LIFETIME }
         compose.onNodeWithText("แบตล่าสุด 19%").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("ข้อมูลเก่า • 1 นาทีที่แล้ว").assertCountEquals(3)
+        compose.onAllNodesWithText("ข้อมูลเก่า • 1 นาทีที่แล้ว").assertCountEquals(1)
         if (output != null) File(output, "network-details.png").outputStream().use {
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)

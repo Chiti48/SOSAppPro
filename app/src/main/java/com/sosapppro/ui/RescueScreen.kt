@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import java.util.Locale
     Column(Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("rescue-screen")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(back, Modifier.testTag("rescue-back")) { Icon(PhosphorIcons.ArrowLeft, "กลับหน้าภาพรวม") }
+            Icon(PhosphorIcons.Siren, null, Modifier.padding(end = 10.dp).size(28.dp), tint = SosRed)
             Column(Modifier.weight(1f)) {
                 Text("ศูนย์กู้ภัย", style = MaterialTheme.typography.headlineMedium)
             }
@@ -64,28 +66,55 @@ import java.util.Locale
         LazyColumn(Modifier.fillMaxSize().testTag("rescue-list"), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Surface(shape = RoundedCornerShape(24.dp), color = PinkSoft, border = BorderStroke(1.dp, BrandPink)) {
+                Surface(shape = RoundedCornerShape(24.dp), color = if (ready) GreenSoft else PinkSoft,
+                    border = BorderStroke(1.dp, if (ready) SafeGreen else BrandPink)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(PhosphorIcons.ShieldPlus, null, Modifier.size(32.dp), tint = PinkInk)
-                            Text(if (ready) "พร้อมช่วยเหลือ" else "พักรับเคส", Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium, color = OnPink)
+                            Icon(if (ready) PhosphorIcons.ShieldPlus else PhosphorIcons.Moon, null,
+                                Modifier.size(40.dp), tint = if (ready) SafeGreen else PinkInk)
+                            Column(Modifier.weight(1f)) {
+                                Text(if (ready) "เปิดโหมดกู้ภัย" else "ปิดโหมดกู้ภัย", style = MaterialTheme.typography.titleLarge,
+                                    color = if (ready) SafeGreen else OnPink, modifier = Modifier.testTag("rescue-mode-label"))
+                                Text(if (ready) "พร้อมรับเคสใหม่" else "พักรับเคส • ไม่รับงานใหม่",
+                                    style = MaterialTheme.typography.bodySmall, color = if (ready) SafeGreen else OnPink)
+                            }
                             Switch(ready, actions.setRescuer, enabled = user != null && !user.deleted && !busy,
-                                modifier = Modifier.testTag("rescue-presence-toggle").semantics { contentDescription = "พร้อมช่วยเหลือ" })
+                                colors = SwitchDefaults.colors(checkedTrackColor = SafeGreen, checkedThumbColor = MaterialTheme.colorScheme.surface),
+                                thumbContent = { Icon(if (ready) PhosphorIcons.Check else PhosphorIcons.X, null, Modifier.size(16.dp)) },
+                                modifier = Modifier.testTag("rescue-presence-toggle").semantics {
+                                    contentDescription = "โหมดกู้ภัย"
+                                    stateDescription = if (ready) "เปิด พร้อมรับเคส" else "ปิด พักรับเคส"
+                                })
                         }
-                        HorizontalDivider(color = BrandPink)
+                        HorizontalDivider(color = if (ready) SafeGreen.copy(alpha = 0.2f) else BrandPink)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(PhosphorIcons.User, null, Modifier.size(18.dp), tint = Muted)
                             Text("อาสาทั่วไป", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Muted)
                             if (running) {
                                 Icon(PhosphorIcons.Broadcast, "เครือข่ายเปิดอยู่", Modifier.size(18.dp), tint = SafeGreen)
-                                Text("$connected", style = MaterialTheme.typography.labelMedium, color = SafeGreen)
+                                Text("เชื่อมต่อ $connected เครื่อง", style = MaterialTheme.typography.labelMedium, color = SafeGreen)
                             } else {
                                 TextButton({ actions.relay(true) }, enabled = !busy, modifier = Modifier.testTag("rescue-network")) {
                                     Icon(PhosphorIcons.WifiSlash, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("เชื่อมต่อ")
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(RescueFilter.ALL, RescueFilter.NEW, RescueFilter.ACCEPTED, RescueFilter.DONE).forEach { option ->
+                        val count = received.count { rescueMatches(it, records[it.id]?.stage ?: RescueStage.NEW, option, now) }
+                        val tint = when (option) { RescueFilter.NEW -> Amber; RescueFilter.ACCEPTED -> SafeGreen; RescueFilter.DONE -> MaterialTheme.colorScheme.onSurface; else -> PinkInk }
+                        val background = when (option) { RescueFilter.NEW -> AmberSoft; RescueFilter.ACCEPTED -> GreenSoft; RescueFilter.DONE -> MaterialTheme.colorScheme.surfaceContainerHigh; else -> PinkSoft }
+                        Surface(onClick = { filter = option }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = background) {
+                            Column(Modifier.padding(horizontal = 6.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(when (option) { RescueFilter.NEW -> PhosphorIcons.Clock; RescueFilter.ACCEPTED -> PhosphorIcons.CheckCircle; RescueFilter.DONE -> PhosphorIcons.Check; else -> PhosphorIcons.ClipboardText }, null, Modifier.size(22.dp), tint = tint)
+                                Text("$count", style = MaterialTheme.typography.headlineSmall, color = tint)
+                                Text(option.label, style = MaterialTheme.typography.labelSmall, color = tint)
                             }
                         }
                     }
@@ -100,7 +129,7 @@ import java.util.Locale
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f).testTag("rescue-search"),
                         placeholder = { Text("ค้นหาเหตุ") }, leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, null) },
-                        singleLine = true, shape = RoundedCornerShape(16.dp))
+                        singleLine = true, shape = RoundedCornerShape(28.dp))
                     FilledTonalIconToggleButton(nearest && freshFix, {
                         nearest = it
                         if (it && !freshFix) actions.location()
@@ -164,11 +193,11 @@ import java.util.Locale
     RescuePanel(Modifier.testTag("rescue-case-${message.id}")) {
         Surface(onClick = toggle, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("rescue-expand-${message.id}")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = RoundedCornerShape(14.dp), color = if (current) PinkSoft else Canvas) {
-                    Icon(if (current) PhosphorIcons.BellRinging else PhosphorIcons.ClockCounterClockwise, null, Modifier.padding(12.dp), tint = tint)
+                Surface(shape = RoundedCornerShape(18.dp), color = if (current) PinkSoft else Canvas) {
+                    Icon(if (current) PhosphorIcons.FirstAidKit else PhosphorIcons.ClockCounterClockwise, null, Modifier.padding(14.dp).size(28.dp), tint = tint)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(body.authorName, style = MaterialTheme.typography.titleMedium)
+                    Text(body.authorName, style = MaterialTheme.typography.titleLarge)
                     Text(body.text, maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
@@ -189,26 +218,23 @@ import java.util.Locale
             distance != null -> "≈ ${if (distance < 1) "${(distance * 1000).toInt()} ม." else String.format(Locale.US, "%.1f กม.", distance)} (เส้นตรง)"
             else -> "มีพิกัด"
         })
-        if (expanded) {
-            HorizontalDivider(color = Line)
-            if (body.capturedAt != null) RescueLine(PhosphorIcons.Crosshair,
+        if (expanded && body.capturedAt != null) RescueLine(PhosphorIcons.Crosshair,
                 "${rescueTime(body.capturedAt)} • ±${body.accuracy?.toInt() ?: 0} ม.")
+            if (stage == RescueStage.NEW && current && !ready) Text("เปิดโหมดกู้ภัยเพื่อรับเคส", color = Amber, style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalIconButton({ actions.openDirectChat(message) }, modifier = Modifier.testTag("rescue-chat-${message.id}")) {
                     Icon(PhosphorIcons.ChatCircle, "แชตผู้แจ้ง")
                 }
-                FilledTonalIconButton({
+                FilledTonalButton({
                     if (body.latitude != null && body.longitude != null && body.capturedAt != null) {
                         openLocationMap(context, "sos", body.id, body.originNodeId,
                             LocationPoint(body.id, body.latitude, body.longitude, body.accuracy ?: 0f, body.capturedAt, body.revision, active = body.active), body.authorName)
                     }
                 }, enabled = body.latitude != null && body.longitude != null && body.capturedAt != null, modifier = Modifier.testTag("rescue-map-${message.id}")) {
-                    Icon(PhosphorIcons.MapTrifold, "เปิดแผนที่ / นำทาง")
+                    Icon(PhosphorIcons.MapTrifold, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("แผนที่")
                 }
-            }
-            Text("ภารกิจส่วนตัว", style = MaterialTheme.typography.titleSmall)
-            if (stage == RescueStage.NEW && current && !ready) Text("เปิดโหมดช่วยเหลือเพื่อรับเคส", color = Amber, style = MaterialTheme.typography.bodySmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (stage) {
                     RescueStage.NEW -> Button({ actions.setRescueStage(message.id, RescueStage.ACCEPTED) }, colors = pinkButtonColors(), enabled = current && ready && !busy,
                         modifier = Modifier.testTag("rescue-accept-${message.id}")) { Icon(PhosphorIcons.ClipboardText, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("รับเคส") }
@@ -221,6 +247,8 @@ import java.util.Locale
                 if (stage != RescueStage.NEW) IconButton({ actions.setRescueStage(message.id, RescueStage.NEW) }, enabled = !busy,
                     modifier = Modifier.testTag("rescue-release-${message.id}")) { Icon(PhosphorIcons.ArrowCounterClockwise, if (stage == RescueStage.DONE) "กลับไปรอรับเคส" else "คืนเคส") }
             }
+        if (expanded) {
+            HorizontalDivider(color = Line)
             OutlinedTextField(note, { note = it.take(500) }, modifier = Modifier.fillMaxWidth().testTag("rescue-note-${message.id}"),
                 label = { Text("โน้ตส่วนตัว") }, minLines = 2, maxLines = 5,
                 trailingIcon = {

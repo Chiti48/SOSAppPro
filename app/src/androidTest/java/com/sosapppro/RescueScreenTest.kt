@@ -124,13 +124,20 @@ class RescueScreenTest {
     @Test fun largeTextKeepsReadinessAndCaseActionsReachable() {
         val message = request("ผู้แจ้งเหตุชื่อยาวสำหรับทดสอบหน้าจอ")
         render(listOf(message), fontScale = 1.5f, ready = false)
+        find("rescue-mode-label").assertTextEquals("ปิดโหมดกู้ภัย")
+        find("rescue-presence-toggle").assertIsOff()
         screenshot("04-rescue-large-text")
         find("rescue-expand-${message.id}").performClick()
         find("rescue-map-${message.id}").assertIsNotEnabled()
         find("rescue-accept-${message.id}").assertIsNotEnabled()
         find("rescue-presence-toggle").performClick()
+        find("rescue-mode-label").assertTextEquals("เปิดโหมดกู้ภัย")
+        find("rescue-presence-toggle").assertIsOn()
         find("rescue-accept-${message.id}").assertIsEnabled().performClick()
         find("rescue-help-${message.id}").assertIsDisplayed()
         screenshot("05-rescue-large-actions")
+        find("rescue-presence-toggle").performClick()
+        find("rescue-mode-label").assertTextEquals("ปิดโหมดกู้ภัย")
+        find("rescue-help-${message.id}").assertIsEnabled()
     }
 }

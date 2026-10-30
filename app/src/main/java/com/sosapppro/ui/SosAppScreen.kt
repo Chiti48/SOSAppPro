@@ -157,9 +157,6 @@ data class SosActions(
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            Column {
-                // Reserve space for feedback so it cannot cover SOS actions.
-                SnackbarHost(snackbar)
             AnimatedVisibility(visible = !rescueOpen && (tab != 3 || settingsOpen || profilePage == ProfilePage.OVERVIEW) &&
                 (tab != 4 || settingsOpen || !chatConversationOpen),
                 enter = expandVertically(tween(180)) + fadeIn(tween(180)),
@@ -192,7 +189,6 @@ data class SosActions(
                         )
                     }
                 }
-            }
             }
             }
         },
@@ -407,6 +403,8 @@ data class SosActions(
             }
             }
             }
+            // An overlay does not change the viewport, scroll position, or chat composer height.
+            NoticePopup(snackbar, Modifier.align(Alignment.TopCenter))
         }
     }
     confirmation?.let { (message, confirm) ->
