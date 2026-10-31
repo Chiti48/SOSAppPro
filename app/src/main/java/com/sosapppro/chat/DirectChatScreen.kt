@@ -74,9 +74,11 @@ import java.io.File
     val context = LocalContext.current
     val media = remember(message.payload) { message.media() }
     val isImage = media?.mime?.startsWith("image/") == true
+    val isVideo = media?.mime?.startsWith("video/") == true
     var error by remember(message.id) { mutableStateOf("") }
     var image by remember(message.id) { mutableStateOf<ImageBitmap?>(null) }
     var viewing by remember(message.id) { mutableStateOf<File?>(null) }
+    var viewingVideo by remember(message.id) { mutableStateOf<File?>(null) }
     var showStatus by remember(message.id) { mutableStateOf(false) }
     val backup = when {
         message.cloudSynced -> "สำรอง Cloud แล้ว"
@@ -104,6 +106,9 @@ import java.io.File
                     .clip(RoundedCornerShape(12.dp)).testTag("direct-image-${message.id}")
                     .clickable(onClickLabel = "ดูรูปภาพในแอป") { viewing = chat.attachmentFile(message) }, contentScale = ContentScale.Fit) }
                 if (media != null) {
+                    if (isVideo && (message.mine || message.delivered)) ChatVideoPreview(
+                        key = message.id, tag = "direct-attachment-${message.id}",
+                        loadFile = { chat.attachmentFile(message) }, onOpen = { viewingVideo = chat.attachmentFile(message) })
                     if (!message.mine && !message.delivered) {
                         val received by produceState(0L, message.id, message.delivered) {
                             while (true) {
@@ -119,15 +124,15 @@ import java.io.File
                                 Text("รับไฟล์แล้ว ${(progress * 100).toInt()}%", color = Ink, style = MaterialTheme.typography.labelMedium)
                                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = PinkInk)
                                 if (!running) TextButton(onClick = startNetwork) { Text("เชื่อมต่อเพื่อรับต่อ") }
-                                else if (!isImage) Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                else if (!isImage && !isVideo) Text("รอเชื่อมต่อผู้ส่งหรืออุปกรณ์ที่มีส่วนที่เหลือ • ไม่ต้องใช้อินเทอร์เน็ต", color = Muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    if (!isImage) {
+                    if (!isImage && !isVideo) {
                         Text(media.fileName, color = foreground, style = MaterialTheme.typography.labelMedium)
                         Text(attachmentSize(media.bytes), color = foreground, style = MaterialTheme.typography.labelSmall)
                     }
-                    if ((message.mine || message.delivered) && (!isImage || image == null)) TextButton(onClick = {
+                    if (!isVideo && (message.mine || message.delivered) && (!isImage || image == null)) TextButton(onClick = {
                         try {
                             val file = chat.attachmentFile(message)
                             check(file.isFile) { "ไม่พบไฟล์ในเครื่อง" }
@@ -138,7 +143,12 @@ import java.io.File
                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "เปิดไฟล์แนบ"))
                             }
                         } catch (_: Exception) { error = "เปิดไฟล์ไม่ได้ ตรวจว่ามีแอปที่รองรับไฟล์ชนิดนี้" }
-                    }) { Text(if (media.mime.startsWith("image/")) "ดูรูปภาพ" else "เปิดไฟล์แนบ", color = foreground) }
+                    }, modifier = Modifier.testTag("direct-attachment-${message.id}")) {
+                        Text(when {
+                            media.mime.startsWith("image/") -> "ดูรูปภาพ"
+                            else -> "เปิดไฟล์แนบ"
+                        }, color = foreground)
+                    }
                 }
                 TextButton(onClick = { showStatus = true }, modifier = Modifier.align(Alignment.End).testTag("direct-status-${message.id}"),
                     contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.textButtonColors(contentColor = foreground)) {
@@ -152,13 +162,13 @@ import java.io.File
                     Icon(if (message.cloudSynced) PhosphorIcons.CloudCheck else if (message.cloudError.isNotEmpty()) PhosphorIcons.WarningCircle else PhosphorIcons.CloudArrowUp,
                         backup, Modifier.size(18.dp))
                 }
-                if (message.mine && !message.delivered) Text(delivery, color = foreground, style = MaterialTheme.typography.labelSmall)
-                if (message.cloudError.isNotEmpty()) Text("สำรองไม่สำเร็จ • แตะสถานะเพื่อดูรายละเอียด", color = foreground, style = MaterialTheme.typography.labelSmall)
+                if (!isVideo && message.cloudError.isNotEmpty()) Text("สำรองไม่สำเร็จ • แตะสถานะเพื่อดูรายละเอียด", color = foreground, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }
     viewing?.let { LocalImageViewer(it) { viewing = null } }
+    viewingVideo?.let { LocalVideoViewer(it) { viewingVideo = null } }
     if (showStatus) AlertDialog(onDismissRequest = { showStatus = false }, title = { Text("สถานะข้อความ") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("บันทึกในเครื่อง • ${chatTime(message.createdAt, "dd/MM HH:mm")}")

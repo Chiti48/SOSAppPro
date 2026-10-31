@@ -82,7 +82,11 @@ class DirectChatUiTest {
         } finally { dbs.forEach { it.close() }; root.deleteRecursively() }
     }
 
-    @Test fun tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin() {
+    @Test fun tappingReceivedSosOpensOfflineConversationAndQueuesWithoutLogin() = receivedSosConversation(quickReply = false)
+
+    @Test fun tappingRevealedSosHelpQueuesOneMessageAndOpensSenderConversation() = receivedSosConversation(quickReply = true)
+
+    private fun receivedSosConversation(quickReply: Boolean) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             it.setTurnScreenOn(true)
@@ -106,7 +110,8 @@ class DirectChatUiTest {
             var signal by mutableIntStateOf(0)
             var conversationOpen by mutableStateOf(false)
             val actions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {},
-                openDirectChat = { selected = runBlocking { service.open(it) }; signal++ })
+                openDirectChat = { selected = runBlocking { service.open(it) }; signal++ },
+                sendSosHelp = { selected = runBlocking { service.sendSosHelp(it) }; signal++ })
             compose.setContent {
                 SosTheme {
                     SosAppScreen(user, listOf(received), emptyList(), emptyList(), true, false, false,
@@ -116,14 +121,26 @@ class DirectChatUiTest {
                             onConversationOpenChanged = { conversationOpen = it }) })
                 }
             }
-            compose.onNodeWithTag("sos-chat-${received.id}").performScrollTo().performClick()
+            if (quickReply) {
+                compose.onNodeWithTag("sos-card-${received.id}").performScrollTo().performTouchInput { swipeLeft() }
+                compose.onNodeWithTag("sos-help-${received.id}").assertIsDisplayed()
+                assertTrue(runBlocking { service.dao.pending(remoteSigner.nodeId).isEmpty() })
+                assertNull(selected)
+                compose.onNodeWithTag("sos-help-${received.id}").performClick()
+            } else compose.onNodeWithTag("sos-chat-${received.id}").performScrollTo().performClick()
             compose.onNodeWithTag("nav-4").assertDoesNotExist()
-            compose.onNodeWithTag("direct-input").assertIsDisplayed().performTextInput("กำลังไปช่วย อยู่ตรงไหนครับ")
-            compose.onNodeWithTag("direct-send").performClick()
+            compose.onNodeWithTag("direct-input").assertIsDisplayed()
+            val expectedText = if (quickReply) "กำลังไปช่วยเหลือ" else "กำลังไปช่วย อยู่ตรงไหนครับ"
+            if (!quickReply) {
+                compose.onNodeWithTag("direct-input").performTextInput(expectedText)
+                compose.onNodeWithTag("direct-send").performClick()
+            }
             compose.waitUntil(5000) { runBlocking { service.dao.pending(remoteSigner.nodeId).size == 1 } }
             val waitingForKey = "รอกุญแจผู้รับ • เปิดเครือข่ายเพื่อแลกข้อมูลผ่านตัวกลาง"
             compose.onNodeWithContentDescription(waitingForKey).assertExists()
             val pending = runBlocking { service.dao.pending(remoteSigner.nodeId).single() }
+            assertEquals(expectedText, pending.text)
+            compose.onNodeWithText(expectedText).assertIsDisplayed()
             // A cloud backup must never imply delivery to the recipient.
             runBlocking { service.dao.backupAck(pending.id, pending.payload) }
             compose.onNodeWithTag("direct-status-${pending.id}").performClick()
@@ -139,13 +156,13 @@ class DirectChatUiTest {
             val output = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
             val folder = if (output != null) File(output).apply { mkdirs() }
                 else File(context.getExternalFilesDir(null), "direct-chat-review").apply { mkdirs() }
-            File(folder, "offline-conversation.png").outputStream().use {
+            File(folder, if (quickReply) "sos-help-conversation.png" else "offline-conversation.png").outputStream().use {
                 compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
             compose.onNodeWithText("กลับ").performClick()
             compose.onNodeWithTag("nav-4").assertIsDisplayed()
             compose.onNodeWithTag("direct-room-${remoteSigner.nodeId}").assertIsDisplayed().performClick()
-            compose.onNodeWithText("กำลังไปช่วย อยู่ตรงไหนครับ").assertIsDisplayed()
+            compose.onNodeWithText(expectedText).assertIsDisplayed()
         } finally { database.close(); remote.close() }
     }
 }

@@ -63,6 +63,8 @@ data class SosActions(
     val setRescueStage: (String, RescueStage) -> Unit = { _, _ -> },
     val saveRescueNote: (String, String) -> Unit = { _, _ -> },
     val refreshRescue: () -> Unit = {},
+    val deleteReceivedSos: (String) -> Unit = {},
+    val sendSosHelp: (MessageEntity) -> Unit = {},
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -272,8 +274,12 @@ data class SosActions(
                             key(message.id) {
                             val requester = remember(message.id) { BringIntoViewRequester() }
                             Box(Modifier.bringIntoViewRequester(requester).testTag("received-sos-${message.id}")) {
-                                ReceivedSosRow(message, currentTime, if (running) connectedNodeIds else emptySet(),
-                                    onChat = { actions.openDirectChat(message) })
+                                ReceivedSosActions(message.id, enabled = !busy, canHelp = message.active && !message.deleted,
+                                    onDelete = { actions.deleteReceivedSos(message.id) },
+                                    onHelp = { actions.sendSosHelp(message) }) { closeActions ->
+                                    ReceivedSosRow(message, currentTime, if (running) connectedNodeIds else emptySet(),
+                                        onChat = { if (!closeActions()) actions.openDirectChat(message) })
+                                }
                             }
                             LaunchedEffect(sosOpenSignal, message.id) {
                                 if (message.id == notifiedSosId && sosOpenSignal != 0 && sosOpenSignal != scrolledSosSignal) {
@@ -502,6 +508,7 @@ data class SosActions(
     val body = message.signed().body
     val context = LocalContext.current
     val status = message.displayStatus(now, connectedNodeIds)
+    val open = message.isCurrentRequest(now)
     val accent = when (status) { SosStatus.ACTIVE -> SosRed; SosStatus.UNCONFIRMED -> Amber; else -> Muted }
     val statusBackground = when (status) { SosStatus.ACTIVE -> RedSoft; SosStatus.UNCONFIRMED -> AmberSoft; else -> Canvas }
     val label = when (status) {
@@ -510,8 +517,23 @@ data class SosActions(
         SosStatus.EXPIRED -> "ข้อมูลหมดอายุ"
         SosStatus.CLOSED -> "ปิดคำขอแล้ว"
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Line)) {
+    Surface(onClick = onChat, modifier = Modifier.fillMaxWidth().testTag("sos-card-${message.id}"),
+        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (open) 2.dp else 1.dp, if (open) SosRed else Line)) {
+        Column {
+        Surface(color = if (open) RedSoft else Canvas, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (open) PhosphorIcons.Siren else PhosphorIcons.ClockCounterClockwise, null,
+                    Modifier.size(22.dp), tint = if (open) SosRed else Muted)
+                Text(when (status) {
+                    SosStatus.ACTIVE, SosStatus.UNCONFIRMED -> "SOS ยังเปิดอยู่"
+                    SosStatus.EXPIRED -> "SOS"
+                    SosStatus.CLOSED -> "SOS ปิดแล้ว"
+                }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                    color = if (open) SosRed else Muted)
+            }
+        }
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconTile(PhosphorIcons.User, PinkInk, PinkSoft, size = 42)
@@ -565,6 +587,7 @@ data class SosActions(
                     }
                 }
             }
+        }
         }
     }
 }

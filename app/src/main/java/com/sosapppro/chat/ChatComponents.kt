@@ -80,7 +80,9 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             ChatAvatar(room.title)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(room.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty { if (it.mime.startsWith("image/")) "รูปภาพ" else it.fileName } }
+                Text(last?.let { com.sosapppro.location.locationPreview(it.text).ifEmpty {
+                    when { it.mime.startsWith("image/") -> "รูปภาพ"; it.mime.startsWith("video/") -> "วิดีโอ"; else -> it.fileName }
+                } }
                     ?: "เริ่มสนทนา", color = Muted,
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ออนไลน์ • ${room.memberCount}/2 คน", style = MaterialTheme.typography.labelSmall, color = Muted)
@@ -108,18 +110,23 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (message.mime.startsWith("image/")) ChatImagePreview(message, service, enabled, onOpen)
+                if (message.mime.startsWith("video/")) ChatVideoPreview(
+                    key = "${message.accountUid}/${message.id}/${message.localPath}", tag = "chat-video-${message.id}", enabled = enabled,
+                    loadFile = { File(message.localPath).takeIf { message.localPath.isNotEmpty() && it.isFile } ?: service.download(message) },
+                    onOpen = onOpen)
                 val point = com.sosapppro.location.decodeLocation(message.text) ?: com.sosapppro.location.legacyLocation(message.text, message.id, message.createdAt)
                 if (point != null) com.sosapppro.location.LocationMessageCard(point, foreground) {
                     com.sosapppro.location.openLocationMap(mapContext, "cloud", message.roomId, message.senderUid, point, message.senderName)
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
-                if (message.fileName.isNotEmpty() && !message.mime.startsWith("image/")) Surface(onClick = onOpen, enabled = enabled,
+                if (message.fileName.isNotEmpty() && !message.mime.startsWith("image/") && !message.mime.startsWith("video/")) Surface(onClick = onOpen, enabled = enabled,
                     color = if (mine) PinkSoft else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(if (message.mime.startsWith("image/")) PhosphorIcons.Image else PhosphorIcons.FileText, null, tint = foreground)
                         Column(Modifier.weight(1f)) {
                             Text(message.fileName, color = foreground, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-                            Text("${attachmentSize(message.bytes)} · แตะเพื่อเปิด", color = secondary, style = MaterialTheme.typography.labelSmall)
+                            Text("${attachmentSize(message.bytes)} · แตะเพื่อเปิด",
+                                color = secondary, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -128,7 +135,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                     if (mine) {
                         Icon(when (message.state) { "SYNCED" -> PhosphorIcons.CloudCheck; "FAILED" -> PhosphorIcons.WarningCircle; else -> PhosphorIcons.Clock },
                             null, tint = secondary, modifier = Modifier.size(14.dp))
-                        Text(when (message.state) { "SYNCED" -> "Cloud เก็บแล้ว"; "FAILED" -> "ส่งไม่สำเร็จ"; else -> "รอส่ง" },
+                        if (!message.mime.startsWith("video/")) Text(when (message.state) { "SYNCED" -> "Cloud เก็บแล้ว"; "FAILED" -> "ส่งไม่สำเร็จ"; else -> "รอส่ง" },
                             color = secondary, style = MaterialTheme.typography.labelSmall)
                     }
                 }

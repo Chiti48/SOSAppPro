@@ -58,6 +58,8 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
     var size by rememberSaveable(key) { mutableLongStateOf(0) }
     var cameraPath by rememberSaveable(key) { mutableStateOf("") }
     var busy by remember(key) { mutableStateOf(false) }
+    var preparingVideo by remember(key) { mutableStateOf<String?>(null) }
+    var viewingVideo by remember(key) { mutableStateOf<File?>(null) }
     var error by remember(key) { mutableStateOf("") }
     var menu by remember(key) { mutableStateOf(false) }
     var stickers by remember(key) { mutableStateOf(false) }
@@ -81,7 +83,13 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         path = file.path; name = file.name; mime = file.mime; size = file.bytes
     }
     fun import(uri: Uri, fileName: String? = null, fileMime: String? = null, cleanup: File? = null) {
-        action { try { assign(attachments.import(uri, fileName, fileMime, optimizeImage = optimizeImages)) } finally { cleanup?.delete() } }
+        action {
+            try {
+                assign(attachments.import(uri, fileName, fileMime, optimizeImage = optimizeImages, onVideoProgress = { progress ->
+                    preparingVideo = if (progress == null) "กำลังบีบอัดวิดีโอให้ส่งเร็วขึ้น…" else "กำลังบีบอัดวิดีโอ $progress%"
+                }))
+            } finally { preparingVideo = null; cleanup?.delete() }
+        }
     }
     fun captureUri(file: File) = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     fun stopRecording(keep: Boolean) {
@@ -162,6 +170,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         if (recorder != null) while (isActive) { delay(1000); seconds++; if (seconds >= 120) { stopRecording(true); break } }
     }
     val available = enabled && !busy && recorder == null && recordingReadyPath.isBlank()
+    viewingVideo?.let { LocalVideoViewer(it) { viewingVideo = null } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         decodeLocation(locationDraft)?.let { point ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,11 +181,14 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        preparingVideo?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("video-compression-progress")) }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (attachment != null) Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (mime.startsWith("image/")) Text("รูปภาพพร้อมส่ง")
+                    else if (mime.startsWith("video/")) ChatVideoPreview(path, "draft-video", enabled = available,
+                        modifier = Modifier.widthIn(max = 160.dp), loadFile = { File(path) }, onOpen = { viewingVideo = File(path) })
                     else {
                         Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${attachmentSize(size)} · พร้อมส่ง", style = MaterialTheme.typography.labelSmall)

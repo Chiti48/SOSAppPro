@@ -218,8 +218,10 @@ import java.util.Locale
             distance != null -> "≈ ${if (distance < 1) "${(distance * 1000).toInt()} ม." else String.format(Locale.US, "%.1f กม.", distance)} (เส้นตรง)"
             else -> "มีพิกัด"
         })
-        if (expanded && body.capturedAt != null) RescueLine(PhosphorIcons.Crosshair,
+        if (expanded && body.capturedAt != null) {
+            RescueLine(PhosphorIcons.Crosshair,
                 "${rescueTime(body.capturedAt)} • ±${body.accuracy?.toInt() ?: 0} ม.")
+        }
             if (stage == RescueStage.NEW && current && !ready) Text("เปิดโหมดกู้ภัยเพื่อรับเคส", color = Amber, style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalIconButton({ actions.openDirectChat(message) }, modifier = Modifier.testTag("rescue-chat-${message.id}")) {

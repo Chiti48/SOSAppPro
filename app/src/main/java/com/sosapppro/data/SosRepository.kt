@@ -14,7 +14,7 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
     private val receiveLock = Mutex()
     val dao = db.dao()
     val user = dao.observeUser()
-    val messages = dao.observeMessages()
+    val messages = dao.observeVisibleMessages()
     val outbox = dao.observeOutbox()
 
     suspend fun initialize(): UserEntity = db.withTransaction {
@@ -77,6 +77,11 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
         val old = requireNotNull(dao.message(id)); require(old.mine && old.active) { "ยกเลิกได้เฉพาะ SOS ของคุณที่ยังเปิดอยู่" }
         val time = maxOf(now(), old.updatedAt)
         saveOwned(old.signed().body.copy(active = false, revision = old.revision + 1, updatedAt = time, expiresAt = time + DAY_MS), old)
+    }
+    suspend fun hideReceivedSos(id: String) = db.withTransaction {
+        val message = requireNotNull(dao.message(id)) { "ไม่พบคำขอ SOS" }
+        require(!message.mine) { "ลบจากรายการได้เฉพาะ SOS ที่ได้รับ" }
+        dao.hideReceivedSos(HiddenSos(id))
     }
     suspend fun deleteSos(id: String) = db.withTransaction {
         val old = requireNotNull(dao.message(id)); require(old.mine && !old.active) { "ปิด SOS ก่อนลบประวัติ" }

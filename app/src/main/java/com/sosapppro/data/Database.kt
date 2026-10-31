@@ -1,6 +1,8 @@
 package com.sosapppro.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sosapppro.domain.SignedSos
 import com.sosapppro.domain.wireJson
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +56,16 @@ data class OutboxEntity(
 @Entity(tableName = "peer_receipts", primaryKeys = ["messageId", "revision", "peerId"])
 data class PeerReceipt(val messageId: String, val revision: Long, val peerId: String, val receivedAt: Long)
 
+// Local list dismissal only; retain the sender's signed request for relay and replay protection.
+@Entity(tableName = "hidden_sos")
+data class HiddenSos(@PrimaryKey val messageId: String)
+
+val HIDDEN_SOS_MIGRATION = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden_sos (messageId TEXT NOT NULL PRIMARY KEY)")
+    }
+}
+
 @Dao
 interface SosDao {
     @Query("SELECT * FROM users WHERE slot = 1") fun observeUser(): Flow<UserEntity?>
@@ -61,6 +73,9 @@ interface SosDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertUser(user: UserEntity)
     @Update suspend fun updateUser(user: UserEntity)
     @Query("SELECT * FROM messages ORDER BY active DESC, updatedAt DESC LIMIT 500") fun observeMessages(): Flow<List<MessageEntity>>
+    @Query("SELECT * FROM messages WHERE id NOT IN (SELECT messageId FROM hidden_sos) ORDER BY active DESC, updatedAt DESC LIMIT 500")
+    fun observeVisibleMessages(): Flow<List<MessageEntity>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun hideReceivedSos(entry: HiddenSos)
     @Query("SELECT * FROM messages WHERE id = :id") suspend fun message(id: String): MessageEntity?
     @Query("SELECT * FROM messages WHERE mine = 1 AND active = 1 LIMIT 1") suspend fun activeSos(): MessageEntity?
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertMessage(message: MessageEntity)
@@ -90,7 +105,8 @@ interface SosDao {
 
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
     ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class, NearbyNode::class,
-    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class, PeerKey::class], version = 6, exportSchema = true)
+    MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class, PeerKey::class,
+    HiddenSos::class], version = 7, exportSchema = true)
 abstract class SosDatabase : RoomDatabase() {
     abstract fun dao(): SosDao
     abstract fun chatDao(): ChatDao

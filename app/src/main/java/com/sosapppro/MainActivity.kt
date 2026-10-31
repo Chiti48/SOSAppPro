@@ -342,6 +342,15 @@ class MainActivity : ComponentActivity() {
                         chatOpenSignal++
                     } catch (_: Exception) { notice("เปิดแชตไม่ได้ กรุณาลองอีกครั้ง") }
                 } },
+                deleteReceivedSos = { id -> action("ลบเคสจากรายการของคุณแล้ว") { session.repository.hideReceivedSos(id) } },
+                sendSosHelp = { sos -> action("เข้าคิวข้อความ “กำลังไปช่วยเหลือ” แล้ว • ส่งเมื่อเชื่อมต่อได้") {
+                    val peer = session.directChat.sendSosHelp(sos)
+                    withContext(Dispatchers.Main) {
+                        directPeer = peer
+                        chatOpenSignal++
+                        if (!running) requestRelay()
+                    }
+                } },
                 openRescuer = { node -> lifecycleScope.launch {
                     try { directPeer = withContext(Dispatchers.IO) { session.directChat.openRescuer(node) }; chatOpenSignal++ }
                     catch (_: Exception) { notice("เปิดแชตผู้ช่วยเหลือไม่ได้ กรุณาลองอีกครั้ง") }

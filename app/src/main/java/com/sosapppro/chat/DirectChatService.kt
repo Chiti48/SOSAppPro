@@ -39,6 +39,13 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         }
         return body.originNodeId
     }
+    suspend fun sendSosHelp(sos: MessageEntity): String {
+        val latest = requireNotNull(db.dao().message(sos.id)) { "ไม่พบคำขอ SOS" }
+        require(latest.active && !latest.deleted) { "คำขอ SOS นี้ปิดแล้ว" }
+        val peer = open(latest)
+        send(peer, "กำลังไปช่วยเหลือ")
+        return peer
+    }
     suspend fun openRescuer(nodeId: String): String {
         val node = requireNotNull(db.nearbyDao().node(nodeId)) { "ไม่พบผู้ช่วยเหลือ" }
         require(node.nodeId != this.nodeId)
