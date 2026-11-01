@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sosapppro.ui.AppStartupScreen
 import com.sosapppro.ui.SosTheme
+import com.sosapppro.data.ThemeMode
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -29,18 +30,22 @@ class AppStartupUiTest {
 
     @Test fun loadingWaitsForReadinessThenCompletesWithoutAnySosAction() {
         var ready by mutableStateOf(false)
+        var theme by mutableStateOf(ThemeMode.LIGHT)
         val finished = AtomicInteger()
         compose.mainClock.autoAdvance = false
-        compose.setContent { SosTheme { AppStartupScreen(ready, null, {}, { finished.incrementAndGet() }) } }
+        compose.setContent { SosTheme(mode = theme) { AppStartupScreen(ready, null, {}, { finished.incrementAndGet() }) } }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithTag("app-startup").assertIsDisplayed()
         compose.onNodeWithText("กำลังเตรียมแอป…").assertIsDisplayed()
         compose.onNodeWithTag("home-sos-button").assertDoesNotExist()
         screenshot("loading")
+        compose.runOnIdle { theme = ThemeMode.DARK }
+        compose.mainClock.advanceTimeBy(800)
+        screenshot("loading-dark")
         compose.mainClock.advanceTimeBy(10_000)
         assertEquals(0, finished.get())
         compose.runOnIdle { ready = true }
-        compose.mainClock.advanceTimeBy(600)
+        compose.mainClock.advanceTimeBy(900)
         compose.waitForIdle()
         assertEquals(1, finished.get())
         compose.mainClock.advanceTimeBy(2_000)

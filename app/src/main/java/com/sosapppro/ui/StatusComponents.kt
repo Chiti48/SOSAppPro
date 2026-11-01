@@ -13,9 +13,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sosapppro.data.UserEntity
+
+@Composable internal fun RescuerCount(count: Int) {
+    val tint = if (count > 0) SafeGreen else Muted
+    Surface(shape = RoundedCornerShape(16.dp),
+        color = if (count > 0) GreenSoft else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.testTag("home-rescuer-count").semantics(mergeDescendants = true) {
+            contentDescription = "เครื่องใกล้ตัวที่เปิดโหมดกู้ภัย $count เครื่อง"
+            liveRegion = LiveRegionMode.Polite
+        }) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(PhosphorIcons.ShieldPlus, null, Modifier.size(24.dp), tint = tint)
+            Text("$count", style = MaterialTheme.typography.titleLarge, color = tint)
+        }
+    }
+}
 
 @Composable internal fun StatusControls(running: Boolean, ready: Boolean, connected: Int,
     onNetwork: (Boolean) -> Unit, openRescue: () -> Unit) {

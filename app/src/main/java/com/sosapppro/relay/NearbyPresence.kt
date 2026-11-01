@@ -48,6 +48,8 @@ data class NearbyNode(@PrimaryKey val nodeId: String, val name: String, val avai
     val payload: String, val hops: Int)
 @Dao interface NearbyDao {
     @Query("SELECT * FROM nearby_nodes WHERE nodeId != :mine ORDER BY issuedAt DESC LIMIT 200") fun observeNodes(mine: String): Flow<List<NearbyNode>>
+    @Query("SELECT expiresAt FROM nearby_nodes WHERE nodeId != :mine AND available = 1")
+    fun observeRescuerExpiries(mine: String): Flow<List<Long>>
     @Query("SELECT * FROM nearby_nodes WHERE nodeId = :id") suspend fun node(id: String): NearbyNode?
     @Upsert suspend fun save(node: NearbyNode)
     @Query("SELECT * FROM nearby_nodes WHERE (expiresAt > :now OR (encryptionKey != '' AND issuedAt > :keyCutoff)) AND hops > 0 ORDER BY issuedAt DESC LIMIT 100")
@@ -58,6 +60,7 @@ data class NearbyNode(@PrimaryKey val nodeId: String, val name: String, val avai
 class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySigner,
     private val encryptionKey: () -> String = { "" }, private val now: () -> Long = System::currentTimeMillis) {
     val nodes = db.nearbyDao().observeNodes(signer.nodeId)
+    val rescuerExpiries = db.nearbyDao().observeRescuerExpiries(signer.nodeId)
     suspend fun hasEncryptionKey(node: String) = db.peerKeyDao().usable(node, now()) != null
     suspend fun refresh(): Unit = db.withTransaction {
         val user = db.dao().user() ?: return@withTransaction

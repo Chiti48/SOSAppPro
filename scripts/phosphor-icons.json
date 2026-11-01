@@ -79,6 +79,7 @@
   "extra": [
     "BatteryFull",
     "Bluetooth",
+    "ListBullets",
     "Moon",
     "Palette",
     "Siren",

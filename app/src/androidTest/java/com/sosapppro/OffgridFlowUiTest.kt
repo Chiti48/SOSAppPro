@@ -44,7 +44,15 @@ class OffgridFlowUiTest {
         compose.onNodeWithTag("rescuer-chat-${signer.nodeId}").performScrollTo().assertIsDisplayed()
         assertTrue(compose.onAllNodesWithText("พร้อมช่วยเหลือ • ประกาศตนเอง").fetchSemanticsNodes().isNotEmpty())
         compose.waitUntil(10_000) { compose.onAllNodesWithText("สถานะเก่า • ยังไม่ทราบว่าพร้อมช่วยเหลือหรือไม่").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("rescuer-chat-${signer.nodeId}").performScrollTo().performClick()
+        val helperCard = compose.onNodeWithTag("rescuer-chat-${signer.nodeId}").performScrollTo().assertHasClickAction()
+        val folder = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+            "startup-card-review").apply { mkdirs() }
+        java.io.File(folder, "nearby-rescuers.png").outputStream().use {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        // Tap the card body, away from its footer, and verify the actual room belongs to this helper.
+        helperCard.performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, 28f)) }
         compose.onNodeWithTag("direct-input").assertIsDisplayed()
         assertNotNull(runBlocking { session.directChat.dao.room(signer.nodeId) })
         assertNull(runBlocking { session.directChat.dao.room(staleSigner.nodeId) })

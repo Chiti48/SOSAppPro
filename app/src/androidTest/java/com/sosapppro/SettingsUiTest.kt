@@ -27,12 +27,13 @@ class SettingsUiTest {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (Build.VERSION.SDK_INT >= 27) { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
         }
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("open-settings").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("nav-3").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithTag("nav-3").performClick()
         val graph = (compose.activity.application as SOSApplication).graph
         val previous = graph.preferences.receivedActiveOnly.value
         try {
             compose.onNodeWithTag("open-settings").performScrollTo().performClick()
-            compose.onNodeWithText("เครือข่ายใกล้ตัว").assertIsDisplayed()
+            compose.onNodeWithText("เครือข่ายใกล้ตัว").performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("ตั้งค่า Bluetooth").assertExists()
             compose.onNodeWithContentDescription("ตั้งค่า สิทธิ์ของแอป").assertExists()
             screenshot("settings-network.png")
@@ -44,13 +45,15 @@ class SettingsUiTest {
                 it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (Build.VERSION.SDK_INT >= 27) { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
             }
-            compose.waitUntil(15_000) { compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15_000) { compose.onAllNodesWithTag("settings-back").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             compose.onNodeWithTag("settings-active-only").performScrollTo().let { if (previous) it.assertIsOff() else it.assertIsOn() }
             screenshot("settings-display.png")
-            compose.onNodeWithText("คู่มือออฟไลน์").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("ใช้งานออฟไลน์อย่างไร").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("SOSAppPro ${BuildConfig.VERSION_NAME}").performScrollTo().assertIsDisplayed()
             screenshot("settings-guide.png")
-            compose.onNodeWithTag("settings-back").performScrollTo().performClick()
+            compose.onNodeWithTag("settings-back").performClick()
+            compose.onNodeWithTag("profile-page-overview").assertIsDisplayed()
+            compose.onNodeWithTag("nav-0").performClick()
             compose.onNodeWithTag("received-active-filter").performScrollTo().let { if (previous) it.assertIsNotSelected() else it.assertIsSelected() }
         } finally {
             runBlocking(Dispatchers.IO) { graph.preferences.setReceivedActiveOnly(previous) }

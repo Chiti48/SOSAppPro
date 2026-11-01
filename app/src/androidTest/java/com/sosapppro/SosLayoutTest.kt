@@ -26,7 +26,8 @@ import java.io.File
 class SosLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val noActions = SosActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _, _ -> }, {}, {})
-    private fun render(fontScale: Float, ownedHistory: Boolean = false, themeMode: com.sosapppro.data.ThemeMode = com.sosapppro.data.ThemeMode.LIGHT) {
+    private fun render(fontScale: Float, ownedHistory: Boolean = false, themeMode: com.sosapppro.data.ThemeMode = com.sosapppro.data.ThemeMode.LIGHT,
+        emptyInbox: Boolean = false) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             it.setTurnScreenOn(true)
@@ -45,13 +46,29 @@ class SosLayoutTest {
                 SosTheme(mode = themeMode) {
                     SosAppScreen(
                         user = UserEntity(localUuid = "ui-preview-device", nodeId = "preview", displayName = "ธนกร", createdAt = 1, updatedAt = 1),
-                        messages = listOf(closed), outbox = listOf(OutboxEntity("preview", "USER", "preview", 1)), peers = emptyList(),
+                        messages = if (emptyInbox) emptyList() else listOf(closed), outbox = listOf(OutboxEntity("preview", "USER", "preview", 1)), peers = emptyList(),
                         running = false, signedIn = false, busy = false, fix = null, locating = false,
                         snackbar = SnackbarHostState(), actions = noActions,
                     )
                 }
             }
         }
+    }
+    @Test fun emptyReceivedSectionMatchesReferenceAndOffersBothFilters() {
+        render(1f, emptyInbox = true)
+        compose.onNodeWithTag("received-section").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("ยังไม่มีคำขอ SOS ใกล้ตัว").assertIsDisplayed()
+        compose.onNodeWithTag("received-count").assertTextEquals("0 รายการ")
+        compose.onNodeWithTag("received-all-filter").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("received-active-filter").assertIsDisplayed().assertIsNotSelected()
+        screenshot("15-received-empty")
+    }
+    @Test fun emptyReceivedSectionSupportsDarkLargeThaiText() {
+        render(1.8f, themeMode = com.sosapppro.data.ThemeMode.DARK, emptyInbox = true)
+        compose.onNodeWithTag("received-all-filter").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("received-active-filter").performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        compose.onNodeWithText("ยังไม่มีคำขอ SOS ใกล้ตัว").performScrollTo().assertIsDisplayed()
+        screenshot("16-received-empty-dark-large")
     }
     private fun screenshot(name: String) {
         compose.mainClock.advanceTimeBy(500)

@@ -54,15 +54,16 @@ class ReceivedSosActionsTest {
         card(message).performScrollTo()
     }
     private fun card(message: MessageEntity) = compose.onNodeWithTag("sos-card-${message.id}")
-    private fun screenshot(name: String) {
+    private fun screenshot(name: String, dialog: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val folder = File(context.getExternalFilesDir(null), "sos-card-review").apply { mkdirs() }
         File(folder, "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            (if (dialog) compose.onNode(isDialog()) else compose.onRoot()).captureToImage()
+                .asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
-    @Test fun cardTapOpensChatAndRightSwipeRequiresDeleteTapWithoutChangingTabs() {
+    @Test fun cardTapOpensChatAndDeletionRequiresConfirmationWhileCancelAndBackKeepCard() {
         val message = request()
         render(message)
         compose.onNodeWithText("SOS ยังเปิดอยู่").assertIsDisplayed()
@@ -77,8 +78,28 @@ class ReceivedSosActionsTest {
         compose.onNodeWithTag("nav-0").assertIsSelected()
         screenshot("02-delete-action")
         compose.onNodeWithTag("sos-delete-${message.id}").performClick()
+        compose.onNodeWithText("ลบการ์ดนี้ออกจากรายการ?").assertIsDisplayed()
+        assertTrue(deletions.isEmpty())
+        screenshot("05-delete-confirmation", dialog = true)
+        compose.onNodeWithTag("sos-cancel-delete-${message.id}").performClick()
+        card(message).assertIsDisplayed()
+        assertTrue(deletions.isEmpty())
+        card(message).performTouchInput { swipeRight() }
+        compose.onNodeWithTag("sos-delete-${message.id}").performClick()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithTag("sos-confirm-delete-${message.id}").assertDoesNotExist()
+        card(message).assertIsDisplayed()
+        assertTrue(deletions.isEmpty())
+        card(message).performTouchInput { swipeRight() }
+        compose.onNodeWithTag("sos-delete-${message.id}").performClick()
+        compose.runOnIdle { busy.value = true }
+        compose.onNodeWithTag("sos-confirm-delete-${message.id}").assertIsNotEnabled()
+        assertTrue(deletions.isEmpty())
+        compose.runOnIdle { busy.value = false }
+        compose.onNodeWithTag("sos-confirm-delete-${message.id}").assertIsEnabled().performClick()
         compose.onNodeWithTag("received-sos-${message.id}").assertDoesNotExist()
         assertEquals(listOf(message.id), deletions)
+        compose.onNodeWithTag("nav-0").assertIsSelected()
     }
 
     @Test fun leftSwipeStaysOpenAndOnlyButtonTapSendsWhileCardTapClosesActions() {

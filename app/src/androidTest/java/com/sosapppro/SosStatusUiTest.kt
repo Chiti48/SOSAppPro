@@ -74,7 +74,7 @@ class SosStatusUiTest {
         compose.onNodeWithTag("received-active-filter").performScrollTo().performClick()
         compose.onNodeWithTag("received-sos-${expired.id}").assertDoesNotExist()
         status(first, "รอยืนยันสถานะล่าสุด").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("received-active-filter").performScrollTo().performClick()
+        compose.onNodeWithTag("received-all-filter").performScrollTo().performClick()
         status(expired, "ข้อมูล SOS หมดอายุ • รออัปเดตจากผู้ส่ง").performScrollTo().assertIsDisplayed()
 
         compose.runOnIdle { running.value = true; connected.value = setOf(first.originNodeId) }
@@ -91,7 +91,31 @@ class SosStatusUiTest {
         compose.waitUntil(25_000) {
             compose.onAllNodesWithTag("received-sos-${message.id}").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithTag("received-active-filter").performScrollTo().performClick()
+        compose.onNodeWithTag("received-all-filter").performScrollTo().performClick()
         status(message, "ข้อมูล SOS หมดอายุ • รออัปเดตจากผู้ส่ง").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun searchAndExclusiveFiltersUpdateCountAndDistinguishNoMatches() {
+        val now = System.currentTimeMillis()
+        val fresh = request("อาสา Milk", now + DAY_MS)
+        val expired = request("ผู้ส่งเก่า", now - 1)
+        render(listOf(fresh, expired))
+        compose.onNodeWithTag("received-all-filter").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("received-count").assertTextEquals("2 รายการ")
+        compose.onNodeWithTag("received-active-filter").performClick().assertIsSelected().performClick().assertIsSelected()
+        compose.onNodeWithTag("received-all-filter").assertIsNotSelected()
+        compose.onNodeWithTag("received-count").assertTextEquals("1 รายการ")
+        compose.onNodeWithTag("received-sos-${expired.id}").assertDoesNotExist()
+        compose.onNodeWithTag("received-all-filter").performClick().assertIsSelected()
+        compose.onNodeWithTag("received-search").performScrollTo().performTextReplacement("ผู้ส่งเก่า")
+        compose.onNodeWithTag("received-count").assertTextEquals("1 รายการ")
+        compose.onNodeWithTag("received-sos-${fresh.id}").assertDoesNotExist()
+        compose.onNodeWithTag("received-search").performTextReplacement("ไม่ตรงกับคำขอใด")
+        compose.onNodeWithText("ไม่พบคำขอที่ตรงกับคำค้นหา").assertExists()
+        compose.onNodeWithText("ยังไม่มีคำขอ SOS ใกล้ตัว").assertDoesNotExist()
+        compose.onNodeWithTag("received-count").assertTextEquals("0 รายการ")
+        compose.onNodeWithTag("received-clear-search").performClick()
+        compose.onNodeWithTag("received-count").assertTextEquals("2 รายการ")
+        compose.onNodeWithTag("received-empty").assertDoesNotExist()
     }
 }

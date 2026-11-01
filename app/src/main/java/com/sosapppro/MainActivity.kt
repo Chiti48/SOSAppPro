@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
         val running by session.relay.running.collectAsState()
         val relayStatus by session.relay.status.collectAsState()
         val nearbyNodes by session.presence.nodes.collectAsState(emptyList())
+        val rescuerExpiries by session.presence.rescuerExpiries.collectAsState(emptyList())
         val rescueCases by session.rescue.cases.collectAsState(emptyList())
         val chatUid = if (signedIn) graph.cloud.auth?.currentUser?.uid else null
         val chatMessages by remember(chatUid) { chatUid?.let(session.database.chatDao()::messages) ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -376,6 +377,7 @@ class MainActivity : ComponentActivity() {
             sosOpenSignal = if (notifiedSessionId == session.id) sosOpenSignal else 0,
             notifiedSosId = notifiedSosId,
             nearbyNodes = nearbyNodes,
+            rescuerExpiries = rescuerExpiries,
             rescueCases = rescueCases,
             connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,

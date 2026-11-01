@@ -91,12 +91,14 @@ data class SosActions(
     networkLinks: Map<String, String> = emptyMap(),
     deviceReports: Map<String, com.sosapppro.relay.DeviceReport> = emptyMap(),
     scanNetwork: () -> Unit = {},
+    rescuerExpiries: List<Long> = emptyList(),
 ) {
     val pendingSync = outbox.size + pendingBackups
     val readyPeers = if (running) connectedNodeIds.size else 0
     val currentTime by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(5_000) }
     }
+    val rescuerCount = if (running) rescuerExpiries.count { it > currentTime } else 0
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var rescueOpen by rememberSaveable { mutableStateOf(false) }
@@ -105,6 +107,8 @@ data class SosActions(
     var rescuer by rememberSaveable(user?.localUuid, user?.revision) { mutableStateOf(user?.rescuer ?: false) }
     var activeOnly by rememberSaveable { mutableStateOf(defaultActiveOnly) }
     var sosSearch by rememberSaveable { mutableStateOf("") }
+    var rescuerSearch by rememberSaveable { mutableStateOf("") }
+    var freshRescuersOnly by rememberSaveable { mutableStateOf(false) }
     var consumedSosSignal by rememberSaveable { mutableIntStateOf(0) }
     var scrolledSosSignal by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(defaultActiveOnly) { activeOnly = defaultActiveOnly }
@@ -228,7 +232,7 @@ data class SosActions(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (page == 0) AppLogo(36.dp)
                     Text(when (page) {
-                        0 -> "สวัสดี, ${user?.displayName?.takeIf { it.isNotBlank() } ?: "คุณ"}"
+                        0 -> user?.displayName?.takeIf { it.isNotBlank() } ?: "คุณ"
                         1 -> "ขอความช่วยเหลือ"
                         2 -> "การส่งข้อมูล"
                         else -> "โปรไฟล์ของคุณ"
@@ -238,7 +242,8 @@ data class SosActions(
                         "เลือกประเภทหรือพิมพ์รายละเอียด แล้วกดกระจายสัญญาณ SOS การเลือกประเภทเพียงอย่างเดียวจะยังไม่ส่งคำขอ\n\nบันทึกได้แม้ไม่มีอินเทอร์เน็ต และส่งได้โดยไม่ต้องรอพิกัด\n\nบันทึก SOS คือการสร้างคำขอในแอป ยังไม่ได้หมายความว่ามีเจ้าหน้าที่รับเรื่องแล้ว")
                     if (page == 2) HelpButton("การส่งและซิงก์ข้อมูล",
                         "ข้อมูลอยู่ในเครื่อง และรอส่งต่อเมื่อเชื่อมต่อได้\n\nNearby ส่งต่อให้อุปกรณ์ใกล้ตัวโดยไม่ใช้อินเทอร์เน็ต ส่วน Cloud สำรองข้อมูลโดยใช้อินเทอร์เน็ตและบัญชี\n\nสถานะการส่งข้อมูล ไม่ได้ยืนยันว่ามีเจ้าหน้าที่อ่านหรือกำลังเดินทางมาช่วย")
-                    IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
+                    if (page == 0) RescuerCount(rescuerCount)
+                    else IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
                         Icon(PhosphorIcons.GearSix, "ตั้งค่าแอป")
                     }
                     if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", PhosphorIcons.Flask, Amber, AmberSoft)
@@ -261,20 +266,16 @@ data class SosActions(
                         }
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.isCurrentRequest(currentTime)) &&
                             (sosSearch.isBlank() || it.signed().body.let { body -> body.text.contains(sosSearch, true) || body.authorName.contains(sosSearch, true) }) }
-                        SectionTitle("SOS ที่ได้รับ", "${received.size} รายการ")
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedTextField(sosSearch, { sosSearch = it }, placeholder = { Text("ค้นหา SOS / ชื่อผู้ส่ง") },
-                                leadingIcon = { Icon(PhosphorIcons.MagnifyingGlass, null) },
-                                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            FilterChip(activeOnly, { activeOnly = !activeOnly }, modifier = Modifier.testTag("received-active-filter"), label = { Text("เฉพาะคำขอที่เปิดอยู่") })
-                        }
-                        if (received.isEmpty()) EmptyCard(PhosphorIcons.Tray, "ยังไม่มีคำขอจากคนใกล้ตัว", "คำขอที่ได้รับผ่านเครือข่ายจะแสดงที่นี่")
+                        ReceivedSosSection(received.size, messages.any { !it.mine && !it.deleted },
+                            sosSearch, { sosSearch = it }, activeOnly, { activeOnly = it }) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         received.forEach { message ->
                             key(message.id) {
                             val requester = remember(message.id) { BringIntoViewRequester() }
                             Box(Modifier.bringIntoViewRequester(requester).testTag("received-sos-${message.id}")) {
                                 ReceivedSosActions(message.id, enabled = !busy, canHelp = message.active && !message.deleted,
+                                    border = BorderStroke(if (message.isCurrentRequest(currentTime)) 2.dp else 1.dp,
+                                        if (message.isCurrentRequest(currentTime)) SosRed else Line),
                                     onDelete = { actions.deleteReceivedSos(message.id) },
                                     onHelp = { actions.sendSosHelp(message) }) { closeActions ->
                                     ReceivedSosRow(message, currentTime, if (running) connectedNodeIds else emptySet(),
@@ -291,17 +292,10 @@ data class SosActions(
                             }
                         }
                         }
+                        }
                         val rescuers = nearbyNodes.filter { node -> node.available && messages.none { it.originNodeId == node.nodeId && it.active && !it.deleted && it.expiresAt > currentTime } }
-                        SectionTitle("ผู้ช่วยเหลือใกล้ตัว", "${rescuers.count { it.expiresAt > currentTime }} สถานะล่าสุด")
-                        rescuers.forEach { node -> Panel {
-                            Text(node.name, style = MaterialTheme.typography.titleMedium)
-                            val fresh = node.expiresAt > currentTime
-                            StatusPill(if (fresh) "พร้อมช่วยเหลือ • ประกาศตนเอง" else "สถานะเก่า • ยังไม่ทราบว่าพร้อมช่วยเหลือหรือไม่",
-                                PhosphorIcons.ShieldPlus, if (fresh) SafeGreen else Muted,
-                                if (fresh) GreenSoft else Canvas)
-                            Text("อัปเดต ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(node.issuedAt))}", color = Muted)
-                            TextButton(onClick = { actions.openRescuer(node.nodeId) }, modifier = Modifier.testTag("rescuer-chat-${node.nodeId}")) { Text("แชตกับผู้ช่วยเหลือ") }
-                        } }
+                        NearbyRescuersSection(rescuers, currentTime, rescuerSearch, { rescuerSearch = it },
+                            freshRescuersOnly, { freshRescuersOnly = it }, actions.openRescuer)
                     }
                     1 -> {
                         if (active != null) StatusPill("คุณมี SOS ที่เปิดอยู่", PhosphorIcons.Warning, SosRed, RedSoft)
@@ -518,8 +512,7 @@ data class SosActions(
         SosStatus.CLOSED -> "ปิดคำขอแล้ว"
     }
     Surface(onClick = onChat, modifier = Modifier.fillMaxWidth().testTag("sos-card-${message.id}"),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (open) 2.dp else 1.dp, if (open) SosRed else Line)) {
+        color = MaterialTheme.colorScheme.surface) {
         Column {
         Surface(color = if (open) RedSoft else Canvas, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
