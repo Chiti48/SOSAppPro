@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import com.sosapppro.relay.*
 import com.sosapppro.ui.*
 import org.junit.Assert.*
@@ -14,6 +15,28 @@ import java.io.File
 
 class NearbyNetworkUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @Test fun sheetSearchShrinksShowsVerifiedSuccessAndExpandsAgain() {
+        val phase = mutableStateOf(ConnectionSearch.IDLE)
+        var scans = 0
+        compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
+        compose.setContent { SosTheme {
+            NearbyNetworkCard("local", "เครื่องนี้", emptyList(), emptyMap(), emptyList(), emptyMap(),
+                false, "", 0L, phase.value) { scans++; phase.value = ConnectionSearch.STARTING }
+        } }
+        compose.onNodeWithTag("network-scan").assertTextEquals("ค้นหาการเชื่อมต่อ")
+        compose.onNodeWithTag("network-details").performClick()
+        val button = compose.onNodeWithTag("network-sheet-scan")
+        button.performScrollTo().assertTextEquals("ค้นหาการเชื่อมต่อ").performClick()
+        button.assertIsNotEnabled().assertWidthIsEqualTo(52.dp)
+        button.assertContentDescriptionEquals("กำลังเตรียมค้นหาการเชื่อมต่อ")
+        compose.runOnIdle { phase.value = ConnectionSearch.SEARCHING }
+        button.assertContentDescriptionEquals("กำลังค้นหาการเชื่อมต่อ")
+        assertEquals(1, scans)
+        compose.runOnIdle { phase.value = ConnectionSearch.CONNECTED }
+        button.assertContentDescriptionEquals("เชื่อมต่อเครื่องใหม่แล้ว").assertWidthIsEqualTo(52.dp)
+        compose.runOnIdle { phase.value = ConnectionSearch.IDLE }
+        button.assertIsEnabled().assertTextEquals("ค้นหาการเชื่อมต่อ").assertWidthIsAtLeast(120.dp)
+    }
     @Test fun distinguishesDirectRelayUnverifiedAndStaleBatteryAndOffersScan() {
         val a = DirectTestSigner(); val b = DirectTestSigner(); val c = DirectTestSigner()
         val time = System.currentTimeMillis()
@@ -29,7 +52,7 @@ class NearbyNetworkUiTest {
         compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
         compose.setContent { SosTheme { Column {
             NearbyNetworkCard(a.nodeId, "เครื่อง A", listOf(Peer("B", "เครื่อง B", true), Peer("D", "กำลังตรวจ", true)),
-                mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, { scans++ }, {})
+                mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, ConnectionSearch.IDLE, { scans++ })
         } } }
         compose.onNodeWithText("เชื่อมต่ออยู่ 1 เครื่อง").assertIsDisplayed()
         compose.onNodeWithTag("network-scan").performClick(); assertEquals(1, scans)

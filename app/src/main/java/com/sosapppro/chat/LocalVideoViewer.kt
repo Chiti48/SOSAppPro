@@ -31,7 +31,7 @@ import java.io.File
     var failed by remember(file.path) { mutableStateOf(false) }
     var ready by remember(file.path) { mutableStateOf(false) }
     var playing by remember(file.path) { mutableStateOf(false) }
-    val player = remember(file.path) {
+    val player = remember(file.path, lifecycle) {
         ExoPlayer.Builder(context).build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)

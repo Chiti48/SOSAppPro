@@ -19,7 +19,7 @@ import com.sosapppro.ui.icons.PhosphorIcons
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable internal fun NearbyNetworkCard(localId: String, localName: String, peers: List<Peer>,
     links: Map<String, String>, nodes: List<NearbyNode>, reports: Map<String, DeviceReport>,
-    running: Boolean, status: String, now: Long, scan: () -> Unit, start: () -> Unit) {
+    running: Boolean, status: String, now: Long, search: ConnectionSearch, scan: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var showKnown by rememberSaveable { mutableStateOf(false) }
     val ready = if (running) peers.filter { it.connected && links.containsKey(it.id) }.distinctBy { links[it.id] } else emptyList()
@@ -39,11 +39,7 @@ import com.sosapppro.ui.icons.PhosphorIcons
                 Icon(PhosphorIcons.CaretRight, "ดูเครื่องที่เชื่อมต่อ")
             }
         }
-        TextButton(onClick = if (running) scan else start, modifier = Modifier.testTag("network-scan")) {
-            Icon(PhosphorIcons.MagnifyingGlass, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (running) "ค้นหาอุปกรณ์" else "เปิดเครือข่าย")
-        }
+        ConnectionSearchButton(search, scan, "network-scan", filled = false)
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -70,7 +66,8 @@ import com.sosapppro.ui.icons.PhosphorIcons
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(PhosphorIcons.WifiSlash, null, Modifier.size(48.dp), tint = Muted)
                         Text("ยังไม่มีเครื่องเชื่อมต่อ", style = MaterialTheme.typography.titleMedium)
-                        Text(if (running) "เปิดเครือข่ายบนเครื่องอื่นเพื่อเชื่อมต่อ" else "เปิดเครือข่ายเพื่อค้นหาเครื่องใกล้ตัว",
+                        Text(if (running) "เปิด SOSAppPro แล้วแตะ “ค้นหาการเชื่อมต่อ” บนอีกเครื่อง"
+                            else "แตะ “ค้นหาการเชื่อมต่อ” บนทั้งสองเครื่อง",
                             style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 }
@@ -106,12 +103,7 @@ import com.sosapppro.ui.icons.PhosphorIcons
                     }
                 }
             }
-            Button(onClick = if (running) scan else start, modifier = Modifier.fillMaxWidth().testTag("network-sheet-scan"),
-                contentPadding = PaddingValues(16.dp)) {
-                Icon(PhosphorIcons.MagnifyingGlass, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (running) "ค้นหาอุปกรณ์ใกล้เคียง" else "เปิดเครือข่ายและค้นหา")
-            }
+            ConnectionSearchButton(search, { showKnown = false; scan() }, "network-sheet-scan")
             // Keep operational feedback available without filling the list with explanatory copy.
             if (status.isNotBlank()) Text(status, color = Muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.testTag("relay-status"))

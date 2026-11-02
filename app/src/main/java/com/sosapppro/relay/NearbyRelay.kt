@@ -21,6 +21,7 @@ import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
 enum class PeerStage { FOUND, CONNECTING, VERIFYING, RETRYING }
+enum class ConnectionSearch { IDLE, STARTING, SEARCHING, CONNECTED, NO_NEW_CONNECTION, FAILED }
 data class RelayNotice(val message: String, val requiresAction: Boolean = false)
 data class Peer(val id: String, val name: String, val connected: Boolean = false,
     val stage: PeerStage = PeerStage.CONNECTING, val detail: String = "")
@@ -44,8 +45,36 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true })
     val chatNodes = direct.nodes
     val deviceReports: StateFlow<Map<String, DeviceReport>> = telemetry?.reports ?: MutableStateFlow(emptyMap())
-    @Volatile private var scanRequested = false
-    fun requestDiscovery() { if (running.value) scanRequested = true }
+    private val search = MutableStateFlow(ConnectionSearch.IDLE)
+    val connectionSearch = search.asStateFlow()
+    private var previousNodes = emptySet<String>()
+    private var searchChangedAt = 0L
+
+    @Synchronized fun requestDiscovery(): Boolean {
+        if (search.value != ConnectionSearch.IDLE) return false
+        previousNodes = chatNodes.value.values.toSet()
+        search.value = ConnectionSearch.STARTING
+        return true
+    }
+    fun cancelPendingDiscovery() { search.compareAndSet(ConnectionSearch.STARTING, ConnectionSearch.IDLE) }
+
+    private fun transitionSearch(from: ConnectionSearch, to: ConnectionSearch) {
+        val changedAt = elapsed()
+        if (search.compareAndSet(from, to)) searchChangedAt = changedAt
+    }
+    private fun updateSearchResult() {
+        val phase = search.value
+        val age = elapsed() - searchChangedAt
+        when (phase) {
+            ConnectionSearch.SEARCHING -> when {
+                chatNodes.value.values.any { it !in previousNodes } -> transitionSearch(phase, ConnectionSearch.CONNECTED)
+                age >= 30_000 -> transitionSearch(phase, ConnectionSearch.NO_NEW_CONNECTION)
+            }
+            ConnectionSearch.CONNECTED, ConnectionSearch.NO_NEW_CONNECTION, ConnectionSearch.FAILED ->
+                if (age >= 1_500) transitionSearch(phase, ConnectionSearch.IDLE)
+            else -> Unit
+        }
+    }
     private var pump: Job? = null
     private var maintenance: Job? = null
     private var sessionScope: CoroutineScope? = null
@@ -229,6 +258,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 while (isActive) {
                     isolated { maintainConnections(epoch) }
                     isolated { discovered.forEach(::requestPeer) }
+                    updateSearchResult()
                     val ready = direct.nodes.value.values.toSet().size
                     status.value = retryStatus?.takeIf { elapsed() - it.second < 15_000 }?.first ?: when {
                         ready > 0 -> "พร้อมรับและส่งต่อ $ready เครื่อง • ${if (discovering) "กำลังค้นหาเครื่องเพิ่ม" else "ดูแลการเชื่อมต่ออยู่"}"
@@ -290,10 +320,11 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         } catch (e: Exception) { stop(); throw e }
     }
     fun stop() {
+        search.value = ConnectionSearch.IDLE
         if (!running.value && pump == null) return
         direct.stop()
         running.value = false; pump?.cancel(); pump = null
-        maintenance?.cancel(); maintenance = null; telemetry?.clear(); scanRequested = false
+        maintenance?.cancel(); maintenance = null; telemetry?.clear()
         sessionScope?.cancel(); sessionScope = null
         client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()
         peers.value = emptyList(); attempts.clear(); transfers.clear(); connecting.clear(); sessionBindings.clear()
@@ -335,6 +366,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         }
         discovering = true
         discoveryChangedAt = elapsed()
+        transitionSearch(ConnectionSearch.STARTING, ConnectionSearch.SEARCHING)
     }
     private suspend fun maintainConnections(epoch: Long) {
         val stalled = recovery.timedOut() + connectedAt.filter { (id, at) ->
@@ -358,11 +390,16 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             // A fresh discovery callback will replace stale endpoint IDs after a radio restart.
             discovered.clear()
         }
-        if (scanRequested) {
-            scanRequested = false
-            if (discovering) client.stopDiscovery()
-            discovering = false
-            startDiscovery(epoch)
+        if (search.value == ConnectionSearch.STARTING) {
+            try {
+                if (discovering) client.stopDiscovery()
+                discovering = false
+                discovered.clear()
+                startDiscovery(epoch)
+            } catch (e: Exception) {
+                transitionSearch(ConnectionSearch.STARTING, ConnectionSearch.FAILED)
+                throw e
+            }
         }
         if (!discovering && elapsed() - discoveryChangedAt >= if (connected) 5_000 else 2_000) {
             startDiscovery(epoch)

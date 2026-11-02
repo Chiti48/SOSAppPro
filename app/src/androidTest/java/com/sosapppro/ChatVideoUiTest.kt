@@ -68,6 +68,25 @@ class ChatVideoUiTest {
         compose.onNodeWithTag("video-viewer").assertDoesNotExist()
     }
 
+    @Test fun voiceBubblePlaysAndPausesInline() {
+        wake()
+        val clip = File.createTempFile("voice-ui-", ".mp4", context.cacheDir)
+        try {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("video-portrait.mp4").use { input ->
+                clip.outputStream().use(input::copyTo)
+            }
+            compose.setContent { SosTheme { ChatVoice(voiceName(4, listOf(0, 8, 15))) { clip } } }
+            compose.onNodeWithContentDescription("ฟังข้อความเสียง").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription("พักข้อความเสียง").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("พักข้อความเสียง").performClick()
+            compose.waitUntil(2_000) {
+                compose.onAllNodesWithContentDescription("ฟังข้อความเสียง").fetchSemanticsNodes().isNotEmpty()
+            }
+        } finally { clip.delete() }
+    }
+
     @Test fun receivedNearbyVideoOnlyOpensAfterCompleteAndPlaysInsideApp() {
         wake()
         val dbs = (0..1).map { Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build() }

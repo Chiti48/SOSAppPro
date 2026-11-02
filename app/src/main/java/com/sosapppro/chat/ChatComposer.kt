@@ -1,6 +1,11 @@
 package com.sosapppro.chat
 
 import com.sosapppro.ui.icons.PhosphorIcons
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import android.os.SystemClock
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -66,6 +71,10 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
     var recorder by remember(key) { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember(key) { mutableStateOf<File?>(null) }
     var seconds by remember(key) { mutableIntStateOf(0) }
+    val levels = remember(key) { mutableStateListOf<Int>() }
+    var started by remember(key) { mutableLongStateOf(0L) }
+    var voiceFilename by rememberSaveable(key) { mutableStateOf("") }
+    var sendVoice by rememberSaveable(key) { mutableStateOf(false) }
     var recordingReadyPath by rememberSaveable(key) { mutableStateOf("") }
     val attachment = if (path.isBlank()) null else ChatAttachment(path, name, mime, size)
     fun action(block: suspend () -> Unit) {
@@ -100,7 +109,10 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         try { active.stop(); valid = file != null && file.length() > 0 } catch (_: Exception) {
             error = "เสียงสั้นเกินไป กรุณาลองบันทึกใหม่"
         } finally { active.release() }
-        if (keep && valid) recordingReadyPath = file!!.absolutePath else file?.delete()
+        if (keep && valid) {
+            voiceFilename = voiceName(((SystemClock.elapsedRealtime() - started) / 1000).toInt(), levels)
+            recordingReadyPath = file!!.absolutePath
+        } else { sendVoice = false; file?.delete() }
     }
     fun startRecording() {
         try {
@@ -113,6 +125,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                 active.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 active.setAudioEncodingBitRate(64000); active.setAudioSamplingRate(44100)
                 active.setOutputFile(file.absolutePath); active.prepare(); active.start()
+                levels.clear(); started = SystemClock.elapsedRealtime(); sendVoice = false
                 recordingFile = file; recorder = active; seconds = 0
             } catch (e: Exception) { active.release(); file.delete(); throw e }
         } catch (_: Exception) { error = "เปิดไมโครโฟนไม่ได้ ตรวจว่าไม่มีแอปอื่นใช้งานอยู่" }
@@ -121,11 +134,28 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
         if (granted) startRecording() else error = "ยังไม่ได้รับสิทธิ์ไมโครโฟน คุณยังพิมพ์ข้อความได้"
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) import(uri) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+    var cameraMenu by remember(key) { mutableStateOf(false) }
+    fun finishCapture(success: Boolean, mimeType: String) {
         val file = cameraPath.takeIf { it.isNotBlank() }?.let(::File)
-        if (success && file != null) import(captureUri(file), "photo-${System.currentTimeMillis()}.jpg", "image/jpeg", file)
-        else file?.delete()
         cameraPath = ""
+        if (success && file != null) import(captureUri(file), file.name, mimeType, file)
+        else file?.delete()
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { finishCapture(it, "image/jpeg") }
+    val videoCamera = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { finishCapture(it, "video/mp4") }
+    fun capture(video: Boolean) {
+        cameraMenu = false
+        val folder = File(context.cacheDir, "chat_capture").apply { mkdirs() }
+        val filename = if (video) "video-${UUID.randomUUID()}.mp4" else "photo-${UUID.randomUUID()}.jpg"
+        val file = File(folder, filename)
+        try {
+            cameraPath = file.absolutePath
+            (if (video) videoCamera else camera).launch(captureUri(file))
+        } catch (_: Exception) {
+            file.delete()
+            cameraPath = ""
+            error = "ไม่พบแอปกล้องที่ใช้งานได้"
+        }
     }
     fun location() = action {
         val manager = context.getSystemService(LocationManager::class.java)
@@ -161,13 +191,28 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
     }
     LaunchedEffect(recordingReadyPath) {
         val file = recordingReadyPath.takeIf { it.isNotBlank() }?.let(::File) ?: return@LaunchedEffect
-        try { assign(attachments.import(captureUri(file), "voice-${System.currentTimeMillis()}.m4a", "audio/mp4")) }
+        try {
+            val voice = attachments.import(captureUri(file), voiceFilename, "audio/mp4")
+            assign(voice)
+            if (sendVoice) {
+                send("", voice)
+                path = ""
+            }
+        }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = "บันทึกไฟล์เสียงไม่ได้ กรุณาลองอีกครั้ง" }
-        finally { file.delete(); recordingReadyPath = "" }
+        catch (_: Exception) { error = "เตรียมหรือส่งข้อความเสียงไม่สำเร็จ กรุณาลองอีกครั้ง" }
+        finally { file.delete(); sendVoice = false; recordingReadyPath = "" }
     }
     LaunchedEffect(recorder) {
-        if (recorder != null) while (isActive) { delay(1000); seconds++; if (seconds >= 120) { stopRecording(true); break } }
+        val active = recorder ?: return@LaunchedEffect
+        while (isActive) {
+            delay(100)
+            if (recorder !== active) break
+            val amplitude = runCatching { active.maxAmplitude }.getOrDefault(0)
+            levels.add((kotlin.math.sqrt(amplitude.coerceAtLeast(0) / 32767f) * 15).toInt().coerceIn(0, 15))
+            seconds = ((SystemClock.elapsedRealtime() - started) / 1000).toInt()
+            if (seconds >= 120) { stopRecording(true); break }
+        }
     }
     val available = enabled && !busy && recorder == null && recordingReadyPath.isBlank()
     viewingVideo?.let { LocalVideoViewer(it) { viewingVideo = null } }
@@ -187,6 +232,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (mime.startsWith("image/")) Text("รูปภาพพร้อมส่ง")
+                    else if (mime.startsWith("audio/")) ChatVoice(name) { File(path) }
                     else if (mime.startsWith("video/")) ChatVideoPreview(path, "draft-video", enabled = available,
                         modifier = Modifier.widthIn(max = 160.dp), loadFile = { File(path) }, onOpen = { viewingVideo = File(path) })
                     else {
@@ -197,37 +243,61 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                 IconButton(onClick = { attachments.discard(attachment); path = "" }, enabled = available) { Icon(PhosphorIcons.X, "เอาไฟล์ออก") }
             }
         }
-        if (recorder != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("กำลังบันทึกเสียง $seconds / 120 วินาที", Modifier.weight(1f))
-            TextButton(onClick = { stopRecording(false) }) { Text("ยกเลิก") }
-            TextButton(onClick = { stopRecording(true) }) { Text("หยุดบันทึก") }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(text, { text = it.take(if (locationDraft.isBlank()) 2000 else 1200) }, Modifier.weight(1f).testTag(inputTag),
-                placeholder = { Text("พิมพ์ข้อความ…") }, maxLines = 4, enabled = available, shape = RoundedCornerShape(20.dp))
-            FilledIconButton(onClick = { action { send(decodeLocation(locationDraft)?.copy(caption = text)?.encode() ?: text, attachment); text = ""; path = ""; locationDraft = "" } },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink),
-                enabled = available && (text.isNotBlank() || attachment != null || locationDraft.isNotBlank()), modifier = Modifier.testTag(sendTag)) {
-                Icon(PhosphorIcons.PaperPlaneTilt, "ส่งข้อความ")
+        val hasDraft = text.isNotBlank() || attachment != null || locationDraft.isNotBlank()
+        if (recorder != null) {
+            Surface(color = BrandPink, contentColor = OnPink, shape = RoundedCornerShape(28.dp)) {
+                Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { stopRecording(true) }) { Text("■", modifier = Modifier.semantics { contentDescription = "หยุดบันทึก" }) }
+                    VoiceWave(levels, Modifier.weight(1f))
+                    Text(voiceTime(seconds))
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            IconButton(onClick = {
-                try {
-                    val file = File(File(context.cacheDir, "chat_capture").apply { mkdirs() }, "photo-${UUID.randomUUID()}.jpg")
-                    cameraPath = file.absolutePath; camera.launch(captureUri(file))
-                } catch (_: Exception) { error = "ไม่พบแอปกล้องที่ใช้งานได้" }
-            }, enabled = available && canAttach, modifier = Modifier.testTag("composer-camera")) { Icon(PhosphorIcons.Camera, "ถ่ายรูป") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { stopRecording(false) }) { Icon(PhosphorIcons.Trash, "ลบเสียง") }
+                Text("กำลังบันทึกเสียง", style = MaterialTheme.typography.labelMedium)
+                FilledIconButton(onClick = { sendVoice = true; stopRecording(true) }, enabled = enabled && canAttach,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink)) {
+                    Icon(PhosphorIcons.PaperPlaneTilt, "ส่งข้อความเสียง")
+                }
+            }
+        } else Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant, shape = RoundedCornerShape(28.dp)) {
+          Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                FilledIconButton(colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink), onClick = { cameraMenu = true }, enabled = available && canAttach,
+                    modifier = Modifier.testTag("composer-camera")) { Icon(PhosphorIcons.Camera, "เปิดกล้อง") }
+                DropdownMenu(cameraMenu, { cameraMenu = false }) {
+                    DropdownMenuItem(text = { Text("ถ่ายรูป") }, onClick = { capture(false) })
+                    DropdownMenuItem(text = { Text("ถ่ายวิดีโอ") }, onClick = { capture(true) })
+                }
+            }
+            BasicTextField(text, { text = it.take(if (locationDraft.isBlank()) 2000 else 1200) },
+                Modifier.weight(1f).testTag(inputTag), enabled = available, maxLines = 4,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), decorationBox = { inner ->
+                    Box { if (text.isEmpty()) Text("ส่งข้อความ…", maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant); inner() }
+                })
+            if (hasDraft) FilledIconButton(onClick = { action {
+                send(decodeLocation(locationDraft)?.copy(caption = text)?.encode() ?: text, attachment)
+                text = ""; path = ""; locationDraft = ""
+            } }, enabled = available, modifier = Modifier.testTag(sendTag),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = BrandPink, contentColor = OnPink)) {
+                Icon(PhosphorIcons.PaperPlaneTilt, "ส่งข้อความ")
+            } else {
             IconButton(onClick = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                 else microphone.launch(Manifest.permission.RECORD_AUDIO)
             }, enabled = available && canAttach, modifier = Modifier.testTag("composer-microphone")) { Icon(PhosphorIcons.Microphone, "บันทึกเสียง") }
             IconButton(onClick = { picker.launch(arrayOf("image/*", "video/*")) }, enabled = available && canAttach,
-                modifier = Modifier.testTag("composer-gallery")) { Icon(PhosphorIcons.Images, "คลังภาพและวิดีโอ") }
+                modifier = Modifier.testTag("composer-gallery")) { Icon(PhosphorIcons.Image, "คลังภาพและวิดีโอ") }
             IconButton(onClick = { stickers = true }, enabled = available, modifier = Modifier.testTag("composer-stickers")) { Icon(PhosphorIcons.Smiley, "สติกเกอร์") }
+            }
             Box {
                 IconButton(onClick = { menu = true }, enabled = available, modifier = Modifier.testTag("composer-more")) { Icon(PhosphorIcons.PlusCircle, "เพิ่มเติม") }
                 DropdownMenu(menu, { menu = false }) {
+                    if (hasDraft) {
+                        DropdownMenuItem(text = { Text("คลังภาพและวิดีโอ") }, enabled = canAttach, onClick = { menu = false; picker.launch(arrayOf("image/*", "video/*")) })
+                        DropdownMenuItem(text = { Text("สติกเกอร์") }, onClick = { menu = false; stickers = true })
+                    }
                     DropdownMenuItem(text = { Text("แนบเอกสาร") }, enabled = canAttach, onClick = { menu = false; picker.launch(CHAT_MIME_TYPES.filter { !it.startsWith("image/") && !it.startsWith("video/") && !it.startsWith("audio/") }.toTypedArray()) })
                     DropdownMenuItem(text = { Text("ส่งตำแหน่งที่ตั้ง") }, onClick = {
                         menu = false
@@ -244,6 +314,7 @@ fun stickerText(value: String) = "[สติกเกอร์] $value"
                     if (locationTarget != null) DropdownMenuItem(text = { Text("แชร์ตำแหน่งสด") }, onClick = { menu = false; liveDialog = true })
                 }
             }
+        }
         }
         if (!canAttach) Text("ห้องนี้ยังไม่พร้อมรับไฟล์แนบ กรุณาตรวจบริการเก็บไฟล์", style = MaterialTheme.typography.labelSmall)
     }

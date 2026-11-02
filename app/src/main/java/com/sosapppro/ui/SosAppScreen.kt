@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.sosapppro.BuildConfig
 import com.sosapppro.data.*
 import com.sosapppro.relay.Peer
+import com.sosapppro.relay.ConnectionSearch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,8 +91,9 @@ data class SosActions(
     relayStatus: String = "",
     networkLinks: Map<String, String> = emptyMap(),
     deviceReports: Map<String, com.sosapppro.relay.DeviceReport> = emptyMap(),
-    scanNetwork: () -> Unit = {},
+    scanNetwork: () -> Unit = { if (!running) actions.relay(true) },
     rescuerExpiries: List<Long> = emptyList(),
+    connectionSearch: ConnectionSearch = ConnectionSearch.IDLE,
 ) {
     val pendingSync = outbox.size + pendingBackups
     val readyPeers = if (running) connectedNodeIds.size else 0
@@ -259,7 +261,7 @@ data class SosActions(
                             actions.relay,
                             openRescue = { focusManager.clearFocus(); rescueOpen = true })
                         NearbyNetworkCard(user?.nodeId.orEmpty(), user?.displayName.orEmpty(), peers, networkLinks,
-                            nearbyNodes, deviceReports, running, relayStatus, currentTime, scanNetwork, { actions.relay(true) })
+                            nearbyNodes, deviceReports, running, relayStatus, currentTime, connectionSearch, scanNetwork)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Metric(Modifier.weight(1f), "เครื่องพร้อมใช้งาน", "$readyPeers", PhosphorIcons.DeviceMobile)
                             Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", PhosphorIcons.CloudArrowUp, if (pendingSync > 0) Amber else SafeGreen)

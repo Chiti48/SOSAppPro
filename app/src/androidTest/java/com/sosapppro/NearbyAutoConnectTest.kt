@@ -7,9 +7,13 @@ import com.google.android.gms.common.api.Status
 import com.google.android.gms.nearby.connection.*
 import com.google.android.gms.tasks.Tasks
 import com.sosapppro.chat.DirectChatService
+import com.sosapppro.chat.DirectBody
+import com.sosapppro.chat.encode
+import com.sosapppro.chat.signDirect
 import com.sosapppro.data.*
 import com.sosapppro.domain.*
 import com.sosapppro.relay.NearbyRelay
+import com.sosapppro.relay.ConnectionSearch
 import kotlinx.coroutines.*
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
@@ -230,6 +234,52 @@ class NearbyAutoConnectTest {
             radio.lifecycle.onConnectionInitiated("late", ConnectionInfo("Late peer", "1234", true))
             assertTrue(radio.rejected.contains("late"))
             assertTrue(relay.peers.value.isEmpty())
+        } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
+    }
+
+    @Test fun manualSearchWaitsForNewVerifiedLinkAndDoesNotSucceedOnAnExistingOne() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val signer = DirectTestSigner()
+        val repo = SosRepository(db, signer)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val radio = Radio()
+        val clock = java.util.concurrent.atomic.AtomicLong(100_000)
+        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer), radio.client, elapsed = clock::get)
+        suspend fun awaitPhase(phase: ConnectionSearch) = withTimeout(5_000) {
+            while (relay.connectionSearch.value != phase) delay(25)
+        }
+        try {
+            repo.initialize()
+            assertTrue(relay.requestDiscovery())
+            relay.cancelPendingDiscovery()
+            assertTrue(relay.requestDiscovery())
+            relay.start()
+            awaitPhase(ConnectionSearch.SEARCHING)
+            assertFalse(relay.requestDiscovery())
+            radio.discovery.onEndpointFound("other", DiscoveredEndpointInfo("other.service", "Other"))
+            assertTrue(radio.requests.isEmpty())
+            val info = ConnectionInfo("Phone", "0655", true)
+            radio.discovery.onEndpointFound("peer", DiscoveredEndpointInfo(NearbyRelay.SERVICE, "Phone"))
+            radio.lifecycle.onConnectionInitiated("peer", info)
+            radio.lifecycle.onConnectionResult("peer", ConnectionResolution(Status.RESULT_SUCCESS))
+            withTimeout(5_000) { while (radio.sent.none { "CHAT_HELLO" in it }) delay(25) }
+            assertEquals(ConnectionSearch.SEARCHING, relay.connectionSearch.value)
+            val hello = wireJson.decodeFromString<Packet>(radio.sent.first { "CHAT_HELLO" in it })
+            val remote = DirectTestSigner()
+            val proof = remote.signDirect(DirectBody("PROOF", hello.messageId!!, remote.nodeId, "", "Phone",
+                fingerprint(requireNotNull(info.rawAuthenticationToken)), System.currentTimeMillis()))
+            radio.payloads.onPayloadReceived("peer", Payload.fromBytes(proof.encode().toByteArray()))
+            awaitPhase(ConnectionSearch.CONNECTED)
+            clock.addAndGet(2_000)
+            awaitPhase(ConnectionSearch.IDLE)
+            assertTrue(relay.requestDiscovery())
+            awaitPhase(ConnectionSearch.SEARCHING)
+            clock.addAndGet(30_000)
+            awaitPhase(ConnectionSearch.NO_NEW_CONNECTION)
+            assertEquals(remote.nodeId, relay.chatNodes.value["peer"])
+            relay.stop()
+            assertEquals(ConnectionSearch.IDLE, relay.connectionSearch.value)
         } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
     }
 

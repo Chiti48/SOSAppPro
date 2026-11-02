@@ -102,8 +102,11 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
-        else notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
+        if (results.isNotEmpty() && results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
+        else {
+            graph.relay.cancelPendingDiscovery()
+            notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
+        }
         refreshDeviceStatus()
         if (results[Manifest.permission.POST_NOTIFICATIONS] == false)
             notice("ปิดการแจ้งเตือนอยู่ รับ SOS ในแอปได้ แต่จะไม่มีการเตือนนอกแอป เปิดได้ในการตั้งค่า")
@@ -205,7 +208,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun startRelay() {
         try { ContextCompat.startForegroundService(this, Intent(this, RelayService::class.java)) }
-        catch (_: Exception) { notice("เปิดเครือข่ายไม่ได้ ตรวจสอบสิทธิ์ Bluetooth และ Wi-Fi") }
+        catch (_: Exception) {
+            graph.relay.cancelPendingDiscovery()
+            notice("เปิดเครือข่ายไม่ได้ ตรวจสอบสิทธิ์ Bluetooth และ Wi-Fi")
+        }
     }
     private fun requestRelay() {
         val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -275,6 +281,7 @@ class MainActivity : ComponentActivity() {
         val peers by session.relay.peers.collectAsState()
         val running by session.relay.running.collectAsState()
         val relayStatus by session.relay.status.collectAsState()
+        val connectionSearch by session.relay.connectionSearch.collectAsState()
         val nearbyNodes by session.presence.nodes.collectAsState(emptyList())
         val rescuerExpiries by session.presence.rescuerExpiries.collectAsState(emptyList())
         val rescueCases by session.rescue.cases.collectAsState(emptyList())
@@ -384,7 +391,8 @@ class MainActivity : ComponentActivity() {
             relayStatus = relayStatus,
             networkLinks = chatNodes,
             deviceReports = deviceReports,
-            scanNetwork = { session.relay.requestDiscovery() },
+            connectionSearch = connectionSearch,
+            scanNetwork = { if (session.relay.requestDiscovery() && !session.relay.running.value) requestRelay() },
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),
             initialTab = if (accountScreen) 3 else 0,
             initialProfilePage = if (accountScreen) com.sosapppro.ui.ProfilePage.ACCOUNT else com.sosapppro.ui.ProfilePage.OVERVIEW,

@@ -110,6 +110,9 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 5.dp, bottomEnd = if (mine) 5.dp else 20.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (message.mime.startsWith("image/")) ChatImagePreview(message, service, enabled, onOpen)
+                if (message.mime.startsWith("audio/")) ChatVoice(message.fileName) {
+                    File(message.localPath).takeIf { message.localPath.isNotEmpty() && it.isFile } ?: service.download(message)
+                }
                 if (message.mime.startsWith("video/")) ChatVideoPreview(
                     key = "${message.accountUid}/${message.id}/${message.localPath}", tag = "chat-video-${message.id}", enabled = enabled,
                     loadFile = { File(message.localPath).takeIf { message.localPath.isNotEmpty() && it.isFile } ?: service.download(message) },
@@ -118,7 +121,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                 if (point != null) com.sosapppro.location.LocationMessageCard(point, foreground) {
                     com.sosapppro.location.openLocationMap(mapContext, "cloud", message.roomId, message.senderUid, point, message.senderName)
                 } else if (message.text.isNotEmpty()) ChatMessageText(message.text, foreground)
-                if (message.fileName.isNotEmpty() && !message.mime.startsWith("image/") && !message.mime.startsWith("video/")) Surface(onClick = onOpen, enabled = enabled,
+                if (message.fileName.isNotEmpty() && !message.mime.startsWith("audio/") && !message.mime.startsWith("image/") && !message.mime.startsWith("video/")) Surface(onClick = onOpen, enabled = enabled,
                     color = if (mine) PinkSoft else Canvas, shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(10.dp).widthIn(max = 230.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
