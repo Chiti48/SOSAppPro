@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -10,7 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sosapppro.relay.*
@@ -26,17 +29,15 @@ import com.sosapppro.ui.icons.PhosphorIcons
     val directIds = ready.mapNotNull { links[it.id] }.toSet()
     val indirect = (reports.keys + nodes.map { it.nodeId }).distinct().filter { it != localId && it !in directIds }
     fun name(id: String) = reports[id]?.packet?.body?.name ?: nodes.firstOrNull { it.nodeId == id }?.name ?: "เครื่อง ${id.take(8)}"
-    Panel(Modifier.testTag("network-summary")) {
+    Panel(Modifier.testTag("network-summary").clip(RoundedCornerShape(20.dp))
+        .clickable(role = Role.Button, onClickLabel = "ดูเครื่องที่เชื่อมต่อ") { expanded = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(PhosphorIcons.Devices, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("เครือข่ายของคุณ", style = MaterialTheme.typography.titleMedium)
-                Text(if (running) "เชื่อมต่ออยู่ ${ready.size} เครื่อง" else "เครือข่ายปิดอยู่", color = Muted,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("network-details")) {
-                Icon(PhosphorIcons.CaretRight, "ดูเครื่องที่เชื่อมต่อ")
+            Text("เครือข่ายของคุณ", modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium)
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(PhosphorIcons.CaretRight, null)
             }
         }
         ConnectionSearchButton(search, scan, "network-scan", filled = false)

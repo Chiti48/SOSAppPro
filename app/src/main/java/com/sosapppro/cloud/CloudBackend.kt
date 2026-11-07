@@ -33,6 +33,7 @@ class RevisionConflict : IllegalStateException("ข้อมูล Cloud มี�
 
 class CloudBackend(context: Context, appName: String = "sos-cloud") {
     val accountGate = Mutex()
+    val transfers = AccountTransfers()
     private val credentials = CredentialManager.create(context)
     suspend fun clearCredentialState() {
         if (mode == "CLOUD") credentials.clearCredentialState(ClearCredentialStateRequest())

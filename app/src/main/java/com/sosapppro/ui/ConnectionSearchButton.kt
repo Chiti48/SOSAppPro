@@ -32,7 +32,12 @@ import com.sosapppro.ui.icons.PhosphorIcons
         val diameter = 52.dp
         val expandedWidth = maxWidth
         val width by animateDpAsState(if (compact) diameter else expandedWidth, tween(280), label = "search width")
-        Box(Modifier.width(width).heightIn(min = diameter)
+        val buttonWidth = when {
+            filled -> Modifier.width(width)
+            compact -> Modifier.width(diameter)
+            else -> Modifier.wrapContentWidth()
+        }
+        Box(buttonWidth.heightIn(min = diameter)
             .shadow(if (solid) 4.dp else 0.dp, CircleShape, spotColor = colors.primary)
             .clip(CircleShape).background(background)
             .testTag(tag).clickable(enabled = search == ConnectionSearch.IDLE, role = Role.Button, onClick = onClick)

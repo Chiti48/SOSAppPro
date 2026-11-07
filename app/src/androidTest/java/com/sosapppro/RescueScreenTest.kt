@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import com.sosapppro.chat.DirectChatService
 import com.sosapppro.data.*
 import com.sosapppro.domain.*
 import com.sosapppro.relay.Peer
@@ -29,7 +30,8 @@ class RescueScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
-    private val repo = RescueRepository(db)
+    private val helper = DirectTestSigner()
+    private val repo = RescueRepository(db, DirectChatService(db, helper))
     private var openedChat: String? = null
     private val now = System.currentTimeMillis()
     private fun request(name: String, expired: Boolean = false, location: Boolean = false): MessageEntity {
@@ -47,7 +49,7 @@ class RescueScreenTest {
 
     private fun render(messages: List<MessageEntity>, fontScale: Float = 1f, ready: Boolean = true) {
         runBlocking {
-            db.dao().insertUser(UserEntity(localUuid = "test-helper", nodeId = "helper", displayName = "ทีมอาสา", rescuer = ready, createdAt = now, updatedAt = now))
+            db.dao().insertUser(UserEntity(localUuid = "test-helper", nodeId = helper.nodeId, displayName = "ทีมอาสา", rescuer = ready, createdAt = now, updatedAt = now))
             messages.forEach { db.dao().insertMessage(it) }
         }
         compose.setContent {
@@ -62,7 +64,7 @@ class RescueScreenTest {
                 SosTheme {
                     SosAppScreen(user, messages, emptyList(), listOf(Peer("endpoint", "Milk", true)), true, false, false,
                         Fix(13.75, 100.50, 5f, now), false, SnackbarHostState(), actions,
-                        rescueCases = records, connectedNodeIds = setOf(messages.first().originNodeId))
+                        rescueCases = records, connectedNodeIds = setOfNotNull(messages.firstOrNull()?.originNodeId))
                 }
             }
         }
@@ -98,6 +100,8 @@ class RescueScreenTest {
         }
         find("rescue-save-note-${first.id}").performClick()
         find("rescue-accept-${first.id}").performClick()
+        assertEquals(1, runBlocking { db.directDao().pending(first.originNodeId).size })
+        assertTrue(runBlocking { db.directDao().pending(second.originNodeId).isEmpty() })
         find("rescue-help-${first.id}").performClick()
         assertEquals(RescueStage.HELPING, runBlocking { db.rescueDao().getCase(first.id)!!.stage })
         screenshot("06-rescue-working")
@@ -105,11 +109,13 @@ class RescueScreenTest {
         assertEquals(RescueStage.DONE, runBlocking { db.rescueDao().getCase(first.id)!!.stage })
         assertEquals("เตรียมน้ำและเสื้อชูชีพ", runBlocking { db.rescueDao().getCase(first.id)!!.note })
         assertEquals(first, runBlocking { db.dao().message(first.id) })
-        find("rescue-filter-NEW").performClick()
+        find("rescue-filter-menu").performClick()
+        compose.onNodeWithTag("rescue-filter-NEW").performClick()
         find("rescue-expand-${second.id}").assertExists()
         compose.onNodeWithTag("rescue-case-${first.id}").assertDoesNotExist()
         compose.onNodeWithTag("rescue-case-${expired.id}").assertDoesNotExist()
-        find("rescue-filter-ALL").performClick()
+        find("rescue-filter-menu").performClick()
+        compose.onNodeWithTag("rescue-filter-ALL").performClick()
         find("rescue-search").performTextInput("ข้อมูลเก่า")
         compose.activityRule.scenario.onActivity { activity ->
             activity.currentFocus?.let { activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0) }
@@ -119,6 +125,13 @@ class RescueScreenTest {
         screenshot("03-rescue-expired")
         compose.onNodeWithTag("rescue-back").performClick()
         compose.onNodeWithTag("nav-0").assertIsDisplayed()
+    }
+
+    @Test fun emptyInboxShowsCountAndIllustratedState() {
+        render(emptyList(), ready = false)
+        find("rescue-count").assertTextEquals("0 รายการ")
+        find("rescue-empty").assertIsDisplayed()
+        screenshot("07-rescue-empty")
     }
 
     @Test fun largeTextKeepsReadinessAndCaseActionsReachable() {

@@ -96,7 +96,7 @@ class OfflineMapStore(private val context: Context) {
             if (fullValidation) db.rawQuery("PRAGMA quick_check", null).use { require(it.moveToFirst() && it.getString(0) == "ok") { "ไฟล์แผนที่เสียหาย" } }
             val metadata = mutableMapOf<String, String>()
             db.rawQuery("SELECT name, value FROM metadata", null).use { c -> while (c.moveToNext()) metadata[c.getString(0)] = c.getString(1) }
-            require(metadata["format"] in setOf("png", "jpg", "jpeg", "webp")) { "รองรับ MBTiles แบบภาพ PNG/JPEG/WebP เท่านั้น ยังไม่รองรับ Vector/PBF" }
+            require(metadata["format"] in setOf("png", "jpg", "jpeg", "webp")) { "กรุณาเลือกไฟล์ .mbtiles ที่เก็บแผนที่เป็นภาพ PNG, JPEG หรือ WebP" }
             require(metadata["scheme"] == null || metadata["scheme"] == "tms") { "ไฟล์ต้องใช้พิกัด tile แบบ TMS" }
             val bounds = metadata["bounds"]?.split(',')?.map { it.trim().toDouble() } ?: error("ไฟล์ไม่มีขอบเขตพื้นที่ (bounds)")
             require(bounds.size == 4 && bounds.all { it.isFinite() } && bounds[0] >= -180 && bounds[2] <= 180 &&

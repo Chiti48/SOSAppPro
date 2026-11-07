@@ -18,7 +18,7 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
     val outbox = dao.observeOutbox()
 
     suspend fun initialize(): UserEntity = db.withTransaction {
-        dao.user()?.also { check(it.nodeId == signer.nodeId) { "กุญแจอุปกรณ์ไม่ตรงกับข้อมูลเดิม" } } ?: run {
+        dao.user()?.also { check(it.nodeId == signer.nodeId) { "ยืนยันข้อมูลเดิมบนเครื่องนี้ไม่ได้ กรุณาตรวจว่าเลือกบัญชีถูกต้อง" } } ?: run {
             val user = UserEntity(localUuid = UUID.randomUUID().toString(), nodeId = signer.nodeId,
                 displayName = "ผู้ใช้ชั่วคราว", createdAt = now(), updatedAt = now())
             dao.insertUser(user); queueUser(user); user
@@ -114,7 +114,7 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
             }
             if (!acceptsUpdate(old?.signed()?.body, signed.body)) return@withTransaction false
             require(old?.mine != true) { "ไม่รับการแก้ไขข้อความของเครื่องนี้จาก peer" }
-            require(old != null || dao.messageCount() < 5_000) { "คิวเต็ม กรุณาจัดการพื้นที่เก็บข้อมูล" }
+            require(old != null || dao.activeMessageCount(now()) < 5_000) { "มี SOS ที่ยังใช้งานจำนวนมาก กรุณารอรายการหมดอายุแล้วลองใหม่" }
             val next = entity(signed, false, hops)
             if (old == null) dao.insertMessage(next) else dao.updateMessage(next)
             previous = old?.signed()?.body
@@ -125,10 +125,11 @@ class SosRepository(val db: SosDatabase, private val signer: IdentitySigner, pri
         if (changed) onSosReceived(previous, signed.body)
         accepted
     }
-    suspend fun peerAck(id: String, revision: Long, digest: String, peer: String) = db.withTransaction {
+    suspend fun peerAck(id: String, revision: Long, digest: String, peer: String?, hops: Int = MAX_HOPS) = db.withTransaction {
         val message = dao.message(id) ?: return@withTransaction
         if (message.revision != revision || message.signed().digest() != digest) return@withTransaction
-        dao.receipt(PeerReceipt(id, revision, peer, now())); dao.acknowledgePeer(id, revision)
+        if (peer != null && hops >= message.hops) dao.receipt(PeerReceipt(id, revision, peer, now()))
+        dao.acknowledgePeer(id, revision)
     }
     suspend fun cloudAck(entry: OutboxEntity) = db.withTransaction {
         if (entry.type == "USER") dao.acknowledgeUser(entry.revision) else dao.acknowledgeCloud(entry.entityId, entry.revision)

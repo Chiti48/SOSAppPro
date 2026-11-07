@@ -13,9 +13,19 @@ data class DirectMessage(@PrimaryKey val id: String, val peerNodeId: String, val
     val createdAt: Long, val receivedAt: Long, val mine: Boolean, val payload: String,
     val delivered: Boolean = false, val seen: Boolean = true,
     @ColumnInfo(defaultValue = "0") val cloudSynced: Boolean = false,
-    @ColumnInfo(defaultValue = "''") val cloudError: String = "")
+    @ColumnInfo(defaultValue = "''") val cloudError: String = "",
+    @ColumnInfo(defaultValue = "0") val readAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val receiptSent: Boolean = false)
 
 @Dao interface DirectDao {
+    @Query("UPDATE direct_messages SET seen = 1, readAt = :time WHERE peerNodeId = :peer AND id IN (:ids) AND mine = 0 AND delivered = 1 AND readAt = 0")
+    suspend fun markVisibleRead(peer: String, ids: List<String>, time: Long)
+    @Query("SELECT * FROM direct_messages WHERE mine = 0 AND delivered = 1 AND readAt > 0 AND receiptSent = 0 ORDER BY receivedAt, id")
+    suspend fun pendingReads(): List<DirectMessage>
+    @Query("UPDATE direct_messages SET delivered = 1, readAt = CASE WHEN readAt = 0 THEN :time ELSE readAt END WHERE id = :id AND peerNodeId = :peer AND mine = 1")
+    suspend fun confirmRead(id: String, peer: String, time: Long)
+    @Query("UPDATE direct_messages SET receiptSent = 1 WHERE id = :id AND peerNodeId = :peer AND mine = 0 AND readAt > 0")
+    suspend fun acknowledgeRead(id: String, peer: String)
     @Query("SELECT COUNT(*) FROM direct_messages WHERE cloudSynced = 0 AND (mine = 1 OR delivered = 1)") fun backupCount(): Flow<Int>
     @Query("SELECT * FROM direct_messages WHERE cloudSynced = 0 AND cloudError = '' AND (mine = 1 OR delivered = 1) ORDER BY receivedAt, id LIMIT 100") suspend fun backupPending(): List<DirectMessage>
     @Query("UPDATE direct_messages SET cloudSynced = 1, cloudError = '' WHERE id = :id AND payload = :payload") suspend fun backupAck(id: String, payload: String)
@@ -39,6 +49,8 @@ data class DirectMessage(@PrimaryKey val id: String, val peerNodeId: String, val
     @Query("UPDATE direct_messages SET delivered = 1 WHERE id = :id AND mine = 0") suspend fun completeFile(id: String)
     @Query("UPDATE direct_messages SET seen = 1 WHERE peerNodeId = :peer") suspend fun markRead(peer: String)
     @Query("SELECT COUNT(*) FROM direct_messages") suspend fun count(): Int
+    @Query("SELECT COUNT(*) FROM direct_messages WHERE delivered = 0")
+    suspend fun pendingCount(): Int
 }
 
 val DIRECT_CHAT_MIGRATION = object : Migration(2, 3) {

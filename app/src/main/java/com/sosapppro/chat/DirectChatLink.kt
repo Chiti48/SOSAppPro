@@ -25,13 +25,13 @@ class DirectChatLink(private val chat: DirectChatService,
     private val batchLock = Mutex()
     val nodes = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    fun connected(endpoint: String, binding: String) {
+    @Synchronized fun connected(endpoint: String, binding: String) {
         require(binding.matches(Regex("[0-9a-f]{64}")))
         disconnected(endpoint)
         bindings[endpoint] = binding
         challenges[endpoint] = UUID.randomUUID().toString()
     }
-    fun disconnected(endpoint: String) {
+    @Synchronized fun disconnected(endpoint: String) {
         challenges.remove(endpoint)
         bindings.remove(endpoint)
         nodes.update { it - endpoint }
@@ -57,8 +57,12 @@ class DirectChatLink(private val chat: DirectChatService,
         require(packet.verify())
         if (packet.body.type == "PROOF") {
             require(packet.body.id == challenge && packet.body.text == binding && packet.body.sender != chat.nodeId)
-            require(nodes.value[endpoint] == null || nodes.value[endpoint] == packet.body.sender)
-            if (challenges[endpoint] == challenge) nodes.update { it + (endpoint to packet.body.sender) }
+            synchronized(this) {
+                if (challenges[endpoint] == challenge) {
+                    require(nodes.value[endpoint] == null || nodes.value[endpoint] == packet.body.sender)
+                    nodes.update { it + (endpoint to packet.body.sender) }
+                }
+            }
         } else {
             val peer = nodes.value[endpoint] ?: return true // The durable sender queue retries after handshake.
             if (packet.body.type == "OFFSET") {
@@ -103,37 +107,40 @@ class DirectChatLink(private val chat: DirectChatService,
         return true
     }
 
-    suspend fun flush() {
-        for ((endpoint, challenge) in challenges.toMap()) {
-            try {
-                val peer = nodes.value[endpoint]
-                if (peer == null) {
-                    val key = "$endpoint/hello"
-                    if (due(key, 5_000)) transmit(endpoint, wireJson.encodeToString(Packet("CHAT_HELLO", messageId = challenge)))
-                } else {
-                    val useMesh = meshEnabled(peer)
-                    for (message in chat.dao.pending(peer)) {
-                        if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
-                        // Resume media directly over the authenticated Nearby link even when
-                        // this peer also supports store-and-forward. The receiver's OFFSET
-                        // comes from its durable partial file; Cloud is never involved.
-                        if (useMesh && message.media() == null) continue
-                        if (due("$endpoint/${message.id}", if (message.media() != null) 3_000 else 10_000)) transmit(endpoint, message.payload)
-                    }
-                    // Ask for the next missing bytes after reconnection even if the sender
-                    // is an older Mesh-capable build that no longer retries MEDIA directly.
-                    for (message in chat.dao.incompleteFiles(peer)) {
-                        if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) break
-                        if (due("$endpoint/receive/${message.id}", 3_000)) {
-                            val reply = chat.receive(wireJson.decodeFromString<DirectPacket>(message.payload), peer)
-                            if (reply != null && challenges[endpoint] == challenge) transmit(endpoint, reply.encode())
-                        }
-                    }
+    suspend fun flush() { challenges.keys.toList().forEach { flush(it) } }
+
+    suspend fun flush(endpoint: String) {
+        val challenge = challenges[endpoint] ?: return
+        try {
+            val peer = nodes.value[endpoint]
+            if (peer == null) {
+                val key = "$endpoint/hello"
+                if (due(key, 5_000)) transmit(endpoint, wireJson.encodeToString(Packet("CHAT_HELLO", messageId = challenge)))
+                return
+            }
+            val useMesh = meshEnabled(peer)
+            for (message in chat.dao.pendingReads().filter { it.peerNodeId == peer }) {
+                if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) return
+                if (due("$endpoint/read/${message.id}", 10_000)) transmit(endpoint, chat.readReceipt(message).encode())
+            }
+            for (message in chat.dao.pending(peer)) {
+                if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) return
+                // A connected recipient can resume media at its durable offset.
+                val media = message.media()
+                if (useMesh && media == null) continue
+                if (due("$endpoint/${message.id}", if (media != null) 3_000 else 10_000)) transmit(endpoint, message.payload)
+            }
+            // Older Mesh-capable senders may need the receiver to request the next bytes.
+            for (message in chat.dao.incompleteFiles(peer)) {
+                if (challenges[endpoint] != challenge || nodes.value[endpoint] != peer) return
+                if (due("$endpoint/receive/${message.id}", 3_000)) {
+                    val reply = chat.receive(wireJson.decodeFromString<DirectPacket>(message.payload), peer)
+                    if (reply != null && challenges[endpoint] == challenge) transmit(endpoint, reply.encode())
                 }
-            } catch (_: TimeoutCancellationException) { /* Retry this peer, keep flushing the others. */ }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { /* Durable queue retries; one broken peer must not block others. */ }
-        }
+            }
+        } catch (_: TimeoutCancellationException) { /* Keep the durable queue for retry. */ }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* Keep the durable queue for retry. */ }
     }
     private fun due(key: String, interval: Long): Boolean {
         val time = now()

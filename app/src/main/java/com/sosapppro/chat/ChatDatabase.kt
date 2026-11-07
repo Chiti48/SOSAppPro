@@ -16,9 +16,17 @@ data class ChatMessageEntity(
     val text: String, val createdAt: Long, val serverAt: Long = 0,
     val fileName: String = "", val mime: String = "", val bytes: Long = 0, val localPath: String = "",
     val storagePath: String = "", val state: String = "PENDING", val error: String = "", val seen: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val readAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val receiptSent: Boolean = false,
 )
 
 @Dao interface ChatDao {
+    @Query("UPDATE chat_messages SET seen = 1, readAt = :time WHERE accountUid = :uid AND roomId = :room AND id IN (:ids) AND senderUid != :uid AND state = 'SYNCED' AND readAt = 0")
+    suspend fun markVisibleRead(uid: String, room: String, ids: List<String>, time: Long)
+    @Query("SELECT * FROM chat_messages WHERE accountUid = :uid AND senderUid != :uid AND readAt > 0 AND receiptSent = 0 LIMIT 100")
+    suspend fun pendingReads(uid: String): List<ChatMessageEntity>
+    @Query("UPDATE chat_messages SET readAt = :time, receiptSent = 1, seen = 1, state = 'SYNCED', error = '' WHERE accountUid = :uid AND id = :id")
+    suspend fun confirmRead(uid: String, id: String, time: Long)
     @Query("DELETE FROM chat_messages WHERE accountUid = :uid AND senderUid = :uid AND roomId = :room AND state = 'PENDING' AND fileName = '' AND text LIKE :prefix")
     suspend fun removePendingLocation(uid: String, room: String, prefix: String)
     @Query("SELECT * FROM chat_rooms WHERE accountUid = :uid ORDER BY createdAt DESC") fun rooms(uid: String): Flow<List<ChatRoomEntity>>
@@ -27,12 +35,21 @@ data class ChatMessageEntity(
     @Upsert suspend fun saveRoom(room: ChatRoomEntity)
     @Query("SELECT * FROM chat_messages WHERE accountUid = :uid AND id = :id") suspend fun message(uid: String, id: String): ChatMessageEntity?
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(message: ChatMessageEntity): Long
-    @Query("SELECT * FROM chat_messages WHERE accountUid = :uid AND state = 'PENDING' ORDER BY createdAt LIMIT 50") suspend fun pending(uid: String): List<ChatMessageEntity>
+    @Query("SELECT * FROM chat_messages WHERE accountUid = :uid AND state = 'PENDING' ORDER BY CASE WHEN storagePath = '' THEN 0 ELSE 1 END, createdAt, id LIMIT 50") suspend fun pending(uid: String): List<ChatMessageEntity>
     @Query("UPDATE chat_messages SET state = 'SYNCED', serverAt = :time, error = '' WHERE accountUid = :uid AND id = :id") suspend fun acknowledge(uid: String, id: String, time: Long)
     @Query("UPDATE chat_messages SET state = :state, error = :error WHERE accountUid = :uid AND id = :id AND state != 'SYNCED'") suspend fun failure(uid: String, id: String, state: String, error: String)
     @Query("UPDATE chat_messages SET state = 'PENDING', error = '' WHERE accountUid = :uid AND state = 'FAILED'") suspend fun retry(uid: String)
     @Query("UPDATE chat_messages SET seen = 1 WHERE accountUid = :uid AND roomId = :roomId") suspend fun markRead(uid: String, roomId: String)
     @Query("UPDATE chat_messages SET localPath = :path WHERE accountUid = :uid AND id = :id") suspend fun cacheFile(uid: String, id: String, path: String)
+}
+
+val CHAT_RECEIPTS_MIGRATION = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (table in listOf("chat_messages", "direct_messages")) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN readAt INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE $table ADD COLUMN receiptSent INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 }
 
 val CHAT_MIGRATION = object : Migration(1, 2) {

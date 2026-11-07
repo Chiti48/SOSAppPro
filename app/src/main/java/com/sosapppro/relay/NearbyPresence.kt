@@ -55,6 +55,8 @@ data class NearbyNode(@PrimaryKey val nodeId: String, val name: String, val avai
     @Query("SELECT * FROM nearby_nodes WHERE (expiresAt > :now OR (encryptionKey != '' AND issuedAt > :keyCutoff)) AND hops > 0 ORDER BY issuedAt DESC LIMIT 100")
     suspend fun candidates(now: Long, keyCutoff: Long): List<NearbyNode>
     @Query("SELECT COUNT(*) FROM nearby_nodes") suspend fun count(): Int
+    @Query("SELECT COUNT(*) FROM nearby_nodes WHERE expiresAt > :now")
+    suspend fun activeCount(now: Long): Int
 }
 
 class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySigner,
@@ -83,7 +85,7 @@ class NearbyPresence(private val db: SosDatabase, private val signer: IdentitySi
                 wireJson.decodeFromString<PresencePacket>(previous.payload).body == packet.body) store(packet)
             return@withTransaction false
         }
-        require(previous != null || db.nearbyDao().count() < 2_000) { "รายชื่อเครือข่ายเต็ม" }
+        require(previous != null || db.nearbyDao().activeCount(now()) < 2_000) { "รายชื่อเครือข่ายเต็ม" }
         store(packet); true
     }
     private suspend fun store(packet: PresencePacket) = packet.body.let { body ->

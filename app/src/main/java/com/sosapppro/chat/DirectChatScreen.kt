@@ -6,7 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -59,9 +59,13 @@ internal fun DirectConversation(
     var viewport by remember { mutableIntStateOf(0) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     BackHandler(onBack = back)
-    LaunchedEffect(peer, lifecycleState, messages.count { !it.seen }) {
-        if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
-                withContext(Dispatchers.IO) { chat.dao.markRead(peer) }
+    LaunchedEffect(peer, lifecycleState, messages) {
+        if (!lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+        snapshotFlow {
+            scroll.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+                messages.firstOrNull { it.id == item.key && !it.mine && it.delivered && it.readAt == 0L }?.id
+            }
+        }.collect { ids -> withContext(Dispatchers.IO) { chat.markVisibleRead(peer, ids) } }
     }
     LaunchedEffect(peer, messages.size, viewport) {
         if (messages.isNotEmpty()) scroll.requestScrollToItem(messages.lastIndex)
@@ -84,7 +88,7 @@ internal fun DirectConversation(
             )
         }
         Text(
-                if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว" else "ใกล้ตัว • ไม่เชื่อมต่อ",
+                if (connected) "ใกล้ตัว • เชื่อมต่อแล้ว • พร้อมส่งข้อความ" else "ใกล้ตัว • รอเชื่อมต่อ • เก็บข้อความไว้ส่งให้อัตโนมัติ",
                 style = MaterialTheme.typography.bodySmall
         )
         if (!running) NearbyBanner(false, 0, startNetwork)
@@ -94,13 +98,20 @@ internal fun DirectConversation(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            items(messages, key = { it.id }) {
+            itemsIndexed(messages, key = { _, it -> it.id }) { index, message ->
+                ChatTimeSeparator(messages.getOrNull(index - 1)?.createdAt, message.createdAt)
                 DirectBubble(
-                        it,
+                        message,
                         chat,
                         running,
                         startNetwork,
-                        deliveryLabel(it, byMessage[it.id], running, connected, now)
+                        deliveryLabel(message, byMessage[message.id], running, connected, now),
+                        when {
+                            message.readAt > 0 -> "อ่านแล้ว"
+                            message.delivered -> "ส่งถึงผู้รับแล้ว"
+                            connected -> "กำลังส่ง • รอผู้รับยืนยัน"
+                            else -> "รอส่ง • รอเชื่อมต่อผู้รับ"
+                        }
                 )
             }
         }
@@ -126,7 +137,8 @@ private fun DirectBubble(
         chat: DirectChatService,
         running: Boolean,
         startNetwork: () -> Unit,
-        delivery: String
+        delivery: String,
+        shortStatus: String
 ) {
     val context = LocalContext.current
     val media = remember(message.payload) { message.media() }
@@ -345,6 +357,11 @@ private fun DirectBubble(
                                 style = MaterialTheme.typography.labelSmall
                         )
             }
+        }
+        if (message.mine) {
+            val statusModifier = Modifier.padding(top = 4.dp, end = 4.dp).testTag("direct-read-status-${message.id}")
+            if (message.readAt > 0) ReadReceiptIcon(statusModifier)
+            else Text(shortStatus, statusModifier, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }

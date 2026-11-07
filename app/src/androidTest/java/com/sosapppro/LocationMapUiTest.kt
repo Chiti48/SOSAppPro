@@ -39,7 +39,8 @@ class LocationMapUiTest {
     @Test fun bundledMapRendersOfflineAndFollowsSosAfterRecreation() {
         val app = ApplicationProvider.getApplicationContext<SOSApplication>()
         val store = OfflineMapStore(app)
-        store.select(store.installBundled())
+        val bundled = store.installBundled()
+        store.select(bundled)
         val session = runBlocking { app.graph.initialize() }
         val now = System.currentTimeMillis()
         val id = runBlocking { session.repository.dao.activeSos()?.let { session.repository.cancelSos(it.id) }; session.repository.saveSos("Offline map test", Fix(14.03556, 100.72635, 12f, now)) }
@@ -70,6 +71,23 @@ class LocationMapUiTest {
         }
         try {
             waitForTarget(14.03556)
+            gps.setTestProviderEnabled(LocationManager.GPS_PROVIDER, false)
+            val gpsDisabled = "เปิดตำแหน่งของโทรศัพท์เพื่ออัปเดตจุดที่คุณอยู่"
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(gpsDisabled).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(gpsDisabled).assertIsDisplayed()
+            gps.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            val initialZoom = onMap { map, _ -> map.cameraPosition.zoom }
+            compose.onNodeWithContentDescription("ซูมเข้า").performClick()
+            compose.waitUntil(5_000) { onMap { map, _ -> map.cameraPosition.zoom > initialZoom + 0.9 } }
+            compose.onNodeWithContentDescription("ซูมออก").performClick()
+            compose.waitUntil(5_000) { onMap { map, _ -> kotlin.math.abs(map.cameraPosition.zoom - initialZoom) < 0.1 } }
+            compose.onNodeWithContentDescription("เลือกแผนที่ออฟไลน์").performClick()
+            compose.onNodeWithText("นำเข้าไฟล์").assertIsDisplayed()
+            compose.onNodeWithText("ปิด").performClick()
+            compose.onNodeWithText("ดูพื้นที่แผนที่").performClick()
+            compose.waitUntil(5_000) { onMap { map, _ -> map.cameraPosition.zoom < initialZoom - 2 } }
+            compose.onNodeWithContentDescription("กลับไปที่หมุด").performClick()
+            compose.waitUntil(5_000) { onMap { map, _ -> kotlin.math.abs(map.cameraPosition.zoom - initialZoom) < 0.1 } }
             gps.setTestProviderLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
                 latitude = 14.035; longitude = 100.725; accuracy = 5f
                 time = System.currentTimeMillis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
@@ -80,7 +98,11 @@ class LocationMapUiTest {
                     map.queryRenderedFeatures(viewport, "own-dot").isNotEmpty() && map.queryRenderedFeatures(viewport, "direct-line").isNotEmpty()
                 }
             }
-            compose.onNodeWithText("เส้นประคือระยะตรง ไม่ใช่เส้นทางถนน").assertExists()
+            val packTitle = compose.onNodeWithText(bundled.name)
+            packTitle.performClick()
+            compose.onNodeWithText("เส้นประคือระยะตรง ไม่ใช่เส้นทางถนน").assertIsDisplayed()
+            packTitle.performClick()
+            compose.onNodeWithText("เส้นประคือระยะตรง ไม่ใช่เส้นทางถนน").assertIsNotDisplayed()
             // Verify actual raster colors, not just a successful style callback or a marker on an empty map.
             var bitmap: Bitmap? = null
             compose.waitUntil(30_000) {
@@ -89,7 +111,7 @@ class LocationMapUiTest {
                 check(done.await(10, TimeUnit.SECONDS))
                 val b = bitmap!!
                 var buildings = 0; var campus = 0; var directLine = 0
-                for (x in 0 until b.width step 4) for (y in 0 until b.height step 4) {
+                for (x in 0 until b.width step 2) for (y in 0 until b.height step 2) {
                     val c = b.getPixel(x,y)
                     if (kotlin.math.abs(Color.red(c)-140)<8 && kotlin.math.abs(Color.green(c)-54)<8 && kotlin.math.abs(Color.blue(c)-85)<8) directLine++
                     if (kotlin.math.abs(Color.red(c)-214)<4 && kotlin.math.abs(Color.green(c)-200)<4 && kotlin.math.abs(Color.blue(c)-189)<4) buildings++
@@ -110,7 +132,7 @@ class LocationMapUiTest {
             scenario.recreate()
             waitForTarget(14.036)
             runBlocking { session.repository.updateSosLocation(id, Fix(13.75,100.5,8f,System.currentTimeMillis())) }
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("พิกัด SOS: 13.75000, 100.50000").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("13.75000, 100.50000").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText("หมุด SOS อยู่นอกพื้นที่แผนที่ที่เลือก").assertCountEquals(0)
             runBlocking { session.repository.updateSosLocation(id, Fix(14.5,100.5,8f,System.currentTimeMillis())) }
             compose.waitUntil(10_000) { compose.onAllNodesWithText("หมุด SOS อยู่นอกพื้นที่แผนที่ที่เลือก").fetchSemanticsNodes().isNotEmpty() }

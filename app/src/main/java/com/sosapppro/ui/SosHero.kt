@@ -159,13 +159,6 @@ private const val SOS_HOLD_MS = 3_000L
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (active) PhosphorIcons.CheckCircle else PhosphorIcons.HandTap, null,
-                Modifier.size(16.dp), tint = if (pressed) sosAccent else mutedColor)
-            Spacer(Modifier.width(6.dp))
-            Text(if (pressed) "ปล่อยก่อนครบเพื่อยกเลิก" else if (active) "เปิด SOS อยู่ • แก้รายละเอียดได้ที่แท็บ SOS" else "ส่งข้อความ “ขอความช่วยเหลือด่วน”",
-                style = MaterialTheme.typography.bodySmall, color = if (pressed) sosAccent else mutedColor, textAlign = TextAlign.Center)
-        }
     }
     if (confirmAccessibleAction && canInteract) AlertDialog(
         onDismissRequest = { confirmAccessibleAction = false },

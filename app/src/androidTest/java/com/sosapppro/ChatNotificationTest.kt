@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.rule.GrantPermissionRule
 import com.sosapppro.chat.*
 import com.sosapppro.data.*
+import com.sosapppro.domain.wireJson
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -42,20 +43,29 @@ class ChatNotificationTest {
         val tag = "chat:$namespace:nearby:${sender.nodeId}"
         suspend fun until(condition: () -> Boolean) = withTimeout(5_000) { while (!condition()) delay(50) }
         try {
-            SosRepository(db, recipient).initialize()
-            SosRepository(senderDb, sender).initialize()
-            val packet = sender.signDirect(DirectBody("MESSAGE", UUID.randomUUID().toString(), sender.nodeId,
-                recipient.nodeId, "Sender", "ข้อความออฟไลน์", System.currentTimeMillis()))
+            val requester = SosRepository(db, recipient)
+            val helper = SosRepository(senderDb, sender)
+            requester.initialize(); helper.initialize()
+            helper.saveProfile("ทีมกู้ภัย", true)
+            val sosId = requester.saveSos("รออยู่หน้าโรงเรียน", null)
+            helper.receive(requester.dao.message(sosId)!!.signed(), 7)
+            val rescue = RescueRepository(senderDb, sending)
+            coroutineScope { (1..2).map { async(Dispatchers.IO) { rescue.setStage(sosId, RescueStage.ACCEPTED) } }.awaitAll() }
+            val reply = sending.dao.pending(recipient.nodeId).single()
+            val packet = wireJson.decodeFromString<DirectPacket>(reply.payload)
+            assertEquals("รับเคสแล้ว กำลังไปช่วยเหลือ\nคำขอ SOS ของคุณ “รออยู่หน้าโรงเรียน”", packet.body.text)
             coroutineScope { (1..5).map { async(Dispatchers.IO) { assertEquals("ACK", chat.receive(packet, sender.nodeId)?.body?.type) } }.awaitAll() }
             until { manager.activeNotifications.any { it.tag == tag } }
             assertEquals(1, callbacks)
             val notification = manager.activeNotifications.single { it.tag == tag }.notification
+            assertTrue(notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("ทีมกู้ภัย"))
             assertEquals(packet.body.text, notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
             assertEquals(0, notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
             notifications.clear()
             until { manager.activeNotifications.none { it.tag == tag } }
             db.close(); db = Room.databaseBuilder(context, SosDatabase::class.java, filename).build(); chat = receiver()
-            chat.receive(packet, sender.nodeId)
+            sending.receive(requireNotNull(chat.receive(packet, sender.nodeId)), recipient.nodeId)
+            assertTrue(sending.dao.pending(recipient.nodeId).isEmpty())
             assertEquals(1, callbacks)
             assertTrue(manager.activeNotifications.none { it.tag == tag })
             val invalid = packet.copy(signature = "invalid")

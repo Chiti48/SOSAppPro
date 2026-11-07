@@ -36,31 +36,25 @@ import com.sosapppro.data.UserEntity
     }
 }
 
-@Composable internal fun StatusControls(running: Boolean, ready: Boolean, connected: Int,
+@Composable internal fun StatusControls(running: Boolean, ready: Boolean,
     onNetwork: (Boolean) -> Unit, openRescue: () -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(PhosphorIcons.Broadcast, null, tint = PinkInk)
-                Column(Modifier.weight(1f)) {
-                    Text("เครือข่ายใกล้ตัว", style = MaterialTheme.typography.titleSmall)
-                    Text(if (running) "กำลังค้นหา • เชื่อมต่อ $connected เครื่อง" else "เปิดเพื่อรับและส่งต่อ SOS",
-                        style = MaterialTheme.typography.bodySmall, color = if (running) PinkInk else Muted)
-                }
+                Text("เครือข่ายใกล้ตัว", modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall)
                 Switch(running, onNetwork, modifier = Modifier.testTag("relay-toggle"))
             }
             HorizontalDivider(color = Line)
             Surface(onClick = openRescue, modifier = Modifier.testTag("open-rescue"),
                 shape = RoundedCornerShape(14.dp), color = Color.Transparent) {
-            Row(Modifier.padding(12.dp),
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(PhosphorIcons.ShieldPlus, null, tint = if (ready) SafeGreen else Muted)
-                Column(Modifier.weight(1f)) {
-                    Text("ศูนย์กู้ภัย", style = MaterialTheme.typography.titleMedium)
-                    Text(if (ready) "เปิดโหมดกู้ภัย • พร้อมรับเคส" else "ปิดโหมดกู้ภัย • พักรับเคส",
-                        style = MaterialTheme.typography.bodySmall, color = if (ready) SafeGreen else Muted)
-                }
+                Text("ศูนย์กู้ภัย", modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium)
                 Icon(PhosphorIcons.CaretRight, null, tint = PinkInk)
             }
             }
@@ -105,13 +99,13 @@ import com.sosapppro.data.UserEntity
                     Icon(PhosphorIcons.User, null, tint = if (ready) if (LocalDarkAppearance.current) Color(0xFF123321) else Color.White else OnPink, modifier = Modifier.size(30.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("RESCUE ID • โปรไฟล์ในแอป", style = MaterialTheme.typography.labelSmall, color = if (ready) SafeGreen else PinkInk)
+                    Text("RESCUE ID", style = MaterialTheme.typography.labelSmall, color = if (ready) SafeGreen else PinkInk)
                     Text(profile.displayName.ifBlank { "ยังไม่มีชื่อโปรไฟล์" }, style = MaterialTheme.typography.headlineSmall, color = Ink)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ready) Box(Modifier.size(10.dp).background(ReadyGreen, CircleShape))
-                Text(if (ready) "พร้อมช่วยเหลือ • ระบุด้วยตนเอง" else "ใช้ระบุตัวตนเมื่อขอความช่วยเหลือ",
+                Text(if (ready) "พร้อมช่วยเหลือ" else "ใช้ระบุตัวตนเมื่อขอความช่วยเหลือ",
                     color = if (ready) SafeGreen else Ink, style = MaterialTheme.typography.titleSmall)
             }
             Text(if (profile.syncedRevision == profile.revision) "โปรไฟล์ซิงก์แล้ว" else "โปรไฟล์บันทึกในเครื่อง",

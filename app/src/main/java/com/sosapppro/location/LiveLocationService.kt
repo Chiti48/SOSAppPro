@@ -41,11 +41,11 @@ class LiveLocationService : Service() {
             val open = PendingIntent.getActivity(this, 31, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val notification = Notification.Builder(this, "live_location").setSmallIcon(com.sosapppro.R.drawable.ph_map_pin)
                 .setContentTitle("SOSAppPro • กำลังแชร์ตำแหน่งสด")
-                .setContentText("อัปเดตต่อเมื่อดับจอ • แตะหยุดเพื่อยุติการแชร์")
+                .setContentText("ยังแชร์ตำแหน่งเมื่อปิดหน้าจอ แตะ “หยุดแชร์” เพื่อจบการแชร์")
                 .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "หยุดแชร์", stop).build()).build()
             if (Build.VERSION.SDK_INT >= 29) startForeground(30, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             else startForeground(30, notification)
-            if (started) return START_NOT_STICKY
+            if (started) return START_REDELIVER_INTENT
             started = true
             scope.launch {
                 try {
@@ -66,7 +66,7 @@ class LiveLocationService : Service() {
                 catch (_: Exception) { session?.liveLocation?.status?.value = "เริ่ม GPS ไม่สำเร็จ • ตรวจสิทธิ์ตำแหน่งและเปิด GPS"; stopSelf() }
             }
         } catch (_: Exception) { stopSelf() }
-        return START_NOT_STICKY
+        return START_REDELIVER_INTENT
     }
     override fun onDestroy() {
         runCatching { gps.removeUpdates(listener) }

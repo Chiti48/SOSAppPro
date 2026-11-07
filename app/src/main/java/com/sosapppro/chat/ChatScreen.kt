@@ -63,6 +63,7 @@ fun ChatScreen(
                 collapseLocations(storedMessages, { it.text }, { it.roomId + ":" + it.senderUid })
             }
     val status by service.status.collectAsState()
+    val sendingIds by service.sendingIds.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -117,10 +118,6 @@ fun ChatScreen(
                 if (uid != null && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) roomId
                 else null
         onDispose { service.openRoom = null }
-    }
-    LaunchedEffect(roomId, uid, lifecycleState, messages.count { !it.seen }) {
-        if (uid != null && roomId != null && lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
-                service.dao.markRead(uid, roomId!!)
     }
     LaunchedEffect(directPeer) { if (directPeer != null) roomId = null }
     if (directPeer != null && direct != null) {
@@ -447,6 +444,15 @@ fun ChatScreen(
                                 }
                     }
             val listState = rememberLazyListState()
+            LaunchedEffect(roomId, uid, lifecycleState, visible) {
+                val currentRoom = roomId ?: return@LaunchedEffect
+                if (uid == null || !lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+                snapshotFlow {
+                    listState.layoutInfo.visibleItemsInfo.mapNotNull { item ->
+                        visible.firstOrNull { it.id == item.key && it.senderUid != uid && it.readAt == 0L && it.state == "SYNCED" }?.id
+                    }
+                }.collect { ids -> service.markVisibleRead(currentRoom, ids) }
+            }
             val lastVisibleIndex by rememberUpdatedState(visible.lastIndex)
             // On older Android versions the resize arrives after the IME visibility event.
             LaunchedEffect(roomId, listState) {
@@ -476,24 +482,8 @@ fun ChatScreen(
                             )
                         }
                 itemsIndexed(visible, key = { _, it -> it.id }) { index, message ->
-                    val day = chatTime(message.createdAt, "dd MMM yyyy")
-                    if (index == 0 || chatTime(visible[index - 1].createdAt, "dd MMM yyyy") != day
-                    ) {
-                        Box(
-                                Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                        ) {
-                            Surface(color = PinkSoft, shape = RoundedCornerShape(20.dp)) {
-                                Text(
-                                        day,
-                                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = PinkInk
-                                )
-                            }
-                        }
-                    }
-                    ChatMessageBubble(message, message.senderUid == uid, service, !busy) {
+                    ChatTimeSeparator(visible.getOrNull(index - 1)?.createdAt, message.createdAt)
+                    ChatMessageBubble(message, message.senderUid == uid, service, !busy, message.id in sendingIds) {
                         runAction {
                             val file =
                                     File(message.localPath).takeIf {
@@ -534,7 +524,8 @@ fun ChatScreen(
                     service.attachments,
                     service.canAttach,
                     enabled = room != null,
-                    locationTarget = roomId?.let { ShareTarget("cloud", it) }
+                    locationTarget = roomId?.let { ShareTarget("cloud", it) },
+                    optimizeImages = true
             ) { draft, file -> service.send(requireNotNull(roomId), draft, file) }
         }
     }

@@ -20,7 +20,7 @@ class AppPreferences(context: Context) {
         theme.value = value
     }
     fun setReceivedActiveOnly(value: Boolean) {
-        check(store.edit().putBoolean("received-active-only", value).commit()) { "บันทึกการตั้งค่าไม่ได้ กรุณาตรวจสอบพื้นที่" }
+        check(store.edit().putBoolean("received-active-only", value).commit()) { "บันทึกการตั้งค่าไม่ได้" }
         activeOnly.value = value
     }
 }

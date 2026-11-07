@@ -257,7 +257,7 @@ data class SosActions(
                             if (active == null) actions.saveSos("ขอความช่วยเหลือด่วน")
                             else actions.cancelSos(active.id)
                         }
-                        StatusControls(running, user?.rescuer == true, readyPeers,
+                        StatusControls(running, user?.rescuer == true,
                             actions.relay,
                             openRescue = { focusManager.clearFocus(); rescueOpen = true })
                         NearbyNetworkCard(user?.nodeId.orEmpty(), user?.displayName.orEmpty(), peers, networkLinks,
@@ -314,19 +314,10 @@ data class SosActions(
                             val latestFix = fix?.takeIf { it.capturedAt >= (body?.capturedAt ?: 0L) }
                             val lat = latestFix?.latitude ?: body?.latitude
                             val lon = latestFix?.longitude ?: body?.longitude
-                            val accuracy = latestFix?.accuracy ?: body?.accuracy
                             val capturedAt = latestFix?.capturedAt ?: body?.capturedAt
                             val freshFix = capturedAt != null && maxOf(currentTime, System.currentTimeMillis()) - capturedAt in 0..30_000
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                                IconTile(PhosphorIcons.MapPin, if (freshFix) SafeGreen else Amber, if (freshFix) GreenSoft else AmberSoft)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(if (locating) "กำลังหาพิกัด…" else if (freshFix) "แนบพิกัดล่าสุดแล้ว" else if (lat != null) "พิกัดเก่า • กดเพื่ออัปเดต" else "ยังไม่มีพิกัด", style = MaterialTheme.typography.titleMedium)
-                                    if (lat != null && lon != null) {
-                                        Text(coordinates(lat, lon), style = MaterialTheme.typography.bodyMedium, color = Muted)
-                                        Text("คลาดเคลื่อน ±${accuracy?.toInt() ?: 0} ม. • ${capturedAt?.let(::timeLabel).orEmpty()}", style = MaterialTheme.typography.bodySmall, color = Muted)
-                                    } else Text("ส่ง SOS ได้โดยไม่ต้องรอพิกัด", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                                }
-                            }
+                            LocationAttachmentIndicator(attached = lat != null && lon != null,
+                                fresh = freshFix, locating = locating)
                             OutlinedButton(onClick = actions.location, enabled = !locating && !busy,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp)) {
                                 if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

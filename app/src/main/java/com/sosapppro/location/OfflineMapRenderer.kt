@@ -7,6 +7,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.sources.GeoJsonSource
 import kotlin.math.*
 
@@ -17,8 +19,10 @@ class OfflineMapRenderer(private val map: MapLibreMap) {
     private var stale = false
     private var generation = 0
     private var centered = false
+    private var focusZoom = STREET_ZOOM
 
     fun load(pack: OfflineMapPack, ready: () -> Unit) {
+        focusZoom = STREET_ZOOM.coerceIn(pack.minZoom.toDouble(), pack.maxZoom.toDouble())
         val request = ++generation
         map.setStyle(Style.Builder().fromJson(styleJson(pack))) {
             if (request != generation) return@setStyle
@@ -40,10 +44,11 @@ class OfflineMapRenderer(private val map: MapLibreMap) {
         source("own", currentOwn?.let { geometry("Point", coordinate(it)) })
         source("direct", currentOwn?.let { directGeometry(it, p) })
         source("accuracy", geometry("Polygon", JSONArray().put(accuracyRing(p))))
-        style.getLayerAs<org.maplibre.android.style.layers.CircleLayer>("target-dot")?.setProperties(
-            org.maplibre.android.style.layers.PropertyFactory.circleColor(if (isStale || !p.active) "#777777" else "#C22F4A"))
+        val muted = isStale || !p.active
+        style.getLayerAs<CircleLayer>("target-dot")?.setProperties(circleColor(if (muted) "#777277" else TARGET_COLOR))
+        style.getLayerAs<CircleLayer>("target-halo")?.setProperties(circleColor(if (muted) "#AAA2A5" else "#DA607B"))
         if (!centered) {
-            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), 16.0))
+            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), focusZoom))
             centered = true
         }
     }
@@ -52,7 +57,7 @@ class OfflineMapRenderer(private val map: MapLibreMap) {
         val p = target ?: return
         val o = own
         if (o == null || (abs(o.latitude - p.latitude) < 0.00001 && abs(o.longitude - p.longitude) < 0.00001))
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), 16.0))
+            focus(p)
         else map.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder()
             .include(LatLng(p.latitude, p.longitude)).include(LatLng(o.latitude, o.longitude)).build(), 80))
     }
@@ -62,7 +67,15 @@ class OfflineMapRenderer(private val map: MapLibreMap) {
         map.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(b[3], b[2], b[1], b[0]), 30))
     }
 
+    fun zoomBy(steps: Double) = map.animateCamera(CameraUpdateFactory.zoomBy(steps))
+
+    fun focus(point: LocationPoint) {
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.latitude, point.longitude), focusZoom))
+    }
+
     companion object {
+        private const val STREET_ZOOM = 14.6
+        private const val TARGET_COLOR = "#961F46"
         private fun coordinate(p: LocationPoint) = JSONArray().put(p.longitude).put(p.latitude)
         private fun geometry(type: String, coordinates: JSONArray) = JSONObject().put("type", type).put("coordinates", coordinates)
         private fun directGeometry(from: LocationPoint, to: LocationPoint): JSONObject {
@@ -95,9 +108,10 @@ class OfflineMapRenderer(private val map: MapLibreMap) {
             val layers = JSONArray()
                 .put(JSONObject("""{"id":"background","type":"background","paint":{"background-color":"#F5F0EA"}}"""))
                 .put(JSONObject("""{"id":"offline-map","type":"raster","source":"offline","paint":{"raster-fade-duration":0}}"""))
-                .put(JSONObject("""{"id":"accuracy-fill","type":"fill","source":"accuracy","paint":{"fill-color":"#C22F4A","fill-opacity":0.12}}"""))
+                .put(JSONObject("""{"id":"accuracy-fill","type":"fill","source":"accuracy","paint":{"fill-color":"#AF7888","fill-opacity":0.10}}"""))
+                .put(JSONObject("""{"id":"target-halo","type":"circle","source":"target","paint":{"circle-radius":37,"circle-color":"#DA607B","circle-opacity":0.17}}"""))
                 .put(JSONObject("""{"id":"direct-line","type":"line","source":"direct","paint":{"line-color":"#8C3655","line-width":2}}"""))
-            for ((id, color) in listOf("own" to "#1976D2", "target" to "#C22F4A")) layers.put(JSONObject()
+            for ((id, color) in listOf("own" to "#1976D2", "target" to TARGET_COLOR)) layers.put(JSONObject()
                 .put("id", "$id-dot").put("type", "circle").put("source", id)
                 .put("paint", JSONObject().put("circle-radius", if (id == "target") 9 else 7).put("circle-color", color)
                     .put("circle-stroke-color", "#FFFFFF").put("circle-stroke-width", 3)))

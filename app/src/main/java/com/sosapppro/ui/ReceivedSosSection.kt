@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 }
 
 /** Resolution-independent artwork for the empty inbox, using the same palette in both themes. */
-@Composable private fun SosInboxIllustration() {
+@Composable internal fun SosInboxIllustration() {
     val dark = LocalDarkAppearance.current
     val soft = PinkSoft
     val outline = if (dark) Color(0xFF718C9F) else Color(0xFFA4BBC9)

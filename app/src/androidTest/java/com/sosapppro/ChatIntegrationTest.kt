@@ -14,6 +14,7 @@ import com.sosapppro.data.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -65,8 +66,16 @@ class ChatIntegrationTest {
             assertTrue(a.flush())
             until { b.dao.message(bob, id) != null }
             assertFalse(b.dao.message(bob, id)!!.seen)
-            b.dao.markRead(bob, room)
+            assertEquals(0L, a.dao.message(alice, id)!!.readAt)
+            bCloud.firestore!!.disableNetwork().await()
+            b.markVisibleRead(room, listOf(id))
             assertTrue(b.dao.message(bob, id)!!.seen)
+            assertEquals(listOf(id), b.dao.pendingReads(bob).map { it.id })
+            assertEquals(0L, a.dao.message(alice, id)!!.readAt)
+            bCloud.firestore!!.enableNetwork().await()
+            assertTrue(b.flush())
+            until { a.dao.message(alice, id)!!.readAt > 0 }
+            assertTrue(b.dao.pendingReads(bob).isEmpty())
             val reply = b.send(room, "รับทราบ", null); assertTrue(b.flush())
             until { a.dao.message(alice, reply) != null }
             file.writeText("file attachment survives upload and private download")
@@ -93,6 +102,46 @@ class ChatIntegrationTest {
             until { manager.activeNotifications.any { it.tag == "chat:cloud-$suffix:cloud:$room" &&
                 it.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString() == "ส่งขณะผู้รับไม่มีอินเทอร์เน็ต" } }
             assertTrue(a.dao.pending(alice).isEmpty())
+            // A large attachment must not prevent a new text draft from entering the durable queue.
+            val mediaId = a.send(room, "queued file", ChatAttachment(file.path, "report.txt", "text/plain", file.length()))
+            val urgentId = aCloud.accountGate.withLock {
+                withTimeout(2_000) { a.send(room, "ข้อความระหว่างอัปโหลด", null) }
+            }
+            assertEquals(listOf(urgentId, mediaId), a.dao.pending(alice).map { it.id })
+            assertTrue(a.flush())
+            until { b.dao.message(bob, urgentId) != null && b.dao.message(bob, mediaId) != null }
+
+            // Exercise real image preparation and real video bytes through private Cloud storage.
+            val captureFolder = File(app.cacheDir, "chat_capture").apply { mkdirs() }
+            val photo = File(captureFolder, "cloud-photo-$suffix.png")
+            val video = File(captureFolder, "cloud-video-$suffix.mp4")
+            val drafts = mutableListOf<ChatAttachment>()
+            try {
+                val bitmap = android.graphics.Bitmap.createBitmap(1600, 1200, android.graphics.Bitmap.Config.ARGB_8888)
+                try {
+                    val random = java.util.Random(42)
+                    bitmap.setPixels(IntArray(1600 * 1200) { random.nextInt() or 0xff000000.toInt() }, 0, 1600, 0, 0, 1600, 1200)
+                    photo.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                } finally { bitmap.recycle() }
+                val originalDigest = fileDigest(photo)
+                val image = a.importAttachment(androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", photo))
+                drafts += image
+                assertTrue(image.bytes < photo.length() / 4)
+                assertEquals(originalDigest, fileDigest(photo))
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("video-tiny.mp4").use { input ->
+                    video.outputStream().use(input::copyTo)
+                }
+                drafts += a.importAttachment(androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", video))
+                for (draft in drafts) {
+                    val sent = a.send(room, "", draft)
+                    assertTrue(a.flush())
+                    until { b.dao.message(bob, sent) != null }
+                    assertEquals(fileDigest(File(draft.path)), fileDigest(b.download(b.dao.message(bob, sent)!!)))
+                }
+            } finally {
+                drafts.forEach(a::discardAttachment)
+                photo.delete(); video.delete()
+            }
         } finally {
             withContext(Dispatchers.Main) { a.stop(); b.stop() }
             notifications.clear()

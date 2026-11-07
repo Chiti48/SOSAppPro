@@ -27,7 +27,7 @@ fun DirectPacket.digest() = fingerprint(encode().toByteArray(Charsets.UTF_8))
 
 fun DirectPacket.verify(): Boolean = runCatching {
     require(kind == "CHAT_V1" && body.protocol == 1)
-    require(body.type in setOf("PROOF", "MESSAGE", "ACK", "MEDIA", "CHUNK", "OFFSET"))
+    require(body.type in setOf("PROOF", "MESSAGE", "ACK", "MEDIA", "CHUNK", "OFFSET", "READ", "READ_ACK"))
     require(UUID.fromString(body.id).toString() == body.id)
     require(body.sender.matches(Regex("[0-9a-f]{64}")))
     require(body.name.isNotBlank() && body.name.length <= 40 && body.createdAt > 0)

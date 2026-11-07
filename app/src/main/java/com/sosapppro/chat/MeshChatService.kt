@@ -52,6 +52,15 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
     }
     suspend fun prepare(directPeers: Set<String> = emptySet()) = lock.withLock {
         db.withTransaction { dao.expire(now()); dao.releaseDelivered(); dao.expireProgress(now()); dao.pruneReceipts() }
+        for (message in direct.dao.pendingReads()) {
+            val key = db.peerKeyDao().usable(message.peerNodeId, now()) ?: continue
+            val source = "${message.id}/read"
+            if (dao.source(source) == null) {
+                try { save(sealMesh(direct.readReceipt(message), key, signer, identity, now()), source) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Keep the receipt queued until transport is available. */ }
+            }
+        }
         // Queue the complete file in bounded batches, so a carrier can leave before the recipient is online.
         var budget = 16
         for (message in direct.dao.pendingMesh(now())) {
@@ -108,9 +117,10 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
             catch (_: IllegalArgumentException) { dao.processed(frame.id); continue }
             val header = outer.body.header
             db.rememberPeerKey(PeerKey(header.sender, header.replyKey, header.issuedAt, header.expiresAt))
-            if (reply?.body?.type == "ACK") {
-                val source = "${reply.body.id}/ack/${reply.body.text}"
-                if (dao.source(source) == null) save(sealMesh(reply, outer.body.header.replyKey, signer, identity, now()), source)
+            if (reply?.body?.type in setOf("ACK", "READ_ACK")) {
+                val receipt = requireNotNull(reply)
+                val source = "${receipt.body.id}/${if (receipt.body.type == "ACK") "ack" else "read_ack"}/${receipt.body.text}"
+                if (dao.source(source) == null) save(sealMesh(receipt, outer.body.header.replyKey, signer, identity, now()), source)
             }
             if (packet.body.type == "CHUNK" && reply?.body?.type == "OFFSET" &&
                 wireJson.decodeFromString<DirectOffset>(reply.body.text).offset == 0L) {

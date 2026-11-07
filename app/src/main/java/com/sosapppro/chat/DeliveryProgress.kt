@@ -6,6 +6,7 @@ data class DeliveryProgress(val id: String, val keyExpiresAt: Long?, val complet
 
 internal fun deliveryLabel(message: DirectMessage, progress: DeliveryProgress?, running: Boolean,
     connected: Boolean, now: Long): String = when {
+    message.readAt > 0 -> "อ่านแล้ว"
     message.delivered -> "อุปกรณ์ผู้รับบันทึกแล้ว"
     !running -> "บันทึกแล้ว • เปิดเครือข่ายใกล้ตัวเพื่อส่งต่อ"
     connected -> "เชื่อมต่อผู้รับแล้ว • รอผู้รับยืนยันการบันทึก"

@@ -24,7 +24,7 @@ class NearbyNetworkUiTest {
                 false, "", 0L, phase.value) { scans++; phase.value = ConnectionSearch.STARTING }
         } }
         compose.onNodeWithTag("network-scan").assertTextEquals("ค้นหาการเชื่อมต่อ")
-        compose.onNodeWithTag("network-details").performClick()
+        compose.onNodeWithText("เครือข่ายของคุณ", useUnmergedTree = true).performTouchInput { click() }
         val button = compose.onNodeWithTag("network-sheet-scan")
         button.performScrollTo().assertTextEquals("ค้นหาการเชื่อมต่อ").performClick()
         button.assertIsNotEnabled().assertWidthIsEqualTo(52.dp)
@@ -55,8 +55,12 @@ class NearbyNetworkUiTest {
                 mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, ConnectionSearch.IDLE, { scans++ })
         } } }
         compose.onNodeWithText("เชื่อมต่ออยู่ 1 เครื่อง").assertIsDisplayed()
-        compose.onNodeWithTag("network-scan").performClick(); assertEquals(1, scans)
-        compose.onNodeWithTag("network-details").performClick()
+        compose.onNodeWithTag("network-scan").performTouchInput { click() }
+        assertEquals(1, scans)
+        compose.onNodeWithTag("network-local").assertDoesNotExist()
+        compose.onNodeWithTag("network-summary").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(10.dp.toPx(), height - 14.dp.toPx()))
+        }
         compose.onNodeWithText("แบตเตอรี่ 64% • กำลังชาร์จ").assertDoesNotExist()
         compose.onNodeWithTag("network-peer-B").performScrollTo().performClick()
         compose.onNodeWithText("แบตเตอรี่ 64% • กำลังชาร์จ").performScrollTo().assertIsDisplayed()

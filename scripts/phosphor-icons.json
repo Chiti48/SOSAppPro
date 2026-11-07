@@ -74,15 +74,20 @@
     "Warning",
     "CloudArrowUp",
     "User",
-    "ChatCircle"
+    "ChatCircle",
+    "MapPin"
   ],
   "extra": [
     "BatteryFull",
     "Bluetooth",
+    "Buildings",
+    "Eye",
     "ListBullets",
+    "Minus",
     "Moon",
     "Palette",
     "Siren",
+    "Stack",
     "Sun",
     "WifiHigh"
   ]

@@ -39,8 +39,8 @@ class MeshIdentity(private val keys: () -> KeyPair) {
         }
         return wireJson.decodeFromString<DirectPacket>(bytes.toString(Charsets.UTF_8)).also {
             require(it.verify() && it.body.sender == packet.body.header.sender && it.body.recipient == packet.body.header.recipient && it.body.id == packet.body.header.messageId)
-            require(it.body.type in setOf("MESSAGE", "MEDIA", "CHUNK", "ACK"))
-            require(packet.body.header.priority == when (it.body.type) { "ACK" -> 0; "CHUNK" -> 2; else -> 1 })
+            require(it.body.type in setOf("MESSAGE", "MEDIA", "CHUNK", "ACK", "READ", "READ_ACK"))
+            require(packet.body.header.priority == when (it.body.type) { "ACK", "READ", "READ_ACK" -> 0; "CHUNK" -> 2; else -> 1 })
         }
     }
     companion object {
@@ -87,7 +87,7 @@ fun sealMesh(packet: DirectPacket, recipientKey: String, signer: IdentitySigner,
     val secret = ByteArray(32).also(SecureRandom()::nextBytes)
     val iv = ByteArray(12).also(SecureRandom()::nextBytes)
     val header = MeshHeader(UUID.randomUUID().toString(), packet.body.id, signer.nodeId, packet.body.recipient, now, now + MESH_LIFETIME,
-        if (packet.body.type == "ACK") 0 else if (packet.body.type == "CHUNK") 2 else 1, sequence, identity.publicKey)
+        if (packet.body.type in setOf("ACK", "READ", "READ_ACK")) 0 else if (packet.body.type == "CHUNK") 2 else 1, sequence, identity.publicKey)
     val encrypted = Cipher.getInstance("AES/GCM/NoPadding").run {
         init(Cipher.ENCRYPT_MODE, SecretKeySpec(secret, "AES"), GCMParameterSpec(128, iv))
         updateAAD(header.bytes()); doFinal(packet.encode().toByteArray(Charsets.UTF_8))

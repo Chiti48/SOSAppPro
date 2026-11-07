@@ -79,7 +79,7 @@ class NoticePopupUiTest {
         compose.onNodeWithTag("notice-dismiss").performClick()
         compose.onNodeWithTag("notice-popup").assertDoesNotExist()
         assertEquals(content, compose.onNodeWithTag("tab-content").fetchSemanticsNode().boundsInRoot)
-        show("บันทึก SOS แล้ว • กำลังหาพิกัดและเตรียมส่งต่อ")
+        show("บันทึก SOS ในเครื่องแล้ว กำลังหาตำแหน่งและส่งไปยังเครื่องใกล้เคียง")
         compose.onNodeWithTag("nav-1").performClick()
         compose.onNodeWithTag("nav-1").assertIsSelected()
         compose.onNodeWithTag("notice-popup").assertDoesNotExist()

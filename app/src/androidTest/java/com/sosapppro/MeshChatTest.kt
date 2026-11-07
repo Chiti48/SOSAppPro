@@ -71,6 +71,7 @@ class MeshChatTest {
             repos[1].receive(signed, 0)
             assertTrue(repos[1].dao.relayCandidates(System.currentTimeMillis(), "C").isEmpty())
             repos[1].receive(signed, 2)
+            repos[1].peerAck(id, 1, signed.digest(), "C", hops = 0)
             val forward = repos[1].dao.relayCandidates(System.currentTimeMillis(), "C").single()
             repos[2].receive(forward.signed(), forward.hops - 1)
             assertEquals(signed, repos[2].dao.message(id)!!.signed())

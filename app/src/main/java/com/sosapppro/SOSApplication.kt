@@ -30,11 +30,11 @@ class LocalSession(context: Context, val id: String, stores: AccountWorkspaces, 
         sosNotifications.received(previous, current)
         if (previous == null) com.sosapppro.push.PushRegistration.schedule(context)
     })
-    val rescue = RescueRepository(database)
     private val meshIdentity = MeshIdentity.android("sos-mesh-$id")
     val presence = com.sosapppro.relay.NearbyPresence(database, identity, { meshIdentity.publicKey })
     val directChat = DirectChatService(database, identity, java.io.File(context.filesDir, "chat_uploads/$id/direct"),
         onChanged = { SyncScheduler(context).schedule() }, onMessageReceived = chatNotifications::received)
+    val rescue = RescueRepository(database, directChat)
     val meshChat = MeshChatService(database, identity, meshIdentity, directChat)
     val relay = NearbyRelay(context, repository, scope, directChat, presence = presence, mesh = meshChat,
         telemetry = com.sosapppro.relay.NearbyTelemetry(identity, { com.sosapppro.relay.readBattery(context) }))
@@ -99,7 +99,7 @@ class AppGraph(private val context: Context) {
     /** Chooser cancellation happens before SDK auth mutation and local workspace activation. */
     suspend fun signIn(authenticate: suspend () -> String) {
         initialize()
-        cloud.accountGate.withLock {
+        cloud.transfers.exclusive { cloud.accountGate.withLock {
             session.requireSwitchAllowed()
             val previous = cloud.auth?.currentUser
             withContext(NonCancellable) {
@@ -111,14 +111,14 @@ class AppGraph(private val context: Context) {
                     if (previous == null) cloud.signOut() else cloud.auth?.updateCurrentUser(previous)?.await()
                     throw e
                 } finally { withContext(Dispatchers.Main) { session.chat.start() } }
-            }
+            } }
         }
         scheduler.schedule()
         com.sosapppro.push.PushRegistration.schedule(context)
     }
     suspend fun signOut() {
         initialize()
-        cloud.accountGate.withLock {
+        cloud.transfers.exclusive { cloud.accountGate.withLock {
             session.requireSwitchAllowed()
             withContext(NonCancellable) {
                 // Disk failure must leave the current credentials intact.
@@ -127,12 +127,12 @@ class AppGraph(private val context: Context) {
                 cloud.clearCredentialState()
                 cloud.signOut()
                 activate(null, false)
-            }
+            } }
         }
     }
     suspend fun deleteAccount(expectedUid: String, credential: com.google.firebase.auth.AuthCredential) {
         initialize()
-        cloud.accountGate.withLock {
+        cloud.transfers.exclusive { cloud.accountGate.withLock {
             check(session.ownerUid == expectedUid) { "บัญชีเปลี่ยนแล้ว กรุณายืนยันการลบอีกครั้ง" }
             session.requireSwitchAllowed()
             withContext(NonCancellable) {
@@ -146,6 +146,6 @@ class AppGraph(private val context: Context) {
                 // Credential-provider cleanup must not turn a completed deletion into a failed operation.
                 try { cloud.clearCredentialState() } catch (_: Exception) { }
             }
-        }
+        } }
     }
 }

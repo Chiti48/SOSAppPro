@@ -18,10 +18,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sosapppro.ui.icons.PhosphorIcons
 
-@Composable internal fun FilterableSection(
+@Composable internal fun SearchSection(
     tag: String, title: String, badge: String, searchHint: String, search: String, onSearch: (String) -> Unit,
-    filterLabel: String, filtered: Boolean, onFilter: (Boolean) -> Unit, accent: Color, accentBackground: Color,
-    content: @Composable () -> Unit,
+    accent: Color, accentBackground: Color, content: @Composable () -> Unit,
 ) {
     Surface(Modifier.fillMaxWidth().testTag("$tag-section"), shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
@@ -48,38 +47,48 @@ import com.sosapppro.ui.icons.PhosphorIcons
                     focusedBorderColor = accent, unfocusedContainerColor = Canvas.copy(alpha = .5f)),
                 shape = RoundedCornerShape(14.dp), singleLine = true, textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth().testTag("$tag-search"))
-            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-                @Composable fun Filter(restricted: Boolean, modifier: Modifier) {
-                    val chosen = filtered == restricted
-                    val tint = if (chosen) accent else Muted
-                    Surface(onClick = { onFilter(restricted) }, modifier = modifier
-                        .testTag(if (restricted) "$tag-active-filter" else "$tag-all-filter")
-                        .semantics { selected = chosen; role = Role.RadioButton },
-                        shape = RoundedCornerShape(14.dp), color = if (chosen) accentBackground else MaterialTheme.colorScheme.surface,
-                        border = if (chosen) null else BorderStroke(1.dp, Line)) {
-                        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-                            Icon(if (restricted) PhosphorIcons.Clock else PhosphorIcons.ListBullets, null, Modifier.size(20.dp), tint = tint)
-                            Text(if (restricted) filterLabel else "ทั้งหมด", color = tint,
-                                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-                if (maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Filter(false, Modifier.fillMaxWidth())
-                        Filter(true, Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Filter(false, Modifier.weight(1f))
-                        Filter(true, Modifier.weight(1f))
+            content()
+        }
+    }
+}
+
+@Composable internal fun FilterableSection(
+    tag: String, title: String, badge: String, searchHint: String, search: String, onSearch: (String) -> Unit,
+    filterLabel: String, filtered: Boolean, onFilter: (Boolean) -> Unit, accent: Color, accentBackground: Color,
+    content: @Composable () -> Unit,
+) {
+    SearchSection(tag, title, badge, searchHint, search, onSearch, accent, accentBackground) {
+        BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+            @Composable fun Filter(restricted: Boolean, modifier: Modifier) {
+                val chosen = filtered == restricted
+                val tint = if (chosen) accent else Muted
+                Surface(onClick = { onFilter(restricted) }, modifier = modifier
+                    .testTag(if (restricted) "$tag-active-filter" else "$tag-all-filter")
+                    .semantics { selected = chosen; role = Role.RadioButton },
+                    shape = RoundedCornerShape(14.dp), color = if (chosen) accentBackground else MaterialTheme.colorScheme.surface,
+                    border = if (chosen) null else BorderStroke(1.dp, Line)) {
+                    Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
+                        Icon(if (restricted) PhosphorIcons.Clock else PhosphorIcons.ListBullets, null, Modifier.size(20.dp), tint = tint)
+                        Text(if (restricted) filterLabel else "ทั้งหมด", color = tint,
+                            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                 }
             }
-            content()
+            if (maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Filter(false, Modifier.fillMaxWidth())
+                    Filter(true, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Filter(false, Modifier.weight(1f))
+                    Filter(true, Modifier.weight(1f))
+                }
+            }
         }
+        content()
     }
 }
 

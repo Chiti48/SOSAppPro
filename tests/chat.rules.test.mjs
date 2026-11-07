@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, query, where, orderBy, limit, documentId, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, deleteField, Timestamp, collection, query, where, orderBy, limit, documentId, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 const room = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const mid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -17,6 +17,21 @@ const storage = name=>env.authenticatedContext(name).storage();
 const create = ()=>setDoc(doc(db('alice'),rp),{ownerUid:'alice',memberUids:['alice'],title:'Help',createdAt:serverTimestamp()});
 const join = ()=>updateDoc(doc(db('bob'),rp),{memberUids:['alice','bob']});
 const body = (extra={})=>({senderUid:'alice',senderName:'Alice',text:'Hello',createdAt:Date.now(),serverAt:serverTimestamp(),fileName:'',mime:'',bytes:0,storagePath:'',...extra});
+
+test('only recipient can set an immutable server-timed read receipt without editing content', async()=> {
+  await create(); await join();
+  await assertFails(setDoc(doc(db('alice'),mp),body({readAt:serverTimestamp()})));
+  await setDoc(doc(db('alice'),mp),body());
+  await assertFails(updateDoc(doc(db('alice'),mp),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db('eve'),mp),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(env.unauthenticatedContext().firestore(),mp),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db('bob'),mp),{readAt:Timestamp.fromMillis(1)}));
+  await assertFails(updateDoc(doc(db('bob'),mp),{readAt:serverTimestamp(),text:'changed'}));
+  await assertSucceeds(updateDoc(doc(db('bob'),mp),{readAt:serverTimestamp()}));
+  await assertSucceeds(getDocs(query(collection(db('alice'),`${rp}/messages`),where('readAt','>',Timestamp.fromMillis(0)))));
+  await assertFails(updateDoc(doc(db('bob'),mp),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(db('bob'),mp),{readAt:deleteField()}));
+});
 test('single-use invitation, member query and message read/write',async()=>{
   await assertSucceeds(create());
   await assertSucceeds(getDoc(doc(db('bob'),rp)));

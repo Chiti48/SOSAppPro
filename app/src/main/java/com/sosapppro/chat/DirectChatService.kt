@@ -40,10 +40,19 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         return body.originNodeId
     }
     suspend fun sendSosHelp(sos: MessageEntity): String {
-        val latest = requireNotNull(db.dao().message(sos.id)) { "ไม่พบคำขอ SOS" }
-        require(latest.active && !latest.deleted) { "คำขอ SOS นี้ปิดแล้ว" }
-        val peer = open(latest)
-        send(peer, "กำลังไปช่วยเหลือ")
+        val peer = db.withTransaction {
+            val latest = requireNotNull(db.dao().message(sos.id)) { "ไม่พบคำขอ SOS" }
+            require(latest.active && !latest.deleted) { "คำขอ SOS นี้ปิดแล้ว" }
+            queueSosReply(latest, "กำลังไปช่วยเหลือ")
+        }
+        onChanged()
+        return peer
+    }
+
+    /** Called inside the transaction that accepts a case or records a quick reply. */
+    internal suspend fun queueSosReply(sos: MessageEntity, text: String): String {
+        val peer = open(sos)
+        enqueue(peer, text, null)
         return peer
     }
     suspend fun openRescuer(nodeId: String): String {
@@ -53,6 +62,10 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         return node.nodeId
     }
     suspend fun send(peer: String, text: String, attachment: ChatAttachment? = null) {
+        enqueue(peer, text, attachment)
+        onChanged()
+    }
+    private suspend fun enqueue(peer: String, text: String, attachment: ChatAttachment?) {
         require(dao.room(peer) != null) { "ไม่พบอุปกรณ์คู่สนทนา" }
         val id = UUID.randomUUID().toString()
         var copied: File? = null
@@ -69,15 +82,26 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
         require(packet.verify()) { "พิมพ์ข้อความ 1–2,000 ตัวอักษร" }
         db.withTransaction {
             com.sosapppro.location.decodeLocation(text.trim())?.takeIf { it.live && attachment == null }?.let { dao.removePendingLocation(peer, it.prefix() + "%") }
-            require(dao.count() < 10_000) { "พื้นที่คิวแชตเต็ม" }
+            require(dao.pendingCount() < 10_000) { "พื้นที่คิวแชตเต็ม" }
             dao.insert(DirectMessage(packet.body.id, peer, text.trim(), packet.body.createdAt,
                 packet.body.createdAt, true, packet.encode()))
             dao.saveRoom(requireNotNull(dao.room(peer)).copy(updatedAt = packet.body.createdAt))
         }
-        onChanged()
         } catch (e: Exception) { copied?.delete(); throw e }
     }
     suspend fun proof(challenge: String, binding: String) = packet("PROOF", challenge, "", binding)
+
+    suspend fun markVisibleRead(peer: String, ids: List<String>) {
+        if (ids.isEmpty()) return
+        dao.markVisibleRead(peer, ids, System.currentTimeMillis())
+        onChanged()
+    }
+
+    suspend fun readReceipt(message: DirectMessage): DirectPacket {
+        require(!message.mine && message.delivered && message.readAt > 0)
+        return packet("READ", message.id, message.peerNodeId,
+            wireJson.decodeFromString<DirectPacket>(message.payload).digest())
+    }
 
     /** Caller must bind the endpoint to a public key by challenge/response first. */
     suspend fun receive(packet: DirectPacket, authenticatedNode: String): DirectPacket? {
@@ -91,7 +115,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
                     val old = dao.message(body.id)
                     if (old != null) require(!old.mine && old.payload == packet.encode())
                     else {
-                        check(dao.count() < 10_000) { "พื้นที่คิวแชตเต็ม" }
+                        check(dao.pendingCount() < 10_000) { "พื้นที่คิวแชตเต็ม" }
                         val now = System.currentTimeMillis()
                         dao.saveRoom(DirectRoom(body.sender, body.name, now))
                         dao.insert(DirectMessage(body.id, body.sender, body.text, body.createdAt, now,
@@ -111,6 +135,18 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
                 if (old != null && old.mine && old.peerNodeId == body.sender &&
                     wireJson.decodeFromString<DirectPacket>(old.payload).digest() == body.text)
                     dao.acknowledge(body.id, body.sender)
+            }
+            "READ", "READ_ACK" -> {
+                val accepted = db.withTransaction {
+                    val old = dao.message(body.id) ?: return@withTransaction false
+                    if (old.peerNodeId != body.sender || old.mine != (body.type == "READ") ||
+                        wireJson.decodeFromString<DirectPacket>(old.payload).digest() != body.text)
+                        return@withTransaction false
+                    if (body.type == "READ") dao.confirmRead(body.id, body.sender, body.createdAt)
+                    else dao.acknowledgeRead(body.id, body.sender)
+                    true
+                }
+                if (accepted && body.type == "READ") return packet("READ_ACK", body.id, body.sender, body.text)
             }
             else -> error("Unexpected chat packet")
         }
@@ -150,7 +186,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
             val old = dao.message(body.id)
             if (old != null) require(!old.mine && old.payload == incoming.encode())
             else {
-                check(files != null && dao.count() < 10_000) { "พื้นที่รับไฟล์ไม่พร้อม" }
+                check(files != null && dao.pendingCount() < 10_000) { "พื้นที่รับไฟล์ไม่พร้อม" }
                 val media = wireJson.decodeFromString<DirectMedia>(body.text)
                 val now = System.currentTimeMillis()
                 dao.saveRoom(DirectRoom(body.sender, body.name, now))

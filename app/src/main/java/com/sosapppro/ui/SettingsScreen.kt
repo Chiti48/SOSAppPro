@@ -1,7 +1,6 @@
 package com.sosapppro.ui
 
 import com.sosapppro.ui.icons.PhosphorIcons
-import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -9,7 +8,6 @@ import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -37,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.sosapppro.BuildConfig
 import com.sosapppro.relay.SosNotifications
+import com.sosapppro.relay.requiredNearbyPermissions
 
 enum class SystemSetting { BLUETOOTH, WIFI, LOCATION, PERMISSIONS, NOTIFICATIONS, BATTERY }
 data class DeviceStatus(
@@ -48,9 +47,6 @@ data class DeviceStatus(
     companion object {
         fun read(context: Context): DeviceStatus {
             fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-            val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 31) permissions += listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE)
-            if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.NEARBY_WIFI_DEVICES
             val bluetooth = try { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled?.let { if (it) "เปิดอยู่" else "ปิดอยู่" } ?: "อุปกรณ์ไม่รองรับ" }
                 catch (_: SecurityException) { "ต้องให้สิทธิ์อุปกรณ์ใกล้เคียง" }
             val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
@@ -61,7 +57,7 @@ data class DeviceStatus(
             return DeviceStatus(bluetooth,
                 if (wifi?.isWifiEnabled == true) "เปิดอยู่" else "ปิดอยู่",
                 if (location.isProviderEnabled(LocationManager.GPS_PROVIDER)) "GPS เปิดอยู่" else "GPS ปิดอยู่",
-                if (permissions.all(::granted)) "สิทธิ์เชื่อมต่อครบแล้ว" else "ยังขาดสิทธิ์สำหรับเชื่อมต่อ",
+                if (requiredNearbyPermissions().all(::granted)) "สิทธิ์เชื่อมต่อครบแล้ว" else "ยังขาดสิทธิ์สำหรับเชื่อมต่อ",
                 if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) "ปิดการแจ้งเตือนของแอป"
                 else if (context.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(SosNotifications.CHANNEL)?.importance == android.app.NotificationManager.IMPORTANCE_NONE)
                     "ปิดหมวดคำขอความช่วยเหลือ SOS" else "อนุญาตแล้ว",

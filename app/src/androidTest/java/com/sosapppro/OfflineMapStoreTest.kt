@@ -69,7 +69,8 @@ class OfflineMapStoreTest {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use {
                 it.execSQL("UPDATE metadata SET value='pbf' WHERE name='format'")
             }
-            assertTrue(file.inputStream().use { runCatching { store.import(it) }.isFailure })
+            val error = file.inputStream().use { runCatching { store.import(it) }.exceptionOrNull() }
+            assertEquals("กรุณาเลือกไฟล์ .mbtiles ที่เก็บแผนที่เป็นภาพ PNG, JPEG หรือ WebP", error?.message)
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use {
                 it.execSQL("UPDATE metadata SET value='png' WHERE name='format'")
                 it.execSQL("UPDATE metadata SET value='NaN,14,100,15' WHERE name='bounds'")

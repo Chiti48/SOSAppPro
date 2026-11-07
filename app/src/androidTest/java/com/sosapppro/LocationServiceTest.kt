@@ -1,6 +1,7 @@
 package com.sosapppro
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.location.Location
 import android.location.LocationManager
@@ -54,6 +55,8 @@ class LocationServiceTest {
             fix(52.521)
             withTimeout(10_000) { while (session.directChat.dao.pending(peer).none { decodeLocation(it.text)?.latitude == 52.521 }) delay(100) }
             val notification = notifications.activeNotifications.single { it.id == 30 }.notification
+            assertEquals("ยังแชร์ตำแหน่งเมื่อปิดหน้าจอ แตะ “หยุดแชร์” เพื่อจบการแชร์",
+                notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
             notification.actions.single { it.title.toString() == "หยุดแชร์" }.actionIntent.send()
             withTimeout(10_000) { while (session.liveLocation.target.value != null || notifications.activeNotifications.any { it.id == 30 }) delay(100) }
             withTimeout(10_000) { while (session.directChat.dao.pending(peer).none { decodeLocation(it.text)?.active == false }) delay(100) }

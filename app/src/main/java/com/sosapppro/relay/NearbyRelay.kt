@@ -75,100 +75,114 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             else -> Unit
         }
     }
-    private var pump: Job? = null
-    private var maintenance: Job? = null
-    private var sessionScope: CoroutineScope? = null
-    @Volatile private var urgent = false
-    fun requestSosFlush() { urgent = true }
+    @Volatile private var sessionScope: CoroutineScope? = null
+    private val sosChanges = MutableStateFlow(0L)
+    fun requestSosFlush() { sosChanges.update { it + 1 } }
     private val lock = Mutex()
-    private val attempts = ConcurrentHashMap<String, Long>()
-    private val transfers = ConcurrentHashMap<Long, String>()
+    @Volatile private var announcements = emptyList<PresencePacket>()
     private val connecting = ConcurrentHashMap.newKeySet<String>()
     private val discovered = ConcurrentHashMap.newKeySet<String>()
     private val recovery = ConnectionRecovery(elapsed)
     private val connectedAt = ConcurrentHashMap<String, Long>()
-    private val sessionBindings = ConcurrentHashMap<String, String>()
+    private data class SosVersion(val id: String, val revision: Long, val digest: String)
+    private data class SosAttempt(val payloadId: Long, val sentAt: Long, val hops: Int)
+    private class Link(val binding: String?, parent: CoroutineScope) {
+        val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+        val pending = ConcurrentHashMap<SosVersion, SosAttempt>()
+        val receiptsBeforeProof = ConcurrentHashMap<SosVersion, Int>()
+    }
+    private val links = ConcurrentHashMap<String, Link>()
     @Volatile private var generation = 0L
     private lateinit var activeLifecycle: ConnectionLifecycleCallback
+    @Volatile private var activeDiscovery: EndpointDiscoveryCallback? = null
     private var discovering = false
     private var discoveryChangedAt = 0L
     private var advertisedAt = 0L
     private var localName = "SOSAppPro"
-    private fun key(peer: String, id: String, rev: Long, digest: String) = "$peer/$id/$rev/$digest"
-
-    private fun payloads(epoch: Long) = object : PayloadCallback() {
+    private fun payloads(id: String, link: Link, session: CoroutineScope) = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            if (epoch != generation || !running.value || peers.value.none { it.id == endpointId && it.connected }) return
+            val peer = chatNodes.value[endpointId]
+            if (endpointId != id || links[id] !== link || !connectedAt.containsKey(id)) return
             val bytes = payload.asBytes() ?: return
             if (bytes.size > 32_000) return
-            sessionScope?.launch(Dispatchers.IO) {
-                if (epoch != generation || !running.value) return@launch
+            // A complete signed SOS or mesh frame can still be stored if its carrier leaves.
+            session.launch(Dispatchers.IO) {
                 try {
                     val encoded = bytes.toString(Charsets.UTF_8)
                     val kind = wireJson.parseToJsonElement(encoded).jsonObject["kind"]?.jsonPrimitive?.content
                     if (kind == "DEVICE_STATUS_V1") {
-                        val peer = direct.nodes.value[endpointId] ?: return@launch
+                        if (peer == null || links[id] !== link) return@launch
                         telemetry?.receive(wireJson.decodeFromString<DeviceStatusPacket>(encoded), peer)
                         return@launch
                     }
                     if (kind == "PRESENCE_V1") {
-                        presence?.receive(wireJson.decodeFromString(bytes.toString(Charsets.UTF_8)))
+                        presence?.receive(wireJson.decodeFromString(encoded))
                         return@launch
                     }
                     if (kind == "MESH_V1" || kind == "MESH_RECEIPT_V1") {
                         val service = mesh ?: return@launch
-                        val peer = direct.nodes.value[endpointId] ?: return@launch
+                        if (peer == null) return@launch
                         if (kind == "MESH_V1") {
                             val receipt = service.receive(wireJson.decodeFromString<MeshPacket>(encoded), peer)
-                            transmit(endpointId, wireJson.encodeToString(receipt))
+                            if (links[id] === link) transmit(endpointId, wireJson.encodeToString(receipt))
                         } else service.receiveReceipt(wireJson.decodeFromString<MeshReceipt>(encoded), peer)
                         return@launch
                     }
-                    if (direct.receive(endpointId, bytes.toString(Charsets.UTF_8))) return@launch
-                    val packet = wireJson.decodeFromString<Packet>(bytes.toString(Charsets.UTF_8))
+                    if (kind == "CHAT_HELLO" || kind == "CHAT_V1") {
+                        link.scope.async { direct.receive(endpointId, encoded) }.await()
+                        return@launch
+                    }
+                    val packet = wireJson.decodeFromString<Packet>(encoded)
                     when (packet.kind) {
                         "SOS" -> {
                             val signed = requireNotNull(packet.sos)
                             if (repo.receive(signed, packet.hops)) {
                                 // ACK follows the Room transaction, not the radio transfer callback.
-                                repo.peerAck(signed.body.id, signed.body.revision, signed.digest(), endpointId)
-                                send(endpointId, Packet("ACK", messageId = signed.body.id,
-                                    revision = signed.body.revision, digest = signed.digest()))
+                                val version = SosVersion(signed.body.id, signed.body.revision, signed.digest())
+                                recordReceipt(peer, link, version, packet.hops)
                                 requestSosFlush()
+                                if (links[id] === link) transmit(endpointId, wireJson.encodeToString(Packet("ACK", messageId = version.id,
+                                    revision = version.revision, digest = version.digest)))
                             }
                         }
                         "ACK" -> {
                             val id = requireNotNull(packet.messageId)
                             val revision = requireNotNull(packet.revision)
                             val digest = requireNotNull(packet.digest)
-                            if (attempts.remove(key(endpointId, id, revision, digest)) != null)
-                                repo.peerAck(id, revision, digest, endpointId)
+                            val version = SosVersion(id, revision, digest)
+                            val attempt = link.pending[version] ?: return@launch
+                            recordReceipt(peer, link, version, attempt.hops)
+                            link.pending.remove(version, attempt)
                         }
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { notices.tryEmit(RelayNotice("รับข้อมูลใกล้ตัวไม่ได้ • ตรวจสอบข้อมูลและพื้นที่เก็บข้อมูล")) }
+                catch (_: Exception) { notices.tryEmit(RelayNotice("รับข้อมูลจากเครื่องใกล้เคียงไม่ได้")) }
             }
         }
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
-            if (epoch != generation || !running.value) return
+            if (endpointId != id || links[id] !== link) return
             if (update.status == PayloadTransferUpdate.Status.FAILURE || update.status == PayloadTransferUpdate.Status.CANCELED) {
-                transfers.remove(update.payloadId)?.let(attempts::remove)
+                link.pending.forEach { (version, attempt) ->
+                    if (attempt.payloadId == update.payloadId) link.pending.remove(version, attempt)
+                }
                 reportRetry("ส่งข้อมูลสะดุด • เก็บคิวไว้และจะลองส่งใหม่")
-            } else if (update.status == PayloadTransferUpdate.Status.SUCCESS) transfers.remove(update.payloadId)
+            }
         }
     }
-    private fun lifecycle(epoch: Long, payloads: PayloadCallback) = object : ConnectionLifecycleCallback() {
+    private fun lifecycle(epoch: Long) = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(id: String, info: ConnectionInfo) {
             if (epoch != generation) return
             if (!running.value || !scope.isActive) { client.rejectConnection(id); return }
+            val parent = sessionScope ?: return
+            if (connectedAt.containsKey(id)) return
             connecting.add(id)
             recovery.initiated(id)
-            sessionBindings.remove(id)
-            info.rawAuthenticationToken?.takeIf { it.isNotEmpty() }?.let { sessionBindings[id] = fingerprint(it) }
+            val link = Link(info.rawAuthenticationToken?.takeIf { it.isNotEmpty() }?.let(::fingerprint), parent)
+            links.put(id, link)?.scope?.cancel()
             peers.update { list -> list.filterNot { it.id == id } + Peer(id, info.endpointName.take(48)) }
             // Opening Nearby opts into automatic connections; retain the link-bound chat proof.
-            client.acceptConnection(id, payloads).addOnFailureListener {
-                if (epoch == generation && running.value) {
+            client.acceptConnection(id, payloads(id, link, parent)).addOnFailureListener {
+                if (links[id] === link && running.value && id in connecting) {
                     client.disconnectFromEndpoint(id)
                     clearPeer(id, "รับการเชื่อมต่อไม่สำเร็จ • กำลังลองใหม่")
                     reportRetry("เชื่อมต่อไม่สำเร็จ • กำลังลองใหม่อัตโนมัติ")
@@ -182,13 +196,16 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             if (id !in connecting && connectedAt.containsKey(id)) return
             if (id !in connecting) { client.disconnectFromEndpoint(id); return }
             if (result.status.isSuccess) {
+                val link = links[id]
+                if (link == null) { client.disconnectFromEndpoint(id); clearPeer(id); return }
                 connecting.remove(id)
                 recovery.connected(id)
                 connectedAt[id] = elapsed()
-                sessionBindings[id]?.let { direct.connected(id, it) }
+                link.binding?.let { direct.connected(id, it) }
                     ?: reportRetry("ยังยืนยันเครื่องคู่สนทนาไม่ได้ • กำลังเชื่อมต่อใหม่")
                 peers.update { list -> list.map { if (it.id == id) it.copy(connected = true, stage = PeerStage.VERIFYING, detail = "") else it } }
-                requestSosFlush()
+                link.scope.launch { runSosQueue(id, link) }
+                link.scope.launch { runPeerQueue(id) }
             } else {
                 clearPeer(id, "เชื่อมต่อไม่สำเร็จ (${result.status.statusCode}) • กำลังลองใหม่")
             }
@@ -200,13 +217,13 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     }
     private fun discovery(epoch: Long) = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
-            if (epoch != generation || !running.value || info.serviceId != serviceId) return
+            if (this !== activeDiscovery || epoch != generation || !running.value || info.serviceId != serviceId) return
             discovered.add(id)
             peers.update { list -> if (list.any { it.id == id }) list else list + Peer(id, info.endpointName.take(48), stage = PeerStage.FOUND) }
             requestPeer(id)
         }
         override fun onEndpointLost(id: String) {
-            if (epoch == generation) {
+            if (this === activeDiscovery && epoch == generation) {
                 discovered.remove(id)
                 if (id !in connecting && peers.value.none { it.id == id && it.connected }) {
                     peers.update { list -> list.map { if (it.id == id) it.copy(stage = PeerStage.RETRYING,
@@ -219,12 +236,10 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     private fun clearPeer(id: String, reason: String = "การเชื่อมต่อหลุด • กำลังรอพบเครื่องอีกครั้ง") {
         if (id !in connecting && !connectedAt.containsKey(id)) return
         direct.disconnected(id)
-        sessionBindings.remove(id)
+        links.remove(id)?.scope?.cancel()
         connecting.remove(id)
         connectedAt.remove(id)
         peers.update { list -> list.map { if (it.id == id) it.copy(connected = false, stage = PeerStage.RETRYING, detail = reason) else it } }
-        attempts.keys.filter { it.startsWith("$id/") || it.startsWith("mesh/$id/") || it.startsWith("presence/$id/") || it.startsWith("device/$id/") }.forEach(attempts::remove)
-        transfers.entries.removeIf { it.value.startsWith("$id/") }
         recovery.failed(id)
     }
     private fun requestPeer(id: String) {
@@ -235,26 +250,33 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
         val epoch = generation
         client.requestConnection(localName, id, activeLifecycle).addOnFailureListener {
             // A simultaneous incoming request may already be in progress.
-            if (epoch == generation && running.value && !sessionBindings.containsKey(id) && peers.value.none { it.id == id && it.connected })
+            if (epoch == generation && running.value && !links.containsKey(id) && peers.value.none { it.id == id && it.connected })
                 clearPeer(id, "ส่งคำขอเชื่อมต่อไม่สำเร็จ • กำลังลองใหม่")
         }
     }
-    suspend fun start() = lock.withLock {
+    suspend fun start(): Unit = lock.withLock {
         check(scope.isActive) { "บัญชีนี้ไม่ได้ใช้งานแล้ว กรุณาเปิดเครือข่ายจากบัญชีปัจจุบัน" }
-        if (running.value) return@withLock
-        localName = repo.dao.user()?.displayName?.takeIf { it.isNotBlank() } ?: "SOSAppPro"
-        running.value = true
-        status.value = "กำลังเปิด Bluetooth / Wi-Fi สำหรับเชื่อมต่อใกล้ตัว"
-        val epoch = ++generation
-        sessionScope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
-        activeLifecycle = lifecycle(epoch, payloads(epoch))
+        val epoch: Long
+        val session: CoroutineScope
+        synchronized(this@NearbyRelay) {
+            if (running.value) return@withLock
+            epoch = ++generation
+            session = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+            sessionScope = session
+            activeLifecycle = lifecycle(epoch)
+            running.value = true
+            status.value = "กำลังเปิด Bluetooth / Wi-Fi สำหรับเชื่อมต่อใกล้ตัว"
+        }
         try {
-            withTimeout(15_000) {
-                client.startAdvertising(localName, serviceId, activeLifecycle, AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).await()
-                advertisedAt = elapsed()
-                startDiscovery(epoch)
-            }
-            maintenance = requireNotNull(sessionScope).launch {
+            session.async {
+                localName = repo.dao.user()?.displayName?.takeIf { it.isNotBlank() } ?: "SOSAppPro"
+                withTimeout(15_000) {
+                    client.startAdvertising(localName, serviceId, activeLifecycle, AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).await()
+                    advertisedAt = elapsed()
+                    startDiscovery(epoch)
+                }
+            }.await()
+            session.launch {
                 while (isActive) {
                     isolated { maintainConnections(epoch) }
                     isolated { discovered.forEach(::requestPeer) }
@@ -269,31 +291,13 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                     delay(1_000)
                 }
             }
-            pump = requireNotNull(sessionScope).launch {
-                var round = 0
+            session.launch {
                 while (isActive) {
                     try {
-                        if (urgent || round++ % 5 == 0) { urgent = false; flush() }
-                        withContext(Dispatchers.IO) { direct.flush(); presence?.refresh() }
-                        withContext(Dispatchers.IO) { telemetry?.refresh(repo.dao.user()?.displayName.orEmpty(), direct.nodes.value.values) }
-                        for ((endpoint, node) in direct.nodes.value) isolated {
-                            for (packet in telemetry?.outgoing(node).orEmpty()) {
-                                val attempt = "device/$endpoint/${packet.body.nodeId}/${packet.body.issuedAt}"
-                                if (attempts[attempt]?.let { elapsed() - it < 15_000 } == true) continue
-                                transmit(endpoint, wireJson.encodeToString(packet)); attempts[attempt] = elapsed()
-                            }
-                        }
-                        attempts.entries.removeIf { elapsed() - it.value > 60_000 }
-                        val announcements = withContext(Dispatchers.IO) { presence?.outgoing().orEmpty() }
-                        for (peer in peers.value.filter { it.connected }) isolated {
-                          for (packet in announcements) {
-                            val key = "presence/${peer.id}/${packet.body.nodeId}/${packet.body.revision}"
-                            val now = elapsed()
-                            if (attempts[key]?.let { now - it >= 15_000 } != false) {
-                                transmit(peer.id, wireJson.encodeToString(packet))
-                                attempts[key] = now
-                            }
-                          }
+                        withContext(Dispatchers.IO) {
+                            presence?.refresh()
+                            announcements = presence?.outgoing().orEmpty()
+                            telemetry?.refresh(repo.dao.user()?.displayName.orEmpty(), direct.nodes.value.values)
                         }
                         try { withContext(Dispatchers.IO) { mesh?.processIncoming() } }
                         catch (e: CancellationException) { throw e }
@@ -301,53 +305,87 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         try { withContext(Dispatchers.IO) { mesh?.prepare(direct.nodes.value.values.toSet()) } }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { notices.tryEmit(RelayNotice("เตรียมไฟล์แชตไม่ได้ • ตรวจสอบพื้นที่เก็บข้อมูล")) }
-                        if (mesh != null) for ((endpoint, node) in direct.nodes.value) isolated {
-                            for (packet in withContext(Dispatchers.IO) { mesh.outgoing(node, direct.nodes.value.values.toSet()) }) {
-                                if (urgent) { urgent = false; flush() }
-                                val key = "mesh/$endpoint/${packet.body.header.id}"
-                                val now = elapsed()
-                                if (attempts[key]?.let { now - it < 10_000 } == true) continue
-                                transmit(endpoint, wireJson.encodeToString(packet))
-                                attempts[key] = now
-                            }
-                        }
                     } catch (_: TimeoutCancellationException) { reportRetry("เครื่องใกล้ตัวยังไม่ตอบ • กำลังลองใหม่อัตโนมัติ") }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { reportRetry() }
                     delay(1_000)
                 }
             }
-        } catch (e: Exception) { stop(); throw e }
+        } catch (e: Exception) { if (sessionScope === session) stop(); throw e }
     }
-    fun stop() {
+    @Synchronized fun stop() {
         search.value = ConnectionSearch.IDLE
-        if (!running.value && pump == null) return
-        direct.stop()
-        running.value = false; pump?.cancel(); pump = null
-        maintenance?.cancel(); maintenance = null; telemetry?.clear()
+        if (sessionScope == null) return
+        running.value = false
         sessionScope?.cancel(); sessionScope = null
+        direct.stop(); telemetry?.clear()
+        activeDiscovery = null
         client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints()
-        peers.value = emptyList(); attempts.clear(); transfers.clear(); connecting.clear(); sessionBindings.clear()
+        peers.value = emptyList(); announcements = emptyList(); connecting.clear(); links.clear()
         discovered.clear(); recovery.clear(); connectedAt.clear(); discovering = false
         retryStatus = null
         status.value = "ปิดเครือข่ายใกล้ตัว"
     }
-    private suspend fun send(peer: String, packet: Packet, attempt: String? = null) {
-        val payload = Payload.fromBytes(wireJson.encodeToString(packet).toByteArray(Charsets.UTF_8))
-        if (attempt != null) transfers[payload.id] = attempt
-        try { withTimeout(8_000) { client.sendPayload(peer, payload).await() } }
-        catch (e: Exception) { transfers.remove(payload.id); attempt?.let(attempts::remove); throw e }
+    private suspend fun recordReceipt(node: String?, link: Link, version: SosVersion, hops: Int) {
+        repo.peerAck(version.id, version.revision, version.digest, node, hops)
+        if (node == null) link.receiptsBeforeProof.merge(version, hops, ::maxOf)
     }
-    private suspend fun flush() {
-        val now = elapsed()
-        for (peer in peers.value.filter { it.connected }) isolated {
-          for (message in repo.dao.relayCandidates(System.currentTimeMillis(), peer.id)) {
+    private suspend fun runSosQueue(endpoint: String, link: Link) {
+        while (currentCoroutineContext().isActive) {
+            val observed = sosChanges.value
+            isolated { flushSos(endpoint, link) }
+            withTimeoutOrNull(5_000) { sosChanges.first { it != observed } }
+        }
+    }
+    private suspend fun flushSos(endpoint: String, link: Link) {
+        val node = chatNodes.value[endpoint]
+        link.pending.entries.removeIf { elapsed() - it.value.sentAt > 60_000 }
+        for (message in repo.dao.relayCandidates(System.currentTimeMillis(), node)) {
+            currentCoroutineContext().ensureActive()
             val signed = message.signed()
-            val attempt = key(peer.id, message.id, message.revision, signed.digest())
-            if (attempts[attempt]?.let { now - it < 30_000 } == true) continue
-            attempts[attempt] = now
-            send(peer.id, Packet("SOS", signed, message.hops - 1), attempt)
-          }
+            val version = SosVersion(message.id, message.revision, signed.digest())
+            // SOS may precede chat authentication. Only a proven node identifies a peer across reconnects.
+            val acceptedHops = link.receiptsBeforeProof[version]
+            if (acceptedHops != null && acceptedHops >= message.hops) {
+                if (node != null) {
+                    repo.peerAck(version.id, version.revision, version.digest, node, acceptedHops)
+                    link.receiptsBeforeProof.remove(version, acceptedHops)
+                }
+                continue
+            }
+            val now = elapsed()
+            if (link.pending[version]?.let { now - it.sentAt < 30_000 } == true) continue
+            val payload = Payload.fromBytes(wireJson.encodeToString(Packet("SOS", signed, message.hops - 1)).toByteArray(Charsets.UTF_8))
+            val attempt = SosAttempt(payload.id, now, message.hops)
+            link.pending[version] = attempt
+            try { withTimeout(8_000) { client.sendPayload(endpoint, payload).await() } }
+            catch (e: Exception) { link.pending.remove(version, attempt); throw e }
+        }
+    }
+    private suspend fun runPeerQueue(endpoint: String) {
+        val lastSent = mutableMapOf<String, Long>()
+        suspend fun sendIfDue(key: String, interval: Long, encode: () -> String) {
+            if (lastSent[key]?.let { elapsed() - it < interval } == true) return
+            transmit(endpoint, encode())
+            lastSent[key] = elapsed()
+        }
+        while (currentCoroutineContext().isActive) {
+            direct.flush(endpoint)
+            val node = chatNodes.value[endpoint]
+            if (node != null) isolated {
+                for (packet in telemetry?.outgoing(node).orEmpty())
+                    sendIfDue("device/${packet.body.nodeId}/${packet.body.issuedAt}", 15_000) { wireJson.encodeToString(packet) }
+            }
+            isolated {
+                for (packet in announcements)
+                    sendIfDue("presence/${packet.body.nodeId}/${packet.body.revision}", 15_000) { wireJson.encodeToString(packet) }
+            }
+            if (node != null && mesh != null) isolated {
+                for (packet in mesh.outgoing(node, chatNodes.value.values.toSet()))
+                    sendIfDue("mesh/${packet.body.header.id}", 10_000) { wireJson.encodeToString(packet) }
+            }
+            lastSent.entries.removeIf { elapsed() - it.value > 60_000 }
+            delay(1_000)
         }
     }
     private suspend fun transmit(endpoint: String, encoded: String) = withTimeout(8_000) {
@@ -361,9 +399,17 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     }
     private suspend fun startDiscovery(epoch: Long) {
         discoveryChangedAt = elapsed()
-        withTimeout(8_000) {
-            client.startDiscovery(serviceId, discovery(epoch), DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).await()
+        val callback = discovery(epoch)
+        activeDiscovery = callback
+        try {
+            withTimeout(8_000) {
+                client.startDiscovery(serviceId, callback, DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()).await()
+            }
+        } catch (e: Exception) {
+            if (activeDiscovery === callback) activeDiscovery = null
+            throw e
         }
+        if (activeDiscovery !== callback) return
         discovering = true
         discoveryChangedAt = elapsed()
         transitionSearch(ConnectionSearch.STARTING, ConnectionSearch.SEARCHING)
@@ -386,12 +432,14 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             }
         }
         if (discovering && elapsed() - discoveryChangedAt >= 30_000 && connecting.isEmpty()) {
+            activeDiscovery = null
             client.stopDiscovery(); discovering = false; discoveryChangedAt = elapsed()
             // A fresh discovery callback will replace stale endpoint IDs after a radio restart.
             discovered.clear()
         }
         if (search.value == ConnectionSearch.STARTING) {
             try {
+                activeDiscovery = null
                 if (discovering) client.stopDiscovery()
                 discovering = false
                 discovered.clear()

@@ -7,7 +7,6 @@ import com.google.firebase.storage.StorageMetadata
 import com.sosapppro.chat.*
 import com.sosapppro.data.UserEntity
 import com.sosapppro.domain.wireJson
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.security.MessageDigest
@@ -15,7 +14,7 @@ import java.util.Base64
 
 /** The account owner backs up their own copy, including received messages, under their device ID. */
 class NearbyBackup(private val cloud: CloudBackend) {
-    suspend fun upload(user: UserEntity, message: DirectMessage, file: File?) = cloud.accountGate.withLock {
+    suspend fun upload(user: UserEntity, message: DirectMessage, file: File?) = cloud.transfers.transfer {
         val uid = cloud.auth?.currentUser?.uid ?: throw AccountRequired()
         if (user.cloudUid != uid) throw AccountRequired()
         val db = cloud.firestore ?: throw CloudNotConfigured()
@@ -36,8 +35,11 @@ class NearbyBackup(private val cloud: CloudBackend) {
                 if (e.errorCode != StorageException.ERROR_OBJECT_NOT_FOUND) throw e
                 null
             }
-            if (existing == null) ref.putFile(Uri.fromFile(source), StorageMetadata.Builder()
-                .setContentType(media.mime).setCustomMetadata("sha256", media.sha256).build()).await()
+            if (existing == null) {
+                val upload = ref.putFile(Uri.fromFile(source), StorageMetadata.Builder()
+                    .setContentType(media.mime).setCustomMetadata("sha256", media.sha256).build())
+                try { upload.await() } finally { if (!upload.isComplete) upload.cancel() }
+            }
             val server = ref.metadata.await()
             val digest = MessageDigest.getInstance("MD5")
             source.inputStream().use { input -> val buffer = ByteArray(8192); var size = input.read(buffer)

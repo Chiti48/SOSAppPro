@@ -50,7 +50,7 @@ class ChatNotificationUiTest {
             activity = compose.activity
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("direct-input").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(packet.body.text).assertIsDisplayed()
-            compose.onNodeWithText("‹ กลับ").performClick()
+            compose.onNodeWithText("กลับ").performClick()
             compose.onNodeWithTag("nav-3").performClick()
             val message = runBlocking { session.directChat.dao.message(packet.body.id)!! }
             other.received(message)

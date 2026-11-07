@@ -1,6 +1,8 @@
 package com.sosapppro
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.room.Room
@@ -18,8 +20,39 @@ import org.junit.Test
 import java.io.File
 import java.util.UUID
 
-/** Opt-in, two real devices; isolated service ID prevents test SOS reaching ordinary app users. */
+/** Opt-in radio tests. A unique service ID isolates each run from the normal app network. */
 class PhysicalOfflineRelayTest {
+    @Test fun startStopAndDiscoverWithoutLocationPermission() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("offlineRole") == "single")
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        require(android.os.Build.VERSION.SDK_INT >= 33)
+        for (permission in listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission(permission))
+        assertEquals("สิทธิ์เชื่อมต่อครบแล้ว", com.sosapppro.ui.DeviceStatus.read(context).permissions)
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        fun offline() = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true
+        assertTrue("An offline device is required", offline())
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val signer = DirectTestSigner()
+        val repo = SosRepository(db, signer)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer),
+            serviceId = "com.sosapppro.offline-test.${UUID.randomUUID()}")
+        try {
+            repo.initialize()
+            repeat(2) {
+                relay.start()
+                assertTrue(relay.running.value)
+                assertTrue(relay.requestDiscovery())
+                withTimeout(10_000) { relay.connectionSearch.first { it == ConnectionSearch.SEARCHING } }
+                relay.stop()
+                assertFalse(relay.running.value)
+            }
+            assertTrue("Device went online during radio test", offline())
+        } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close(); scenario.close() }
+    }
+
     @Test fun offlineDiscoveryDeliveryAndReconnect() = runBlocking {
         val args = InstrumentationRegistry.getArguments()
         val role = args.getString("offlineRole")

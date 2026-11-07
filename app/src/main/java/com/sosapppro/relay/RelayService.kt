@@ -21,9 +21,9 @@ class RelayService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, RelayService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
         try {
             startForeground(10, Notification.Builder(this, "relay").setContentTitle("SOSAppPro • เปิดเครือข่ายใกล้ตัว")
-                .setContentText("ค้นหาและเชื่อมต่ออัตโนมัติ • พร้อมรับและส่งต่อ SOS")
+                .setContentText("กำลังค้นหาเครื่องใกล้ตัว • ตรวจการเชื่อมต่อในแอป")
                 .setSmallIcon(com.sosapppro.R.drawable.ph_broadcast).setContentIntent(open).setOngoing(true)
-                .addAction(Notification.Action.Builder(null, "หยุด", stop).build()).build())
+                .addAction(Notification.Action.Builder(null, "หยุดเชื่อมต่อ", stop).build()).build())
             scope.launch {
                 try {
                     val graph = (application as SOSApplication).graph
@@ -44,7 +44,7 @@ class RelayService : Service() {
             relay.notices.tryEmit(RelayNotice("เปิดบริการส่งต่อไม่ได้ • ตรวจสอบสิทธิ์แอป", requiresAction = true))
             stopSelf()
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
     override fun onDestroy() { activeRelay?.stop(); scope.cancel(); super.onDestroy() }
 }

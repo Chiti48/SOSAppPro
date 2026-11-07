@@ -30,6 +30,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.sosapppro.ui.NoticeController
 import com.sosapppro.data.*
 import com.sosapppro.relay.RelayService
+import com.sosapppro.relay.requiredNearbyPermissions
 import com.sosapppro.relay.SosNotifications
 import com.sosapppro.ui.SosTheme
 import com.sosapppro.ui.SosAppScreen
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (results.isNotEmpty() && results.filterKeys { it != Manifest.permission.POST_NOTIFICATIONS }.values.all { it }) startRelay()
+        if (requiredNearbyPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }) startRelay()
         else {
             graph.relay.cancelPendingDiscovery()
             notice("ยังไม่ได้รับสิทธิ์เครือข่าย ข้อมูลยังบันทึกในเครื่องได้")
@@ -111,7 +112,8 @@ class MainActivity : ComponentActivity() {
         if (results[Manifest.permission.POST_NOTIFICATIONS] == false)
             notice("ปิดการแจ้งเตือนอยู่ รับ SOS ในแอปได้ แต่จะไม่มีการเตือนนอกแอป เปิดได้ในการตั้งค่า")
         if (pendingSosLocation != null) {
-            if (hasLocationPermission()) readLocation()
+            // On Android 13+ the radio can start while the user decides whether to share a fix.
+            if (hasLocationPermission() || Build.VERSION.SDK_INT >= 33) readLocation()
             else { pendingSosLocation = null; notice("SOS บันทึกแล้ว แต่ยังไม่มีสิทธิ์อ่านพิกัด") }
         }
     }
@@ -120,7 +122,7 @@ class MainActivity : ComponentActivity() {
     private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         if (hasLocationPermission()) readLocation() else {
             pendingSosLocation = null
-            notice("ไม่ได้รับสิทธิ์ตำแหน่ง ส่ง SOS โดยไม่มีพิกัดได้")
+            notice("ยังส่ง SOS ได้โดยไม่แนบตำแหน่ง")
         }
     }
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -199,7 +201,7 @@ class MainActivity : ComponentActivity() {
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 notice(when (e) {
-                    is SQLiteFullException -> "พื้นที่เก็บข้อมูลเต็ม ยังไม่ได้บันทึก กรุณาเพิ่มพื้นที่แล้วลองใหม่"
+                    is SQLiteFullException -> "ยังไม่สามารถบันทึกได้"
                     is IllegalArgumentException, is IllegalStateException -> e.message ?: "ข้อมูลไม่ถูกต้อง"
                     else -> "ทำรายการไม่สำเร็จ ตรวจสอบข้อมูล การเชื่อมต่อ หรือพื้นที่เก็บข้อมูล แล้วลองใหม่"
                 })
@@ -214,9 +216,9 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun requestRelay() {
-        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 31) permissions += listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
-        if (Build.VERSION.SDK_INT >= 33) permissions += listOf(Manifest.permission.NEARBY_WIFI_DEVICES, Manifest.permission.POST_NOTIFICATIONS)
+        val permissions = requiredNearbyPermissions().toMutableList()
+        if (pendingSosLocation != null && Build.VERSION.SDK_INT < 29) permissions += Manifest.permission.ACCESS_FINE_LOCATION
+        if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
         nearbyPermissions.launch(permissions.toTypedArray())
     }
     private fun readLocation() {
@@ -240,18 +242,18 @@ class MainActivity : ComponentActivity() {
                     fix = captured
                     // The SOS form shows the fix without interrupting automatic location refreshes.
                 } else {
-                    notice("ยังหาพิกัดไม่พบ • ลองในที่โล่ง ส่ง SOS ได้โดยไม่รอพิกัด")
+                    notice("ยังหาตำแหน่งไม่พบ ส่ง SOS ก่อนได้ หรือลองอีกครั้งในที่โล่ง")
                 }
                 if (sosTarget != null && graph.session === sosTarget.first) captured?.let { latest ->
                     val updated = withContext(Dispatchers.IO) { sosTarget.first.repository.updateSosLocation(sosTarget.second, latest) }
                     if (updated) {
                         sosTarget.first.relay.requestSosFlush()
                         graph.scheduler.schedule()
-                        notice("อัปเดตพิกัด SOS แล้ว • คลาดเคลื่อน ±${latest.accuracy.toInt()} ม.")
+                        notice("อัปเดตพิกัด SOS แล้ว")
                     }
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { notice("อ่านตำแหน่งไม่ได้ ส่ง SOS โดยไม่มีพิกัดได้") }
+            catch (_: Exception) { notice("อ่านตำแหน่งไม่ได้ ยังส่ง SOS โดยไม่แนบตำแหน่งได้") }
             finally { locating = false }
         }
     }
@@ -291,7 +293,7 @@ class MainActivity : ComponentActivity() {
             SosActions(
                 relay = { if (it) requestRelay() else stopService(Intent(this@MainActivity, RelayService::class.java)) },
                 location = { readLocation() },
-                saveSos = { text -> action("บันทึก SOS แล้ว • กำลังหาพิกัดและเตรียมส่งต่อ") {
+                saveSos = { text -> action("บันทึก SOS ในเครื่องแล้ว กำลังหาตำแหน่งและส่งไปยังเครื่องใกล้เคียง") {
                     val id = session.repository.saveSos(text, fix?.takeIf { System.currentTimeMillis() - it.capturedAt in 0..30_000 })
                     session.relay.requestSosFlush()
                     withContext(Dispatchers.Main) {
@@ -351,7 +353,7 @@ class MainActivity : ComponentActivity() {
                     } catch (_: Exception) { notice("เปิดแชตไม่ได้ กรุณาลองอีกครั้ง") }
                 } },
                 deleteReceivedSos = { id -> action("ลบเคสจากรายการของคุณแล้ว") { session.repository.hideReceivedSos(id) } },
-                sendSosHelp = { sos -> action("เข้าคิวข้อความ “กำลังไปช่วยเหลือ” แล้ว • ส่งเมื่อเชื่อมต่อได้") {
+                sendSosHelp = { sos -> action("เก็บข้อความ “กำลังไปช่วยเหลือ” ไว้แล้ว") {
                     val peer = session.directChat.sendSosHelp(sos)
                     withContext(Dispatchers.Main) {
                         directPeer = peer
@@ -368,7 +370,20 @@ class MainActivity : ComponentActivity() {
                     session.presence.refresh()
                     if (value) withContext(Dispatchers.Main) { requestRelay() }
                 } },
-                setRescueStage = { id, stage -> action("บันทึกสถานะเคสบนเครื่องแล้ว") { session.rescue.setStage(id, stage) } },
+                setRescueStage = { id, stage ->
+                    val accepting = stage == RescueStage.ACCEPTED
+                    val releasing = stage == RescueStage.NEW && rescueCases.any {
+                        it.messageId == id && it.stage in setOf(RescueStage.ACCEPTED, RescueStage.HELPING)
+                    }
+                    action(when {
+                        accepting -> "รับเคสแล้ว • เข้าคิวส่งข้อความถึงผู้แจ้ง SOS"
+                        releasing -> "คืนเคสแล้ว • เข้าคิวแจ้งยกเลิกถึงผู้แจ้ง SOS รอการส่งถึงผู้รับ"
+                        else -> "บันทึกสถานะเคสบนเครื่องแล้ว"
+                    }) {
+                        session.rescue.setStage(id, stage)
+                        if ((accepting || releasing) && !session.relay.running.value) withContext(Dispatchers.Main) { requestRelay() }
+                    }
+                },
                 saveRescueNote = { id, note -> action("บันทึกภารกิจบนเครื่องแล้ว") { session.rescue.saveNote(id, note) } },
                 refreshRescue = { action("ขออัปเดตเคสแล้ว • รอข้อมูลจากเครื่องใกล้ตัว") {
                     session.presence.refresh()

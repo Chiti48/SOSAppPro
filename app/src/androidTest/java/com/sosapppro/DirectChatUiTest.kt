@@ -56,12 +56,14 @@ class DirectChatUiTest {
             } }
             compose.waitUntil(5_000) { compose.onAllNodesWithText("รับไฟล์แล้ว", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("direct-image-${message.id}").assertDoesNotExist()
+            assertEquals(0L, runBlocking { receiver.dao.message(message.id)!!.readAt })
             compose.onNodeWithText("เชื่อมต่อเพื่อรับต่อ").performClick()
             assertEquals(1, networkRequests)
             runBlocking {
                 while (response.body.type == "OFFSET") response = receiver.receive(sender.nextChunk(response, receiver.nodeId)!!, sender.nodeId)!!
             }
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("direct-image-${message.id}").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { runBlocking { receiver.dao.message(message.id)!!.readAt > 0 } }
             compose.onNodeWithTag("direct-image-${message.id}").performClick()
             compose.onNodeWithTag("image-viewer").assertIsDisplayed()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("image-viewer-content").fetchSemanticsNodes().isNotEmpty() }
@@ -89,6 +91,8 @@ class DirectChatUiTest {
     private fun receivedSosConversation(quickReply: Boolean) {
         compose.activityRule.scenario.onActivity {
             it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // Match MainActivity's manifest so the keyboard resizes instead of panning the chat.
+            it.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             it.setTurnScreenOn(true)
             it.setShowWhenLocked(true)
         }
@@ -140,6 +144,18 @@ class DirectChatUiTest {
             compose.onNodeWithContentDescription(waitingForKey).assertExists()
             val pending = runBlocking { service.dao.pending(remoteSigner.nodeId).single() }
             assertEquals(expectedText, pending.text)
+            // The Room commit precedes Flow collection and the layout after clearing the draft.
+            try {
+                compose.waitUntil(5_000) {
+                    runCatching { compose.onNodeWithText(expectedText).assertIsDisplayed() }.isSuccess
+                }
+            } catch (e: Exception) {
+                compose.onRoot(useUnmergedTree = true).printToLog("CHAT_FAILURE")
+                File(context.getExternalFilesDir(null), "chat-failure.png").outputStream().use {
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                throw e
+            }
             compose.onNodeWithText(expectedText).assertIsDisplayed()
             // A cloud backup must never imply delivery to the recipient.
             runBlocking { service.dao.backupAck(pending.id, pending.payload) }

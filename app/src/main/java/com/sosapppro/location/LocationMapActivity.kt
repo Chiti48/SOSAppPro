@@ -1,6 +1,5 @@
 package com.sosapppro.location
 
-import com.sosapppro.ui.icons.PhosphorIcons
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.*
@@ -8,12 +7,11 @@ import android.content.pm.PackageManager
 import android.location.*
 import android.net.Uri
 import android.os.*
+import android.provider.Settings
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.MapLibreMap
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.testTag
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +31,8 @@ import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.*
 
+private const val GPS_DISABLED_NOTICE = "เปิดตำแหน่งของโทรศัพท์เพื่ออัปเดตจุดที่คุณอยู่"
+
 fun openLocationMap(context: Context, kind: String, id: String, sender: String, point: LocationPoint, title: String) {
     val graph = (context.applicationContext as SOSApplication).graph
     context.startActivity(Intent(context, LocationMapActivity::class.java).putExtra("kind", kind).putExtra("id", id)
@@ -47,7 +47,6 @@ class LocationMapActivity : ComponentActivity() {
     private var notice by mutableStateOf("")
     private var watch: Job? = null
     private var mapView: MapView? = null
-    private var nativeMap: MapLibreMap? = null
     private var renderer: OfflineMapRenderer? = null
     private val mapStore by lazy { OfflineMapStore(this) }
     private var pack by mutableStateOf<OfflineMapPack?>(null)
@@ -81,12 +80,12 @@ class LocationMapActivity : ComponentActivity() {
             val p = LocationPoint(UUID.randomUUID().toString(), location.latitude, location.longitude, location.accuracy, location.time)
             if (p.valid() && !p.stale(System.currentTimeMillis())) own = p
         }
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) { notice = "GPS ปิดอยู่ • ตำแหน่งของคุณจะไม่อัปเดต"; own = null }
+        override fun onProviderEnabled(provider: String) { notice = "" }
+        override fun onProviderDisabled(provider: String) { notice = GPS_DISABLED_NOTICE; own = null }
         @Deprecated("Legacy") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) startGps() else notice = "อนุญาตตำแหน่งแบบแม่นยำเพื่อแสดงตำแหน่งของคุณ"
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) startGps() else notice = "รอสิทธิ์ GPS"
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,9 +96,11 @@ class LocationMapActivity : ComponentActivity() {
             onCreate(savedInstanceState)
             addOnDidFailLoadingMapListener { mapNotice = "เปิดแผนที่ไม่สำเร็จ กรุณาเลือกหรือนำเข้าแผนที่ใหม่" }
             getMapAsync { map ->
-                nativeMap = map
                 renderer = OfflineMapRenderer(map)
                 map.uiSettings.isAttributionEnabled = false // Attribution is shown in the Compose panel.
+                map.uiSettings.isLogoEnabled = false
+                map.uiSettings.compassGravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                map.uiSettings.setCompassMargins(0, 0, 0, (24 * resources.displayMetrics.density).toInt())
                 map.addOnCameraIdleListener {
                     val position = map.cameraPosition
                     position.target?.let { camera = Triple(it.latitude, it.longitude, position.zoom) }
@@ -149,8 +150,20 @@ class LocationMapActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps()
     }
     @SuppressLint("MissingPermission") private fun startGps() {
-        try { gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 2f, listener, Looper.getMainLooper()); notice = "กำลังรอ GPS ของคุณ" }
-        catch (_: Exception) { notice = "เปิด GPS ไม่สำเร็จ กรุณาตรวจสิทธิ์ตำแหน่ง" }
+        try {
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 2f, listener, Looper.getMainLooper())
+            notice = if (gps.isProviderEnabled(LocationManager.GPS_PROVIDER)) "" else GPS_DISABLED_NOTICE
+        } catch (_: Exception) { notice = "ยังหาตำแหน่งไม่ได้ กรุณาตรวจว่าอนุญาตให้แอปใช้ตำแหน่งแล้ว" }
+    }
+
+    private fun showMyLocation(current: LocationPoint?) {
+        when {
+            current != null -> renderer?.focus(current)
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ->
+                permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            else -> startGps()
+        }
     }
     override fun onStop() {
         runCatching { gps.removeUpdates(listener) }; watch?.cancel(); selected?.chat?.release("map")
@@ -160,7 +173,7 @@ class LocationMapActivity : ComponentActivity() {
 
     override fun onResume() { super.onResume(); mapView?.onResume() }
     override fun onPause() { mapView?.onPause(); super.onPause() }
-    override fun onDestroy() { mapView?.onDestroy(); mapView = null; renderer = null; nativeMap = null; super.onDestroy() }
+    override fun onDestroy() { mapView?.onDestroy(); mapView = null; renderer = null; super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); mapView?.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView?.onSaveInstanceState(outState) }
 
@@ -182,46 +195,19 @@ class LocationMapActivity : ComponentActivity() {
                     camera.third < selected.minZoom -> "ซูมเข้าเพื่อดูรายละเอียดแผนที่ที่บันทึกไว้"
                     !runCatching { selected.hasTile(camera.first, camera.second, camera.third) }.getOrDefault(false) -> "บริเวณที่ดูไม่มีภาพแผนที่ • หมุดยังแสดงพิกัดได้"
                     camera.third > selected.maxZoom -> "ซูมเกินรายละเอียดที่บันทึกไว้ • ภาพอาจไม่คมชัด"
-                    else -> "แผนที่พร้อมใช้โดยไม่ต้องมีอินเทอร์เน็ต"
+                    else -> ""
                 }
             }
         }
-        Surface { Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { finish() }) { Icon(PhosphorIcons.ArrowLeft, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("กลับ") }
-                TextButton(onClick = { renderer?.center() }, enabled = mapReady) { Text("ดูทั้งสองจุด") }
-            }
-            Text(intent.getStringExtra("title").orEmpty(), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
-            Text(locationStatus(destination, now), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            Text("พิกัด SOS: %.5f, %.5f".format(Locale.US, destination.latitude, destination.longitude),
-                Modifier.padding(horizontal = 16.dp).testTag("map-coordinates"), style = MaterialTheme.typography.labelSmall)
-            AndroidView(factory = { mapView!! }, modifier = Modifier.weight(1f).fillMaxWidth().testTag("offline-map"))
-            Text(pack?.attribution.orEmpty().ifBlank { "แผนที่นำเข้า • ตรวจเครดิตจากผู้จัดทำไฟล์" },
-                Modifier.padding(horizontal = 12.dp), maxLines = 2, style = MaterialTheme.typography.labelSmall)
-            Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(pack?.let { "ออฟไลน์ • ${it.name}" } ?: "กำลังเตรียมแผนที่ออฟไลน์", style = MaterialTheme.typography.titleSmall)
-                Text(coverage, Modifier.testTag("map-coverage"), style = MaterialTheme.typography.bodySmall)
-                if (mapNotice.isNotBlank()) Text(mapNotice, style = MaterialTheme.typography.bodySmall)
-                Text("แดง: SOS • น้ำเงิน: คุณ • เทา: พิกัดเก่าหรือหยุดแชร์", style = MaterialTheme.typography.labelSmall)
-                if (currentOwn != null) {
-                    val distance = FloatArray(3)
-                    Location.distanceBetween(currentOwn.latitude, currentOwn.longitude, destination.latitude, destination.longitude, distance)
-                    val metres = if (distance[0] < 1000) "${distance[0].toInt()} ม." else "%.1f กม.".format(distance[0] / 1000)
-                    Text("ระยะตรง $metres • ทิศจากเหนือ ${((distance[1] + 360) % 360).toInt()}°", style = MaterialTheme.typography.bodyMedium)
-                } else TextButton(onClick = { permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) {
-                    Text("เปิดตำแหน่งของฉัน • ${notice.ifBlank { "ใช้ GPS โดยไม่ต้องมีเน็ต" }}")
-                }
-                Text("เส้นประคือระยะตรง ไม่ใช่เส้นทางถนน", style = MaterialTheme.typography.labelSmall)
-                Row {
-                    TextButton(onClick = { chooseMap = true }, enabled = !busy) { Text("จัดการแผนที่") }
-                    TextButton(onClick = { pack?.let { renderer?.showArea(it) } }, enabled = mapReady) { Text("ดูพื้นที่แผนที่") }
-                }
-                TextButton(onClick = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))) } }) {
-                    Text("เครดิตและสัญญาอนุญาต OSM")
-                }
-            }
-        } }
+        LocationMapLayout(
+            title = intent.getStringExtra("title").orEmpty(), destination = destination, now = now,
+            own = currentOwn, gpsStatus = notice.ifBlank { "รอ GPS" }, pack = pack,
+            busy = busy, ready = mapReady, coverage = coverage, mapNotice = mapNotice,
+            onBack = { finish() }, onFit = { renderer?.center() }, onFocus = { renderer?.focus(destination) },
+            onZoom = { renderer?.zoomBy(it) }, onMyLocation = { showMyLocation(currentOwn) },
+            onShowArea = { pack?.let { renderer?.showArea(it) } }, onManage = { chooseMap = true },
+            onCredit = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))) } },
+        ) { modifier -> AndroidView(factory = { mapView!! }, modifier = modifier) }
         if (chooseMap) AlertDialog(onDismissRequest = { chooseMap = false }, title = { Text("แผนที่ออฟไลน์") }, text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 Text("นำเข้าไฟล์ .mbtiles แบบภาพ PNG/JPEG/WebP ไม่เกิน 512 MB • ไฟล์จะเก็บอยู่ในเครื่อง")
@@ -248,6 +234,13 @@ class LocationMapActivity : ComponentActivity() {
 }
 
 fun locationStatus(point: LocationPoint, now: Long): String {
-    val status = when { !point.active -> "หยุดแชร์แล้ว"; point.stale(now) -> "พิกัดเก่า • ไม่ใช่ตำแหน่งปัจจุบันที่ยืนยันแล้ว"; point.live -> "ตำแหน่งสด"; else -> "พิกัดล่าสุดที่บันทึก" }
+    val status = if (point.active && point.stale(now)) "พิกัดเก่า • ไม่ใช่ตำแหน่งปัจจุบันที่ยืนยันแล้ว" else locationStateLabel(point, now)
     return "$status • ${SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(point.capturedAt))} • ±${point.accuracy.toInt()} ม."
+}
+
+internal fun locationStateLabel(point: LocationPoint, now: Long) = when {
+    !point.active -> "หยุดแชร์แล้ว"
+    point.stale(now) -> "พิกัดเก่า"
+    point.live -> "ตำแหน่งสด"
+    else -> "พิกัดล่าสุดที่บันทึก"
 }

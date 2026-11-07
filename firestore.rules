@@ -144,7 +144,11 @@ service cloud.firestore {
         }
         allow read: if inRoom();
         allow create: if inRoom() && validMessage(request.resource.data);
-        allow update, delete: if false;
+        allow update: if inRoom() && request.auth.uid != resource.data.senderUid
+          && !('readAt' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+          && request.resource.data.readAt == request.time;
+        allow delete: if false;
       }
     }
     match /{document=**} { allow read, write: if false; }

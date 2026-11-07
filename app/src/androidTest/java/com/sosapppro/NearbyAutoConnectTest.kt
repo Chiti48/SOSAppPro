@@ -8,6 +8,7 @@ import com.google.android.gms.nearby.connection.*
 import com.google.android.gms.tasks.Tasks
 import com.sosapppro.chat.DirectChatService
 import com.sosapppro.chat.DirectBody
+import com.sosapppro.chat.DirectRoom
 import com.sosapppro.chat.encode
 import com.sosapppro.chat.signDirect
 import com.sosapppro.data.*
@@ -37,11 +38,17 @@ class NearbyAutoConnectTest {
         var blockedEndpoint: String? = null
         val blockedCalls = java.util.concurrent.atomic.AtomicInteger()
         val discoveryStarts = java.util.concurrent.atomic.AtomicInteger()
+        val advertisingStarts = java.util.concurrent.atomic.AtomicInteger()
+        var advertisingTask: com.google.android.gms.tasks.Task<Void>? = null
         var failRequest = false
         var failAccept = false
         val client = Proxy.newProxyInstance(ConnectionsClient::class.java.classLoader, arrayOf(ConnectionsClient::class.java)) { _, method, args ->
             when (method.name) {
-                "startAdvertising" -> lifecycle = args!![2] as ConnectionLifecycleCallback
+                "startAdvertising" -> {
+                    lifecycle = args!![2] as ConnectionLifecycleCallback
+                    advertisingStarts.incrementAndGet()
+                    advertisingTask?.let { return@newProxyInstance it }
+                }
                 "startDiscovery" -> { discovery = args!![1] as EndpointDiscoveryCallback; discoveryStarts.incrementAndGet() }
                 "requestConnection" -> {
                     requests += args!![1] as String
@@ -67,6 +74,17 @@ class NearbyAutoConnectTest {
             }
             if (method.returnType == Void.TYPE) null else Tasks.forResult<Void>(null)
         } as ConnectionsClient
+    }
+
+    private suspend fun prove(radio: Radio, info: ConnectionInfo, endpoint: String, remote: DirectTestSigner) {
+        val encoded = withTimeout(3_000) {
+            while (radio.sent.none { "CHAT_HELLO" in it }) delay(25)
+            radio.sent.last { "CHAT_HELLO" in it }
+        }
+        val nonce = requireNotNull(wireJson.decodeFromString<Packet>(encoded).messageId)
+        val proof = remote.signDirect(DirectBody("PROOF", nonce, remote.nodeId, "", "Phone",
+            fingerprint(requireNotNull(info.rawAuthenticationToken)), System.currentTimeMillis()))
+        radio.payloads.onPayloadReceived(endpoint, Payload.fromBytes(proof.encode().toByteArray()))
     }
 
     @Test fun repeatedTransferFailuresUpdateStatusWithoutPopupAndExpireAfterRecovery() = runBlocking {
@@ -101,18 +119,19 @@ class NearbyAutoConnectTest {
         } finally { collector.cancelAndJoin(); relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
     }
 
-    @Test fun stalledPayloadDoesNotBlockDiscoveryOrConnectionMaintenance() = runBlocking {
+    @Test fun stalledPayloadDoesNotBlockDiscoverySosOrChatToAnotherPeer() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
         val signer = DirectTestSigner(); val repo = SosRepository(db, signer)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO); val radio = Radio()
-        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer), radio.client)
+        val chat = DirectChatService(db, signer)
+        val relay = NearbyRelay(context, repo, scope, chat, radio.client)
         try {
-            repo.initialize(); repo.saveSos("blocked-send-test", null); relay.start()
+            repo.initialize(); relay.start()
             radio.blockedEndpoint = "slow"
             radio.lifecycle.onConnectionInitiated("slow", ConnectionInfo("Slow", "1234", true))
             radio.lifecycle.onConnectionResult("slow", ConnectionResolution(Status.RESULT_SUCCESS))
-            relay.requestSosFlush()
+            // The chat handshake is already stuck when the user presses SOS.
             withTimeout(4_000) { while (radio.blockedCalls.get() == 0) delay(25) }
             val starts = radio.discoveryStarts.get()
             relay.requestDiscovery()
@@ -120,6 +139,89 @@ class NearbyAutoConnectTest {
             radio.discovery.onEndpointFound("new", DiscoveredEndpointInfo(NearbyRelay.SERVICE, "New peer"))
             assertTrue(radio.requests.contains("new"))
             assertTrue(relay.peers.value.any { it.id == "slow" && it.connected })
+            val info = ConnectionInfo("New peer", "5678", true)
+            radio.lifecycle.onConnectionInitiated("new", info)
+            radio.lifecycle.onConnectionResult("new", ConnectionResolution(Status.RESULT_SUCCESS))
+            val sos = repo.saveSos("blocked-send-test", null)
+            relay.requestSosFlush()
+            withTimeout(3_000) { while (radio.sent.none { "blocked-send-test" in it }) delay(25) }
+            assertEquals(0L, repo.dao.message(sos)!!.peerAckRevision)
+            val remote = DirectTestSigner()
+            chat.dao.saveRoom(DirectRoom(remote.nodeId, "Phone", 1))
+            chat.send(remote.nodeId, "reply-while-peer-stalled")
+            prove(radio, info, "new", remote)
+            withTimeout(3_000) { while (radio.sent.none { "reply-while-peer-stalled" in it }) delay(25) }
+        } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
+    }
+
+    @Test fun reusedEndpointStillReceivesSosAndIgnoresPayloadsFromItsPreviousLink() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val signer = DirectTestSigner(); val repo = SosRepository(db, signer)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO); val radio = Radio()
+        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer), radio.client)
+        fun connect(token: String): ConnectionInfo {
+            val info = ConnectionInfo("Phone", token, true)
+            radio.lifecycle.onConnectionInitiated("peer", info)
+            radio.lifecycle.onConnectionResult("peer", ConnectionResolution(Status.RESULT_SUCCESS))
+            return info
+        }
+        try {
+            repo.initialize()
+            val id = repo.saveSos("reused-endpoint", null)
+            val signed = repo.dao.message(id)!!.signed()
+            relay.start(); connect("1234")
+            val previous = radio.payloads
+            withTimeout(4_000) { while (radio.sent.none { "reused-endpoint" in it }) delay(25) }
+            val ack = Packet("ACK", messageId = id, revision = 1, digest = signed.digest())
+            previous.onPayloadReceived("peer", Payload.fromBytes(wireJson.encodeToString(ack).toByteArray()))
+            withTimeout(4_000) { while (repo.dao.message(id)!!.peerAckRevision != 1L) delay(25) }
+            assertEquals(0, repo.dao.hasReceipt(id, 1, "peer"))
+
+            radio.lifecycle.onDisconnected("peer")
+            radio.sent.clear()
+            val info = connect("5678")
+            withTimeout(4_000) { while (radio.sent.none { "reused-endpoint" in it }) delay(25) }
+            repo.saveSos("updated-incident", null)
+            val update = repo.dao.message(id)!!.signed()
+            relay.requestSosFlush()
+            withTimeout(4_000) { while (radio.sent.none { "updated-incident" in it }) delay(25) }
+            val bytes = wireJson.encodeToString(ack.copy(revision = 2, digest = update.digest())).toByteArray()
+            previous.onPayloadReceived("peer", Payload.fromBytes(bytes))
+            assertNull("A late ACK from the previous link must be ignored", withTimeoutOrNull(600) {
+                while (repo.dao.message(id)!!.peerAckRevision != 2L) delay(25)
+                true
+            })
+            radio.payloads.onPayloadReceived("peer", Payload.fromBytes(bytes))
+            withTimeout(4_000) { while (repo.dao.message(id)!!.peerAckRevision != 2L) delay(25) }
+            val remote = DirectTestSigner()
+            prove(radio, info, "peer", remote)
+            withTimeout(3_000) { while (relay.chatNodes.value["peer"] != remote.nodeId) delay(25) }
+            relay.requestSosFlush()
+            withTimeout(3_000) { while (repo.dao.hasReceipt(id, 2, remote.nodeId) == 0) delay(25) }
+        } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
+    }
+
+    @Test fun stoppingDuringStartupCannotStartDiscoveryAfterStop() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SosDatabase::class.java).build()
+        val signer = DirectTestSigner(); val repo = SosRepository(db, signer)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO); val radio = Radio()
+        val relay = NearbyRelay(context, repo, scope, DirectChatService(db, signer), radio.client)
+        try {
+            repo.initialize()
+            val pending = com.google.android.gms.tasks.TaskCompletionSource<Void>()
+            radio.advertisingTask = pending.task
+            val starting = async { runCatching { relay.start() } }
+            withTimeout(3_000) { while (radio.advertisingStarts.get() == 0) delay(25) }
+            relay.stop()
+            pending.setResult(null)
+            starting.await()
+            assertEquals(0, radio.discoveryStarts.get())
+            assertFalse(relay.running.value)
+            radio.advertisingTask = null
+            relay.start()
+            assertEquals(1, radio.discoveryStarts.get())
         } finally { relay.stop(); scope.coroutineContext[Job]?.cancelAndJoin(); db.close() }
     }
 
@@ -230,6 +332,11 @@ class NearbyAutoConnectTest {
             radio.payloads.onPayloadReceived("peer", Payload.fromBytes(encoded.toByteArray()))
             withTimeout(5_000) { while (repo.dao.message(body.id) == null || radio.sent.none { it.contains("ACK") }) delay(50) }
             assertEquals("Test request", repo.dao.message(body.id)!!.signed().body.text)
+            val updated = remote.sign(body.copy(text = "Update before disconnect", revision = 2))
+            val lastBytes = wireJson.encodeToString(Packet("SOS", updated, 7)).toByteArray()
+            radio.payloads.onPayloadReceived("peer", Payload.fromBytes(lastBytes))
+            radio.lifecycle.onDisconnected("peer")
+            withTimeout(4_000) { while (repo.dao.message(body.id)!!.revision != 2L) delay(25) }
             relay.stop()
             radio.lifecycle.onConnectionInitiated("late", ConnectionInfo("Late peer", "1234", true))
             assertTrue(radio.rejected.contains("late"))
@@ -273,8 +380,11 @@ class NearbyAutoConnectTest {
             awaitPhase(ConnectionSearch.CONNECTED)
             clock.addAndGet(2_000)
             awaitPhase(ConnectionSearch.IDLE)
+            val previousScan = radio.discovery
             assertTrue(relay.requestDiscovery())
             awaitPhase(ConnectionSearch.SEARCHING)
+            previousScan.onEndpointFound("stale", DiscoveredEndpointInfo(NearbyRelay.SERVICE, "Old scan"))
+            assertFalse(radio.requests.contains("stale"))
             clock.addAndGet(30_000)
             awaitPhase(ConnectionSearch.NO_NEW_CONNECTION)
             assertEquals(remote.nodeId, relay.chatNodes.value["peer"])

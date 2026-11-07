@@ -3,6 +3,7 @@ package com.sosapppro.data
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.sosapppro.chat.DirectChatService
 import kotlinx.coroutines.flow.Flow
 
 enum class RescueStage { NEW, ACCEPTED, HELPING, DONE }
@@ -28,7 +29,8 @@ val RESCUE_MIGRATION = object : Migration(4, 5) {
     }
 }
 
-class RescueRepository(private val db: SosDatabase, private val now: () -> Long = System::currentTimeMillis) {
+class RescueRepository(private val db: SosDatabase, private val chat: DirectChatService,
+    private val now: () -> Long = System::currentTimeMillis) {
     val cases = db.rescueDao().observe()
 
     suspend fun setStage(id: String, stage: RescueStage) = db.withTransaction {
@@ -42,10 +44,17 @@ class RescueRepository(private val db: SosDatabase, private val now: () -> Long 
                 require(previous == RescueStage.NEW) { "สถานะเคสเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง" }
                 require(db.dao().user()?.let { it.rescuer && !it.deleted } == true) { "เปิดสถานะพร้อมช่วยเหลือก่อนรับเคส" }
                 require(message.active && message.expiresAt > now()) { "คำขอปิดแล้วหรือหมดอายุ กรุณารอข้อมูลล่าสุด" }
+                chat.queueSosReply(message, "รับเคสแล้ว กำลังไปช่วยเหลือ\nคำขอ SOS ของคุณ “${message.signed().body.text}”")
             }
             RescueStage.HELPING -> require(previous == RescueStage.ACCEPTED) { "กรุณารับเคสก่อนเริ่มช่วยเหลือ" }
             RescueStage.DONE -> require(previous == RescueStage.ACCEPTED || previous == RescueStage.HELPING) { "ยังไม่ได้รับเคสนี้" }
-            RescueStage.NEW -> Unit // Release/reopen only the private work log; keep its notes.
+            RescueStage.NEW -> {
+                // Reopening a completed private log is not a cancellation of assistance.
+                // Queue the cancellation in the same transaction as releasing an active case.
+                if (previous == RescueStage.ACCEPTED || previous == RescueStage.HELPING) {
+                    chat.queueSosReply(message, "ยกเลิกการรับเคสแล้ว ไม่สามารถไปช่วยเหลือตามที่แจ้งไว้ได้ กรุณาติดต่อผู้ช่วยเหลือรายอื่น\nคำขอ SOS ของคุณ “${message.signed().body.text}”")
+                }
+            }
         }
         db.rescueDao().save(RescueCase(id, stage, old?.note.orEmpty(), now()))
     }

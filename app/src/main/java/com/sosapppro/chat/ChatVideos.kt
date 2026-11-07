@@ -44,17 +44,20 @@ internal suspend fun prepareChatVideo(context: Context, attachment: ChatAttachme
     val output = File(source.parentFile, "${source.name}.compressed.mp4")
     try {
         withContext(Dispatchers.Main.immediate) {
+            val encoders = EncoderUtil.getSupportedEncoders(MimeTypes.VIDEO_H264)
+            val cbrEncoders = encoders.filter { it.getCapabilitiesForType(MimeTypes.VIDEO_H264).encoderCapabilities
+                ?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true }
+            val bitrateMode = if (cbrEncoders.isNotEmpty()) MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+                else MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
             val encoder = DefaultEncoderFactory.Builder(context)
                 // Some phones expose CBR only through their software encoder. Filter before
                 // the factory's resolution/bitrate selection, retaining hardware first when usable.
                 .setVideoEncoderSelector { mime -> ImmutableList.copyOf(
-                    EncoderUtil.getSupportedEncoders(mime)
-                        .filter { it.getCapabilitiesForType(mime).encoderCapabilities
-                            ?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true }
+                    (if (cbrEncoders.isNotEmpty()) cbrEncoders else encoders)
                         .sortedByDescending { EncoderUtil.isHardwareAccelerated(it, mime) }) }
                 // Android's VBR quality floor can raise low requested bitrates substantially.
                 .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(300_000)
-                    .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR).build())
+                    .setBitrateMode(bitrateMode).build())
                 .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(32_000).build())
                 .build()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source)))
@@ -98,5 +101,15 @@ internal suspend fun prepareChatVideo(context: Context, attachment: ChatAttachme
         Files.move(output.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
         return attachment.copy(name = attachment.name.substringBeforeLast('.').take(116) + ".mp4",
             mime = "video/mp4", bytes = source.length())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IllegalStateException) {
+        // A playable original within the send limit remains usable on devices without an encoder.
+        val exportError = e.cause as? ExportException
+        if (attachment.bytes <= MAX_ATTACHMENT_BYTES && exportError?.errorCode in setOf(
+                ExportException.ERROR_CODE_ENCODER_INIT_FAILED,
+                ExportException.ERROR_CODE_ENCODING_FAILED,
+                ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED)) return attachment
+        throw e
     } finally { output.delete() }
 }

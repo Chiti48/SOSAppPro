@@ -15,7 +15,9 @@ import com.sosapppro.cloud.classifySyncError
 import com.sosapppro.data.SosDatabase
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.UUID
@@ -27,13 +29,17 @@ class ChatService(private val context: Context, private val database: SosDatabas
     private val onMessageReceived: (ChatMessageEntity) -> Unit = {}) {
     val dao = database.chatDao()
     val status = MutableStateFlow("")
+    val sendingIds = MutableStateFlow<Set<String>>(emptySet())
     private val watchers = mutableSetOf<String>()
     fun retain(owner: String) { watchers.add(owner); start() }
     // Keep receiving while the app process is alive, including when its screens are closed.
     fun release(owner: String) { watchers.remove(owner); if (watchers.isEmpty()) openRoom = null }
     val canAttach get() = cloud.storage != null
     val attachments = ChatAttachments(context, fileNamespace)
+    private val flushGate = Mutex()
+    private val readGate = Mutex()
     private val listeners = mutableMapOf<String, ListenerRegistration>()
+    private val readListeners = mutableMapOf<String, ListenerRegistration>()
     private val cursors = mutableMapOf<String, DocumentSnapshot>()
     private var roomsListener: ListenerRegistration? = null
     @Volatile private var sessionUid: String? = null
@@ -59,7 +65,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
     }
     suspend fun joinRoom(code: String): String = invitationAction { joinRoomLocked(code) }
     private suspend fun <T> invitationAction(block: suspend () -> T): T {
-        try { return withTimeout(20_000) { cloud.accountGate.withLock { block() } } }
+        try { return withTimeout(20_000) { cloud.transfers.transfer { block() } } }
         catch (_: TimeoutCancellationException) { throw IllegalStateException("เชื่อมต่อไม่สำเร็จ การสร้างหรือเข้าร่วมด้วยรหัสต้องใช้อินเทอร์เน็ต กรุณาลองอีกครั้ง") }
         catch (e: FirebaseFirestoreException) {
             throw IllegalStateException(when (e.code) {
@@ -116,10 +122,26 @@ class ChatService(private val context: Context, private val database: SosDatabas
         listenerGeneration++
         roomsListener?.remove(); roomsListener = null
         listeners.values.forEach { it.remove() }; listeners.clear(); cursors.clear(); sessionUid = null; openRoom = null
+        readListeners.values.forEach { it.remove() }; readListeners.clear()
     }
     private fun messages(room: String) = db.collection("conversations").document(room).collection("messages")
     private fun listenMessages(uid: String, room: String) {
         val generation = listenerGeneration
+        // Read receipts also cover messages outside the latest 100-message page.
+        readListeners[room] = messages(room).whereGreaterThan("readAt", com.google.firebase.Timestamp(0, 0))
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                scope.launch {
+                    cloud.accountGate.withLock {
+                        if (sessionUid == uid && generation == listenerGeneration && cloud.auth?.currentUser?.uid == uid)
+                            snapshot.getDocumentChanges(MetadataChanges.INCLUDE).forEach { change ->
+                                if (!change.document.metadata.hasPendingWrites()) change.document.getTimestamp("readAt")?.toDate()?.time?.let {
+                                    dao.confirmRead(uid, change.document.id, it)
+                                }
+                            }
+                    }
+                }
+            }
         listeners[room] = messages(room).orderBy("serverAt", Query.Direction.DESCENDING)
             .orderBy(FieldPath.documentId(), Query.Direction.DESCENDING).limit(100).addSnapshotListener { snapshot, error ->
                 if (sessionUid != uid) return@addSnapshotListener
@@ -135,7 +157,7 @@ class ChatService(private val context: Context, private val database: SosDatabas
                 }
             }
     }
-    suspend fun loadOlder(room: String): Boolean = cloud.accountGate.withLock { loadOlderLocked(room) }
+    suspend fun loadOlder(room: String): Boolean = cloud.transfers.transfer { withTimeout(20_000) { loadOlderLocked(room) } }
     private suspend fun loadOlderLocked(room: String): Boolean {
         val uid = checkedUid()
         val cursor = cursors[room] ?: return false
@@ -150,18 +172,25 @@ class ChatService(private val context: Context, private val database: SosDatabas
         var received: ChatMessageEntity? = null
         database.withTransaction {
             val old = dao.message(uid, doc.id)
-            if (old != null) { dao.acknowledge(uid, doc.id, serverAt); return@withTransaction }
+            val readAt = doc.getTimestamp("readAt")?.toDate()?.time ?: 0
+            if (old != null) {
+                dao.acknowledge(uid, doc.id, serverAt)
+                if (readAt > 0) dao.confirmRead(uid, doc.id, readAt)
+                return@withTransaction
+            }
             val sender = doc.getString("senderUid") ?: return@withTransaction
             val message = ChatMessageEntity(uid, doc.id, room, sender, doc.getString("senderName").orEmpty(),
                 doc.getString("text").orEmpty(), doc.getLong("createdAt") ?: serverAt, serverAt,
                 doc.getString("fileName").orEmpty(), doc.getString("mime").orEmpty(), doc.getLong("bytes") ?: 0,
-                storagePath = doc.getString("storagePath").orEmpty(), state = "SYNCED", seen = sender == uid || openRoom == room)
+                storagePath = doc.getString("storagePath").orEmpty(), state = "SYNCED", seen = sender == uid || readAt > 0,
+                readAt = readAt, receiptSent = readAt > 0)
             if (dao.insert(message) != -1L && sender != uid) received = message
         }
         if (notify) received?.let(onMessageReceived)
     }
-    suspend fun send(room: String, text: String, file: ChatAttachment?): String = cloud.accountGate.withLock { sendLocked(room, text, file) }
-    private suspend fun sendLocked(room: String, text: String, file: ChatAttachment?): String {
+    // Queue locally even while a network operation holds the account gate. Rows belong to the
+    // checked account and are uploaded only after the worker checks that account again.
+    suspend fun send(room: String, text: String, file: ChatAttachment?): String {
         val uid = checkedUid()
         val trimmed = text.trim()
         require(trimmed.length <= 2000 && (trimmed.isNotBlank() || file != null)) { "พิมพ์ข้อความไม่เกิน 2,000 ตัวอักษร หรือแนบไฟล์" }
@@ -183,10 +212,10 @@ class ChatService(private val context: Context, private val database: SosDatabas
     }
     suspend fun importAttachment(uri: Uri): ChatAttachment {
         check(canAttach) { "ยังไม่ได้เปิดบริการเก็บไฟล์ Cloud" }
-        return attachments.import(uri)
+        return attachments.import(uri, optimizeImage = true)
     }
     fun discardAttachment(file: ChatAttachment) = attachments.discard(file)
-    suspend fun download(message: ChatMessageEntity): File = cloud.accountGate.withLock { downloadLocked(message) }
+    suspend fun download(message: ChatMessageEntity): File = cloud.transfers.transfer { withTimeout(90_000) { downloadLocked(message) } }
     private suspend fun downloadLocked(message: ChatMessageEntity): File = withContext(Dispatchers.IO) {
         val uid = checkedUid(); require(message.accountUid == uid)
         if (message.localPath.isNotEmpty() && File(message.localPath).isFile) return@withContext File(message.localPath)
@@ -202,45 +231,96 @@ class ChatService(private val context: Context, private val database: SosDatabas
         file.writeBytes(ref.getBytes(MAX_ATTACHMENT_BYTES).await())
         dao.cacheFile(uid, message.id, file.absolutePath); file
     }
-    suspend fun flush(): Boolean = cloud.accountGate.withLock { flushLocked() }
-    private suspend fun flushLocked(): Boolean {
-        val uid = checkedUid()
-        val pending = dao.pending(uid)
-        for (message in pending) {
-            try {
-                withTimeout(90_000) {
-                    if (message.storagePath.isNotBlank()) {
-                        val storage = requireNotNull(cloud.storage) { "ยังไม่ได้เปิดบริการเก็บไฟล์ Cloud" }
-                        val local = File(message.localPath)
-                        require(local.isFile && local.length() == message.bytes) { "ไม่พบไฟล์ต้นฉบับ กรุณาแนบใหม่" }
-                        val ref = storage.reference.child(message.storagePath)
-                        val existing = try { ref.metadata.await() } catch (e: StorageException) {
-                            if (e.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND) null else throw e
-                        }
-                        if (existing == null) ref.putFile(Uri.fromFile(local), StorageMetadata.Builder().setContentType(message.mime).build()).await()
-                        else require(existing.sizeBytes == message.bytes && existing.contentType == message.mime) { "ไฟล์บน Cloud ไม่ตรงกัน" }
-                    }
-                    val values = mapOf("senderUid" to uid, "senderName" to message.senderName, "text" to message.text,
-                        "createdAt" to message.createdAt, "fileName" to message.fileName, "mime" to message.mime,
-                        "bytes" to message.bytes, "storagePath" to message.storagePath)
-                    val ref = messages(message.roomId).document(message.id)
-                    db.runTransaction { tx ->
-                        val previous = tx.get(ref)
-                        if (previous.exists()) check(values.all { (key, value) -> previous.get(key) == value }) { "ข้อความบน Cloud ไม่ตรงกัน" }
-                        else tx.set(ref, values + ("serverAt" to FieldValue.serverTimestamp()))
-                    }.await()
-                    val confirmed = ref.get(Source.SERVER).await()
-                    dao.acknowledge(uid, message.id, confirmed.getTimestamp("serverAt")!!.toDate().time)
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException && e !is TimeoutCancellationException) throw e
-                val retry = classifySyncError(e).retry || (e is StorageException && e.errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED)
-                dao.failure(uid, message.id, if (retry) "PENDING" else "FAILED",
-                    if (retry) "รอเชื่อมต่อ แล้วจะลองส่งอีกครั้ง" else "ส่งไม่สำเร็จ ตรวจบัญชี สิทธิ์ และบริการเก็บไฟล์")
-                if (retry) return false
+    suspend fun flush(): Boolean = flushGate.withLock { flushLocked() }
+    suspend fun markVisibleRead(room: String, ids: List<String>) {
+        if (ids.isEmpty()) return
+        val uid = cloud.auth?.currentUser?.uid ?: return
+        if (!scope.isActive || database.dao().user()?.cloudUid != uid ||
+            (ownerUid != null && ownerUid.invoke() != uid)) return
+        dao.markVisibleRead(uid, room, ids, System.currentTimeMillis())
+        if (dao.pendingReads(uid).isNotEmpty()) {
+            schedule()
+            // Receipts must not wait behind the attachment upload queue.
+            scope.launch {
+                try { flushReads(uid) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Durable worker retries after reconnect/account validation. */ }
             }
         }
-        return dao.pending(uid).isEmpty()
+    }
+    private suspend fun flushReads(uid: String): Boolean = readGate.withLock { cloud.transfers.transfer {
+        if (checkedUid() != uid) return@transfer false
+        val pending = dao.pendingReads(uid)
+        if (pending.isEmpty()) return@transfer true
+        try {
+            withTimeout(20_000) {
+                pending.chunked(10).forEach { batch ->
+                    db.runTransaction { tx ->
+                        val snapshots = batch.map { tx.get(messages(it.roomId).document(it.id)) }
+                        snapshots.forEach { doc ->
+                            if (doc.exists() && doc.getTimestamp("readAt") == null)
+                                tx.update(doc.reference, "readAt", FieldValue.serverTimestamp())
+                        }
+                    }.await()
+                    batch.forEach { dao.confirmRead(uid, it.id, it.readAt) }
+                }
+            }
+            dao.pendingReads(uid).isEmpty()
+        } catch (e: CancellationException) {
+            if (e !is TimeoutCancellationException) throw e
+            false
+        } catch (_: Exception) { false } // Durable receipts retry through WorkManager.
+    }
+    }
+    private suspend fun flushLocked(): Boolean {
+        val uid = cloud.accountGate.withLock { checkedUid() }
+        // A stuck upload must not prevent the peer from receiving read confirmations.
+        val readsFlushed = flushReads(uid)
+        repeat(50) {
+            val message = dao.pending(uid).firstOrNull() ?: return readsFlushed
+            cloud.transfers.transfer {
+                if (!scope.isActive || cloud.auth?.currentUser?.uid != uid) return false
+                try {
+                    check(checkedUid() == uid) { "บัญชีเปลี่ยนแล้ว กรุณาเปิดแชตจากบัญชีปัจจุบัน" }
+                    sendingIds.update { it + message.id }
+                    withTimeout(90_000) {
+                        if (message.storagePath.isNotBlank()) {
+                            val storage = requireNotNull(cloud.storage) { "ยังไม่ได้เปิดบริการเก็บไฟล์ Cloud" }
+                            val local = File(message.localPath)
+                            require(local.isFile && local.length() == message.bytes) { "ไม่พบไฟล์ต้นฉบับ กรุณาแนบใหม่" }
+                            val ref = storage.reference.child(message.storagePath)
+                            val existing = try { ref.metadata.await() } catch (e: StorageException) {
+                                if (e.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND) null else throw e
+                            }
+                            if (existing == null) {
+                                val upload = ref.putFile(Uri.fromFile(local), StorageMetadata.Builder().setContentType(message.mime).build())
+                                try { upload.await() } finally { if (!upload.isComplete) upload.cancel() }
+                            } else require(existing.sizeBytes == message.bytes && existing.contentType == message.mime) { "ไฟล์บน Cloud ไม่ตรงกัน" }
+                        }
+                        val values = mapOf("senderUid" to uid, "senderName" to message.senderName, "text" to message.text,
+                            "createdAt" to message.createdAt, "fileName" to message.fileName, "mime" to message.mime,
+                            "bytes" to message.bytes, "storagePath" to message.storagePath)
+                        val ref = messages(message.roomId).document(message.id)
+                        db.runTransaction { tx ->
+                            val previous = tx.get(ref)
+                            if (previous.exists()) check(values.all { (key, value) -> previous.get(key) == value }) { "ข้อความบน Cloud ไม่ตรงกัน" }
+                            else tx.set(ref, values + ("serverAt" to FieldValue.serverTimestamp()))
+                        }.await()
+                        val confirmed = ref.get(Source.SERVER).await()
+                        dao.acknowledge(uid, message.id, confirmed.getTimestamp("serverAt")!!.toDate().time)
+                    }
+                } catch (e: Exception) {
+                    if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                    val retry = classifySyncError(e).retry || (e is StorageException && e.errorCode == StorageException.ERROR_RETRY_LIMIT_EXCEEDED)
+                    dao.failure(uid, message.id, if (retry) "PENDING" else "FAILED",
+                        if (retry) "รอเชื่อมต่อ แล้วจะลองส่งอีกครั้ง" else "ส่งไม่สำเร็จ ตรวจบัญชี สิทธิ์ และบริการเก็บไฟล์")
+                    if (retry) return false
+                } finally {
+                    sendingIds.update { it - message.id }
+                }
+            }
+        }
+        return dao.pending(uid).isEmpty() && readsFlushed
     }
     fun schedule() {
         if (!enqueueWork) return

@@ -35,6 +35,19 @@ import java.util.Locale
 internal fun chatTime(time: Long, pattern: String = "HH:mm") =
     SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
 
+@Composable internal fun ReadReceiptIcon(modifier: Modifier = Modifier) {
+    Icon(PhosphorIcons.Eye, contentDescription = "อ่านแล้ว", modifier = modifier.size(16.dp), tint = PinkInk)
+}
+
+@Composable internal fun ChatTimeSeparator(previous: Long?, time: Long) {
+    if (!needsChatTimeSeparator(previous, time)) return
+    val newDay = previous == null || chatTime(previous, "yyyyMMdd") != chatTime(time, "yyyyMMdd")
+    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(chatTime(time, if (newDay) "d MMM yyyy • HH:mm" else "HH:mm"),
+            Modifier.testTag("chat-time-$time"), color = Muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 1024).coerceAtLeast(1)} KB"
     else String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
 
@@ -98,7 +111,7 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
     }
 }
 
-@Composable internal fun ChatMessageBubble(message: ChatMessageEntity, mine: Boolean, service: ChatService, enabled: Boolean, onOpen: () -> Unit) {
+@Composable internal fun ChatMessageBubble(message: ChatMessageEntity, mine: Boolean, service: ChatService, enabled: Boolean, sending: Boolean = false, onOpen: () -> Unit) {
     val mapContext = androidx.compose.ui.platform.LocalContext.current
     val foreground = if (mine) OnPink else Ink
     val secondary = if (mine) PinkInk else Muted
@@ -135,13 +148,18 @@ internal fun attachmentSize(bytes: Long) = if (bytes < 1024 * 1024) "${(bytes / 
                 }
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(chatTime(message.createdAt), color = secondary, style = MaterialTheme.typography.labelSmall)
-                    if (mine) {
-                        Icon(when (message.state) { "SYNCED" -> PhosphorIcons.CloudCheck; "FAILED" -> PhosphorIcons.WarningCircle; else -> PhosphorIcons.Clock },
-                            null, tint = secondary, modifier = Modifier.size(14.dp))
-                        if (!message.mime.startsWith("video/")) Text(when (message.state) { "SYNCED" -> "Cloud เก็บแล้ว"; "FAILED" -> "ส่งไม่สำเร็จ"; else -> "รอส่ง" },
-                            color = secondary, style = MaterialTheme.typography.labelSmall)
-                    }
                 }
+            }
+        }
+        if (mine) Row(Modifier.testTag("chat-status-${message.id}").padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (message.readAt > 0) ReadReceiptIcon()
+            else {
+                val color = if (message.state == "FAILED") SosRed else Muted
+                if (sending && message.state != "SYNCED") CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.dp)
+                else Icon(when (message.state) { "SYNCED" -> PhosphorIcons.Check; "FAILED" -> PhosphorIcons.WarningCircle; else -> PhosphorIcons.Clock },
+                    null, tint = color, modifier = Modifier.size(14.dp))
+                Text(cloudDeliveryLabel(message.state, message.readAt, sending), color = color, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (message.error.isNotEmpty()) Text(message.error, color = SosRed, style = MaterialTheme.typography.bodySmall)
