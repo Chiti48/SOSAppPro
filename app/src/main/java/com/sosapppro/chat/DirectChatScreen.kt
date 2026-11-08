@@ -56,6 +56,7 @@ internal fun DirectConversation(
                 collapseLocations(storedMessages, { it.text }, { it.mine.toString() })
             }
     val scroll = rememberLazyListState()
+    val latestDeliveredId = messages.lastOrNull { it.mine && it.delivered }?.id
     var viewport by remember { mutableIntStateOf(0) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     BackHandler(onBack = back)
@@ -108,9 +109,9 @@ internal fun DirectConversation(
                         deliveryLabel(message, byMessage[message.id], running, connected, now),
                         when {
                             message.readAt > 0 -> "อ่านแล้ว"
-                            message.delivered -> "ส่งถึงผู้รับแล้ว"
+                            message.delivered -> if (message.id == latestDeliveredId) "ส่งแล้ว" else ""
                             connected -> "กำลังส่ง • รอผู้รับยืนยัน"
-                            else -> "รอส่ง • รอเชื่อมต่อผู้รับ"
+                            else -> "รอเชื่อมต่อ"
                         }
                 )
             }
@@ -334,9 +335,9 @@ private fun DirectBubble(
                 ) {
                     Text(chatTime(message.createdAt), style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
-                    if (message.mine) {
+                    if (message.mine && !message.delivered) {
                         Icon(
-                                if (message.delivered) PhosphorIcons.Check else PhosphorIcons.Clock,
+                                PhosphorIcons.Clock,
                                 delivery,
                                 Modifier.size(18.dp)
                         )
@@ -361,7 +362,19 @@ private fun DirectBubble(
         if (message.mine) {
             val statusModifier = Modifier.padding(top = 4.dp, end = 4.dp).testTag("direct-read-status-${message.id}")
             if (message.readAt > 0) ReadReceiptIcon(statusModifier)
-            else Text(shortStatus, statusModifier, color = Muted, style = MaterialTheme.typography.labelSmall)
+            else if (shortStatus.isNotEmpty()) Row(
+                    statusModifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (message.delivered) Icon(
+                        PhosphorIcons.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = Muted
+                )
+                Text(shortStatus, color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     }

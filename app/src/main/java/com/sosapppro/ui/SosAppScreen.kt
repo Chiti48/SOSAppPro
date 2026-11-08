@@ -86,6 +86,7 @@ data class SosActions(
     notifiedSosId: String? = null,
     nearbyNodes: List<com.sosapppro.relay.NearbyNode> = emptyList(),
     pendingBackups: Int = 0,
+    syncing: Boolean = false,
     connectedNodeIds: Set<String> = emptySet(),
     rescueCases: List<RescueCase> = emptyList(),
     relayStatus: String = "",
@@ -163,7 +164,7 @@ data class SosActions(
         tab = index
     }
     Scaffold(
-        containerColor = Canvas,
+        containerColor = if (tab == 2 && !settingsOpen && !LocalDarkAppearance.current) Color(0xFFF0F7FC) else Canvas,
         bottomBar = {
             AnimatedVisibility(visible = !rescueOpen && (tab != 3 || settingsOpen || profilePage == ProfilePage.OVERVIEW) &&
                 (tab != 4 || settingsOpen || !chatConversationOpen),
@@ -230,22 +231,22 @@ data class SosActions(
                 }
             } else {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scrolls[page])
-                .padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                .padding(horizontal = 20.dp).padding(top = if (page == 2) 8.dp else 20.dp, bottom = if (page == 2) 12.dp else 28.dp), verticalArrangement = Arrangement.spacedBy(if (page == 2) 8.dp else 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (page == 0) AppLogo(36.dp)
                     Text(when (page) {
                         0 -> user?.displayName?.takeIf { it.isNotBlank() } ?: "คุณ"
                         1 -> "ขอความช่วยเหลือ"
-                        2 -> "การส่งข้อมูล"
+                        2 -> "คิวซิงก์"
                         else -> "โปรไฟล์ของคุณ"
-                    }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                    }, if (page == 2) Modifier else Modifier.weight(1f), style = if (page == 2) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (page == 1) HelpButton("การส่ง SOS",
                         "เลือกประเภทหรือพิมพ์รายละเอียด แล้วกดกระจายสัญญาณ SOS การเลือกประเภทเพียงอย่างเดียวจะยังไม่ส่งคำขอ\n\nบันทึกได้แม้ไม่มีอินเทอร์เน็ต และส่งได้โดยไม่ต้องรอพิกัด\n\nบันทึก SOS คือการสร้างคำขอในแอป ยังไม่ได้หมายความว่ามีเจ้าหน้าที่รับเรื่องแล้ว")
                     if (page == 2) HelpButton("การส่งและซิงก์ข้อมูล",
                         "ข้อมูลอยู่ในเครื่อง และรอส่งต่อเมื่อเชื่อมต่อได้\n\nNearby ส่งต่อให้อุปกรณ์ใกล้ตัวโดยไม่ใช้อินเทอร์เน็ต ส่วน Cloud สำรองข้อมูลโดยใช้อินเทอร์เน็ตและบัญชี\n\nสถานะการส่งข้อมูล ไม่ได้ยืนยันว่ามีเจ้าหน้าที่อ่านหรือกำลังเดินทางมาช่วย")
                     if (page == 0) RescuerCount(rescuerCount)
-                    else IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
+                    else if (page != 2) IconButton(onClick = { focusManager.clearFocus(); settingsActions.refresh(); settingsOpen = true }, modifier = Modifier.testTag("open-settings")) {
                         Icon(PhosphorIcons.GearSix, "ตั้งค่าแอป")
                     }
                     if (BuildConfig.CLOUD_MODE == "EMULATOR") StatusPill("ทดสอบ", PhosphorIcons.Flask, Amber, AmberSoft)
@@ -352,45 +353,10 @@ data class SosActions(
                             confirmation = "ซ่อนประวัตินี้? ระบบยังเก็บข้อมูลยกเลิกเพื่อป้องกัน SOS เก่ากลับมาอีกครั้ง" to { actions.hideSos(message.id) }
                         })) }
                     }
-                    2 -> {
-                        Panel {
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(if (pendingSync == 0) PhosphorIcons.CloudCheck else PhosphorIcons.CloudArrowUp,
-                                    if (pendingSync == 0) SafeGreen else Amber, if (pendingSync == 0) GreenSoft else AmberSoft, 52)
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (pendingSync == 0) "ไม่มีข้อมูลค้างส่ง" else "รอซิงก์ $pendingSync รายการ", style = MaterialTheme.typography.headlineSmall)
-                                    Text(if (signedIn) "ผูกบัญชีแล้ว • ส่งเมื่อเข้าถึง Cloud ได้" else "ยังไม่ได้ผูกบัญชี Cloud", color = Muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            if (!signedIn) PrimaryAction("ไปผูกบัญชี Cloud", PhosphorIcons.User) { profilePage = ProfilePage.ACCOUNT; tab = 3 }
-                            else PrimaryAction("ลองซิงก์อีกครั้ง", PhosphorIcons.ArrowClockwise, enabled = !busy && pendingSync > 0, onClick = actions.retry)
-                        }
-                        SectionTitle("รายการรอส่ง", "$pendingSync รายการ")
-                        if (pendingBackups > 0) Panel {
-                            Text("แชต Nearby รอสำรอง $pendingBackups รายการ", style = MaterialTheme.typography.titleMedium)
-                            Text("ข้อความและไฟล์ที่รับครบจะสำรองในบัญชีของคุณเมื่อออนไลน์ ดูรายละเอียดได้ในห้องแชต", color = Muted)
-                        }
-                        outbox.forEach { item -> Panel {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconTile(if (item.type == "USER") PhosphorIcons.User else PhosphorIcons.Warning,
-                                    if (item.state == "BLOCKED") SosRed else Amber, if (item.state == "BLOCKED") RedSoft else AmberSoft)
-                                Column(Modifier.weight(1f)) {
-                                    val queued = messages.firstOrNull { it.id == item.entityId }
-                                    Text(if (item.type == "USER") "โปรไฟล์ของคุณ" else "คำขอ SOS: ${queued?.signed()?.body?.text ?: item.entityId.take(8)}", style = MaterialTheme.typography.titleMedium)
-                                    queued?.let { Text("อัปเดต ${timeLabel(it.updatedAt)} • รุ่น ${item.revision}", style = MaterialTheme.typography.bodySmall, color = Muted) }
-                                    Text(when {
-                                        item.state == "BLOCKED" -> "ต้องแก้ไขก่อนส่ง"
-                                        BuildConfig.CLOUD_MODE == "OFFLINE" -> "รุ่น Offline • ไม่มีการเชื่อมต่อ Cloud"
-                                        !signedIn -> "รอผูกบัญชี Cloud"
-                                        else -> "รอส่งขึ้น Cloud"
-                                    }, style = MaterialTheme.typography.bodySmall, color = if (item.state == "BLOCKED") SosRed else Amber)
-                                    if (queued != null && queued.peerAckRevision == queued.revision) Text("อุปกรณ์ใกล้ตัวบันทึกแล้ว", color = PinkInk, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            item.errorCode?.let { Text(errorLabel(it), color = SosRed, style = MaterialTheme.typography.bodyMedium) }
-                        } }
-                        if (pendingSync == 0) EmptyCard(PhosphorIcons.CheckCircle, "จัดการข้อมูลครบแล้ว", "รายการใหม่จะเข้าคิวให้อัตโนมัติเมื่อคุณบันทึก")
-                    }
+                    2 -> SyncQueueContent(outbox, messages, pendingBackups, signedIn, syncing, busy,
+                        connect = { profilePage = ProfilePage.ACCOUNT; tab = 3 },
+                        retry = actions.retry, openChat = { tab = 4 })
+
 
                 }
             }
@@ -654,7 +620,7 @@ data class SosActions(
 
 private fun coordinates(lat: Double, lon: Double) = String.format(Locale.US, "%.5f, %.5f", lat, lon)
 private fun timeLabel(time: Long) = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(time))
-private fun errorLabel(code: String) = when (code) {
+internal fun errorLabel(code: String) = when (code) {
     "NETWORK" -> "ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้ จะลองใหม่อัตโนมัติ"
     "AUTH_REQUIRED" -> "กรุณาลงชื่อเข้าใช้บัญชีเดิมที่หน้าโปรไฟล์"
     "PERMISSION_DENIED" -> "เซิร์ฟเวอร์ปฏิเสธสิทธิ์ กรุณาตรวจสอบการตั้งค่า"

@@ -277,6 +277,10 @@ class MainActivity : ComponentActivity() {
         val deviceReports by session.relay.deviceReports.collectAsState()
         val directUnread by session.directChat.dao.unread().collectAsState(0)
         val pendingBackups by session.directChat.dao.backupCount().collectAsState(0)
+        val syncWork by remember {
+            androidx.work.WorkManager.getInstance(this@MainActivity)
+                .getWorkInfosForUniqueWorkFlow("cloud-outbox")
+        }.collectAsState(initial = emptyList())
         val user by session.repository.user.collectAsState(initial = null)
         val messages by session.repository.messages.collectAsState(initial = emptyList())
         val outbox by session.repository.outbox.collectAsState(initial = emptyList())
@@ -403,6 +407,7 @@ class MainActivity : ComponentActivity() {
             rescueCases = rescueCases,
             connectedNodeIds = peers.filter { it.connected }.mapNotNull { chatNodes[it.id] }.toSet(),
             pendingBackups = pendingBackups,
+            syncing = syncWork.any { it.state == androidx.work.WorkInfo.State.RUNNING },
             relayStatus = relayStatus,
             networkLinks = chatNodes,
             deviceReports = deviceReports,
