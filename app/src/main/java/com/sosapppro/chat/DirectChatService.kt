@@ -16,6 +16,7 @@ class DirectChatService(private val db: SosDatabase, private val signer: Identit
     val dao = db.directDao()
     val nodeId get() = signer.nodeId
     val canAttach get() = files != null
+    fun hopTraces() = db.traceDao().watch()
     fun deliveryProgress(peer: String) = db.meshDao().deliveryProgress(peer)
     private val mediaLock = Mutex()
     // Only authenticated chunks enter this bounded reorder buffer. Durable OFFSETs

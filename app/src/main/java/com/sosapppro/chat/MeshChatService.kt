@@ -12,7 +12,8 @@ import kotlinx.serialization.encodeToString
 /** Durable encrypted store-and-forward. Custody receipts never mark a chat delivered. */
 class MeshChatService(private val db: SosDatabase, private val signer: IdentitySigner,
     private val identity: MeshIdentity, private val direct: DirectChatService,
-    private val now: () -> Long = System::currentTimeMillis) {
+    private val now: () -> Long = System::currentTimeMillis,
+    private val trace: com.sosapppro.relay.HopTraceService? = null) {
     val dao = db.meshDao()
     private val lock = Mutex()
     private var incomingCursor: MeshFrame? = null
@@ -24,6 +25,11 @@ class MeshChatService(private val db: SosDatabase, private val signer: IdentityS
         require(dao.bytes() + encoded.length < if (h.priority == 0) 129L * 1024 * 1024 else 128L * 1024 * 1024) { "คิวส่งต่อเต็ม" }
         dao.insert(MeshFrame(h.id, h.messageId, source, h.recipient, encoded, packet.digest(), h.expiresAt,
             packet.hops, h.priority, h.sequence))
+        if (source != null && h.priority == 1 && h.sequence == 0L) trace?.safely {
+            val message = direct.dao.message(h.messageId)
+            if (message != null && message.media() == null && com.sosapppro.location.decodeLocation(message.text) == null && wireJson.decodeFromString<DirectPacket>(message.payload).body.type == "MESSAGE")
+                originate("TEXT", h.messageId, packet.digest(), h.recipient, h.expiresAt)
+        }
     }
     suspend fun receive(packet: MeshPacket, peer: String): MeshReceipt = lock.withLock {
         require(packet.valid(now()))

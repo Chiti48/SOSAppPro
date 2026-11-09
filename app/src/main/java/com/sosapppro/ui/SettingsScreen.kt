@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.AppIcons
 import com.sosapppro.ui.icons.PhosphorIcons
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -212,7 +213,7 @@ data class SettingsActions(
     val mode = LocalThemeMode.current
     val select = LocalSetThemeMode.current
     val choices = listOf(Triple(ThemeMode.LIGHT, "สว่าง", PhosphorIcons.Sun),
-        Triple(ThemeMode.DARK, "มืด", PhosphorIcons.Moon), Triple(ThemeMode.SYSTEM, "ตามระบบ", PhosphorIcons.DeviceMobile))
+        Triple(ThemeMode.DARK, "มืด", PhosphorIcons.Moon), Triple(ThemeMode.SYSTEM, "ตามระบบ", AppIcons.Phone))
     val largeText = LocalDensity.current.fontScale > 1.2f
     @Composable fun Option(value: ThemeMode, label: String, icon: ImageVector, modifier: Modifier) {
         val selected = value == mode

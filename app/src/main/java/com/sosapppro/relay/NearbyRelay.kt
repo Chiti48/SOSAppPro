@@ -11,6 +11,7 @@ import com.sosapppro.chat.DirectChatLink
 import com.sosapppro.chat.MeshChatService
 import com.sosapppro.chat.MeshPacket
 import com.sosapppro.chat.MeshReceipt
+import com.sosapppro.chat.digest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -29,7 +30,8 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     directChat: DirectChatService, private val client: ConnectionsClient = Nearby.getConnectionsClient(context),
     private val presence: NearbyPresence? = null, private val mesh: MeshChatService? = null,
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
-    private val serviceId: String = SERVICE, private val telemetry: NearbyTelemetry? = null) {
+    private val serviceId: String = SERVICE, private val telemetry: NearbyTelemetry? = null,
+    private val trace: HopTraceService? = null) {
     val running = MutableStateFlow(false)
     val peers = MutableStateFlow<List<Peer>>(emptyList())
     val notices = MutableSharedFlow<RelayNotice>(extraBufferCapacity = 16)
@@ -42,7 +44,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     }
     private val direct = DirectChatLink(directChat, { endpoint, encoded ->
         transmit(endpoint, encoded)
-    }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true })
+    }, meshEnabled = { peer -> presence?.hasEncryptionKey(peer) == true }, trace = trace)
     val chatNodes = direct.nodes
     val deviceReports: StateFlow<Map<String, DeviceReport>> = telemetry?.reports ?: MutableStateFlow(emptyMap())
     private val search = MutableStateFlow(ConnectionSearch.IDLE)
@@ -88,6 +90,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
     private data class SosAttempt(val payloadId: Long, val sentAt: Long, val hops: Int)
     private class Link(val binding: String?, parent: CoroutineScope) {
         val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+        @Volatile var traceCapable = false
         val pending = ConcurrentHashMap<SosVersion, SosAttempt>()
         val receiptsBeforeProof = ConcurrentHashMap<SosVersion, Int>()
     }
@@ -110,6 +113,14 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 try {
                     val encoded = bytes.toString(Charsets.UTF_8)
                     val kind = wireJson.parseToJsonElement(encoded).jsonObject["kind"]?.jsonPrimitive?.content
+                    if (kind == "TRACE_HELLO") {
+                        if (peer != null && links[id] === link && wireJson.decodeFromString<Packet>(encoded).messageId == "1") link.traceCapable = true
+                        return@launch
+                    }
+                    if (kind == "HOP_TRACE_V1") {
+                        if (peer != null && link.traceCapable) trace?.safely { receive(wireJson.decodeFromString<TracePacket>(encoded), peer) }
+                        return@launch
+                    }
                     if (kind == "DEVICE_STATUS_V1") {
                         if (peer == null || links[id] !== link) return@launch
                         telemetry?.receive(wireJson.decodeFromString<DeviceStatusPacket>(encoded), peer)
@@ -123,8 +134,13 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                         val service = mesh ?: return@launch
                         if (peer == null) return@launch
                         if (kind == "MESH_V1") {
-                            val receipt = service.receive(wireJson.decodeFromString<MeshPacket>(encoded), peer)
+                            val frame = wireJson.decodeFromString<MeshPacket>(encoded)
+                            val receipt = service.receive(frame, peer)
                             if (links[id] === link) transmit(endpointId, wireJson.encodeToString(receipt))
+                            if (frame.body.header.priority == 1 && frame.body.header.sequence == 0L) trace?.safely {
+                                val h = frame.body.header
+                                observed(h.messageId, frame.digest(), h.sender, h.recipient, peer, h.expiresAt)
+                            }
                         } else service.receiveReceipt(wireJson.decodeFromString<MeshReceipt>(encoded), peer)
                         return@launch
                     }
@@ -143,6 +159,9 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                                 requestSosFlush()
                                 if (links[id] === link) transmit(endpointId, wireJson.encodeToString(Packet("ACK", messageId = version.id,
                                     revision = version.revision, digest = version.digest)))
+                                if (peer != null) trace?.safely {
+                                    observed(version.id, version.digest, signed.body.originNodeId, "", peer, signed.body.expiresAt)
+                                }
                             }
                         }
                         "ACK" -> {
@@ -206,6 +225,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
                 peers.update { list -> list.map { if (it.id == id) it.copy(connected = true, stage = PeerStage.VERIFYING, detail = "") else it } }
                 link.scope.launch { runSosQueue(id, link) }
                 link.scope.launch { runPeerQueue(id) }
+                if (trace != null) link.scope.launch { runTraceQueue(id, link) }
             } else {
                 clearPeer(id, "เชื่อมต่อไม่สำเร็จ (${result.status.statusCode}) • กำลังลองใหม่")
             }
@@ -355,6 +375,7 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             }
             val now = elapsed()
             if (link.pending[version]?.let { now - it.sentAt < 30_000 } == true) continue
+            if (message.mine) trace?.safely { originate("SOS", message.id, version.digest, "", message.expiresAt) }
             val payload = Payload.fromBytes(wireJson.encodeToString(Packet("SOS", signed, message.hops - 1)).toByteArray(Charsets.UTF_8))
             val attempt = SosAttempt(payload.id, now, message.hops)
             link.pending[version] = attempt
@@ -386,6 +407,34 @@ class NearbyRelay(context: Context, private val repo: SosRepository, private val
             }
             lastSent.entries.removeIf { elapsed() - it.value > 60_000 }
             delay(1_000)
+        }
+    }
+    // A timed-out diagnostic transfer must not stall direct chat or the SOS queue.
+    private suspend fun runTraceQueue(endpoint: String, link: Link) {
+        val service = trace ?: return
+        val sent = mutableMapOf<String, Long>()
+        var helloAt = -30_000L
+        while (currentCoroutineContext().isActive && links[endpoint] === link) {
+            delay(5_000)
+            val node = chatNodes.value[endpoint] ?: continue
+            withTimeoutOrNull(2_000) {
+                service.safely {
+                    if (elapsed() - helloAt >= 30_000) {
+                        transmit(endpoint, wireJson.encodeToString(Packet("TRACE_HELLO", messageId = "1")))
+                        helloAt = elapsed()
+                    }
+                    if (link.traceCapable) {
+                        val candidates = outgoing(node)
+                        sent.keys.retainAll(candidates.map { it.trace.id() + it.offer }.toSet())
+                        val packet = candidates.filter { elapsed() - (sent[it.trace.id() + it.offer] ?: -60_000L) >= 30_000 }
+                            .minByOrNull { sent[it.trace.id() + it.offer] ?: Long.MIN_VALUE }
+                        if (packet != null) {
+                            transmit(endpoint, wireJson.encodeToString(packet))
+                            sent[packet.trace.id() + packet.offer] = elapsed()
+                        }
+                    }
+                }
+            }
         }
     }
     private suspend fun transmit(endpoint: String, encoded: String) = withTimeout(8_000) {

@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.AppIcons
 import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -95,7 +96,18 @@ data class SosActions(
     scanNetwork: () -> Unit = { if (!running) actions.relay(true) },
     rescuerExpiries: List<Long> = emptyList(),
     connectionSearch: ConnectionSearch = ConnectionSearch.IDLE,
+    hopTraces: List<com.sosapppro.relay.TraceEntity> = emptyList(),
 ) {
+    var traceHistoryOpen by remember { mutableStateOf(false) }
+    if (traceHistoryOpen) AlertDialog(onDismissRequest = { traceHistoryOpen = false },
+        title = { Text("เส้นทาง Nearby") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                HopTraceList(hopTraces, System.currentTimeMillis(), user?.nodeId.orEmpty()) { id ->
+                    deviceReports[id]?.packet?.body?.name ?: nearbyNodes.firstOrNull { it.nodeId == id }?.name ?: "เครื่อง ${id.take(6)}"
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { traceHistoryOpen = false }) { Text("ปิด") } })
     val pendingSync = outbox.size + pendingBackups
     val readyPeers = if (running) connectedNodeIds.size else 0
     val currentTime by produceState(System.currentTimeMillis()) {
@@ -262,9 +274,9 @@ data class SosActions(
                             actions.relay,
                             openRescue = { focusManager.clearFocus(); rescueOpen = true })
                         NearbyNetworkCard(user?.nodeId.orEmpty(), user?.displayName.orEmpty(), peers, networkLinks,
-                            nearbyNodes, deviceReports, running, relayStatus, currentTime, connectionSearch, scanNetwork)
+                            nearbyNodes, deviceReports, running, relayStatus, currentTime, connectionSearch, traces = hopTraces, scan = scanNetwork)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Metric(Modifier.weight(1f), "เครื่องพร้อมใช้งาน", "$readyPeers", PhosphorIcons.DeviceMobile)
+                            Metric(Modifier.weight(1f), "เครื่องพร้อมใช้งาน", "$readyPeers", AppIcons.Phone)
                             Metric(Modifier.weight(1f), "รายการรอซิงก์", "$pendingSync", PhosphorIcons.CloudArrowUp, if (pendingSync > 0) Amber else SafeGreen)
                         }
                         val received = messages.filter { !it.mine && !it.deleted && (!activeOnly || it.isCurrentRequest(currentTime)) &&
@@ -355,7 +367,7 @@ data class SosActions(
                     }
                     2 -> SyncQueueContent(outbox, messages, pendingBackups, signedIn, syncing, busy,
                         connect = { profilePage = ProfilePage.ACCOUNT; tab = 3 },
-                        retry = actions.retry, openChat = { tab = 4 })
+                        retry = actions.retry, openChat = { tab = 4 }, openRoutes = { traceHistoryOpen = true })
 
 
                 }
@@ -602,10 +614,10 @@ data class SosActions(
             }, modifier = Modifier.testTag("sos-map-${message.id}")) { Text("ดูพิกัด / นำทาง") }
         }
         }
-        if (!message.mine) StatusPill("รับข้อมูลแล้ว • ยังไม่ยืนยันตัวตนผู้ส่ง", PhosphorIcons.Devices, Muted, Canvas)
+        if (!message.mine) StatusPill("รับข้อมูลแล้ว • ยังไม่ยืนยันตัวตนผู้ส่ง", AppIcons.Phone, Muted, Canvas)
         else {
             StatusPill(if (message.peerAckRevision == message.revision) "Nearby • อุปกรณ์ใกล้ตัวบันทึกแล้ว" else "Nearby • รอส่งต่อ",
-                PhosphorIcons.Devices, if (message.peerAckRevision == message.revision) PinkInk else Amber,
+                AppIcons.Phone, if (message.peerAckRevision == message.revision) PinkInk else Amber,
                 if (message.peerAckRevision == message.revision) PinkSoft else AmberSoft)
             StatusPill(if (message.cloudAckRevision == message.revision) "Cloud • สำรองแล้ว" else "Cloud • ยังไม่ได้สำรอง",
                 PhosphorIcons.CloudCheck, if (message.cloudAckRevision == message.revision) SafeGreen else Muted,

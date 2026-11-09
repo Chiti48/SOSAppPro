@@ -20,7 +20,7 @@ class AccountWorkspaces(private val context: Context, private val namespace: Str
         databases.getOrPut(id) {
             Room.databaseBuilder(context, SosDatabase::class.java,
                 if (id == "legacy") "sosapp.db" else "sos-$id.db")
-                .addMigrations(CHAT_MIGRATION, DIRECT_CHAT_MIGRATION, com.sosapppro.relay.NEARBY_MIGRATION, RESCUE_MIGRATION, com.sosapppro.chat.PEER_KEYS_MIGRATION, HIDDEN_SOS_MIGRATION, com.sosapppro.chat.CHAT_RECEIPTS_MIGRATION).build()
+                .addMigrations(CHAT_MIGRATION, DIRECT_CHAT_MIGRATION, com.sosapppro.relay.NEARBY_MIGRATION, RESCUE_MIGRATION, com.sosapppro.chat.PEER_KEYS_MIGRATION, HIDDEN_SOS_MIGRATION, com.sosapppro.chat.CHAT_RECEIPTS_MIGRATION, com.sosapppro.relay.HOP_TRACE_MIGRATION).build()
         }
     }
     fun identity(id: String) = DeviceIdentity(if (id == "legacy") "sos-device-identity-v1" else "sos-identity-$id")

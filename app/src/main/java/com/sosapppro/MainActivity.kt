@@ -275,6 +275,7 @@ class MainActivity : ComponentActivity() {
         val defaultActiveOnly by graph.preferences.receivedActiveOnly.collectAsState()
         val chatNodes by session.relay.chatNodes.collectAsState()
         val deviceReports by session.relay.deviceReports.collectAsState()
+        val hopTraces by remember(session) { session.hopTrace.dao.watch() }.collectAsState(emptyList())
         val directUnread by session.directChat.dao.unread().collectAsState(0)
         val pendingBackups by session.directChat.dao.backupCount().collectAsState(0)
         val syncWork by remember {
@@ -411,6 +412,7 @@ class MainActivity : ComponentActivity() {
             relayStatus = relayStatus,
             networkLinks = chatNodes,
             deviceReports = deviceReports,
+            hopTraces = hopTraces,
             connectionSearch = connectionSearch,
             scanNetwork = { if (session.relay.requestDiscovery() && !session.relay.running.value) requestRelay() },
             accountLabel = graph.cloud.auth?.currentUser?.let { it.email ?: it.displayName }.orEmpty(),

@@ -1,5 +1,6 @@
 package com.sosapppro.ui
 
+import com.sosapppro.ui.icons.AppIcons
 import com.sosapppro.ui.icons.PhosphorIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +53,7 @@ enum class ProfilePage(val title: String) {
                         "profile-edit") { navigate(ProfilePage.EDIT) }
                     ProfileMenu("บัญชี Cloud", if (signedIn) accountLabel.ifBlank { "ลงชื่อเข้าใช้แล้ว" } else "เข้าสู่ระบบและจัดการบัญชี",
                         PhosphorIcons.Cloud, "profile-account") { navigate(ProfilePage.ACCOUNT) }
-                    ProfileMenu("ข้อมูลอุปกรณ์", "ดูรหัสอุปกรณ์ของโปรไฟล์นี้", PhosphorIcons.DeviceMobile,
+                    ProfileMenu("ข้อมูลอุปกรณ์", "ดูรหัสอุปกรณ์ของโปรไฟล์นี้", AppIcons.Phone,
                         "profile-device") { navigate(ProfilePage.DEVICE) }
                 }
             }
@@ -121,7 +122,7 @@ enum class ProfilePage(val title: String) {
                 var showDeviceId by rememberSaveable { mutableStateOf(false) }
                 Panel {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(PhosphorIcons.DeviceMobile, PinkInk, PinkSoft)
+                        IconTile(AppIcons.Phone, PinkInk, PinkSoft)
                         Text("รหัสอุปกรณ์", style = MaterialTheme.typography.titleMedium)
                     }
                     Text("โปรไฟล์ SOS และแชตแยกตามบัญชี กลับเข้าบัญชีเดิมแล้วจะเห็นประวัติเดิมบนเครื่องนี้",

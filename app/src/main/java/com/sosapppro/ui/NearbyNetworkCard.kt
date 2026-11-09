@@ -17,22 +17,30 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sosapppro.relay.*
+import com.sosapppro.ui.icons.AppIcons
 import com.sosapppro.ui.icons.PhosphorIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable internal fun NearbyNetworkCard(localId: String, localName: String, peers: List<Peer>,
     links: Map<String, String>, nodes: List<NearbyNode>, reports: Map<String, DeviceReport>,
-    running: Boolean, status: String, now: Long, search: ConnectionSearch, scan: () -> Unit) {
+    running: Boolean, status: String, now: Long, search: ConnectionSearch, traces: List<TraceEntity> = emptyList(),
+    scan: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var showKnown by rememberSaveable { mutableStateOf(false) }
     val ready = if (running) peers.filter { it.connected && links.containsKey(it.id) }.distinctBy { links[it.id] } else emptyList()
     val directIds = ready.mapNotNull { links[it.id] }.toSet()
     val indirect = (reports.keys + nodes.map { it.nodeId }).distinct().filter { it != localId && it !in directIds }
-    fun name(id: String) = reports[id]?.packet?.body?.name ?: nodes.firstOrNull { it.nodeId == id }?.name ?: "เครื่อง ${id.take(8)}"
+    fun name(id: String): String {
+        if (id == localId) return localName.ifBlank { "ผู้ใช้ชั่วคราว" }
+        return reports[id]?.packet?.body?.name?.takeIf { it.isNotBlank() }
+            ?: nodes.firstOrNull { it.nodeId == id }?.name?.takeIf { it.isNotBlank() }
+            ?: peers.firstOrNull { it.connected && links[it.id] == id && it.name.isNotBlank() }?.name
+            ?: "ยังไม่ทราบชื่อ"
+    }
     Panel(Modifier.testTag("network-summary").clip(RoundedCornerShape(20.dp))
         .clickable(role = Role.Button, onClickLabel = "ดูเครื่องที่เชื่อมต่อ") { expanded = true }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(PhosphorIcons.Devices, null, tint = MaterialTheme.colorScheme.primary)
+            Icon(AppIcons.Phone, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Text("เครือข่ายของคุณ", modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium)
@@ -40,7 +48,12 @@ import com.sosapppro.ui.icons.PhosphorIcons
                 Icon(PhosphorIcons.CaretRight, null)
             }
         }
-        ConnectionSearchButton(search, scan, "network-scan", filled = false)
+        traces.firstOrNull { it.expiresAt > now }?.let { latest ->
+            val rows = traces.filter { it.rootId == latest.rootId }
+            Text(if (latest.trace().root.category == "SOS") "SOS • ดูเส้นทางส่งต่อ" else traceLabel(tracePaths(rows, now)),
+                style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        ConnectionSearchButton(search, scan, "network-scan")
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -50,6 +63,7 @@ import com.sosapppro.ui.icons.PhosphorIcons
                 Text("เครื่องที่เชื่อมต่อ", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = { expanded = false }) { Icon(PhosphorIcons.X, "ปิด") }
             }
+            HopTraceList(traces, now, localId, ::name)
             NetworkDeviceRow(localName.ifBlank { "ผู้ใช้ชั่วคราว" }, "เครื่องนี้", "network-local", true) {
                 Text("รหัส ${localId.take(8).ifBlank { "—" }}", color = Muted)
                 BatteryLine(reports[localId], now)
@@ -120,7 +134,7 @@ import com.sosapppro.ui.icons.PhosphorIcons
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Icon(PhosphorIcons.DeviceMobile, null, Modifier.padding(12.dp).size(26.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(AppIcons.Phone, null, Modifier.padding(12.dp).size(26.dp), tint = MaterialTheme.colorScheme.primary)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

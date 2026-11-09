@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sosapppro.data.MessageEntity
 import com.sosapppro.data.OutboxEntity
+import com.sosapppro.ui.icons.AppIcons
 import com.sosapppro.ui.icons.PhosphorIcons
 import kotlin.math.cos
 import kotlin.math.sin
@@ -34,6 +35,7 @@ internal fun SyncQueueContent(
     outbox: List<OutboxEntity>, messages: List<MessageEntity>, pendingBackups: Int,
     signedIn: Boolean, syncing: Boolean, busy: Boolean,
     connect: () -> Unit, retry: () -> Unit, openChat: () -> Unit,
+    openRoutes: (() -> Unit)? = null,
 ) {
     val total = outbox.size + pendingBackups
     val active = syncing && signedIn && total > 0
@@ -59,6 +61,11 @@ internal fun SyncQueueContent(
                 if (!signedIn) PhosphorIcons.UserPlus else PhosphorIcons.ArrowClockwise,
                 enabled = !busy && (!signedIn || (!active && total > 0)), onClick = if (!signedIn) connect else retry)
         }
+    }
+    if (openRoutes != null) TextButton(onClick = openRoutes) {
+        Icon(AppIcons.Phone, null)
+        Spacer(Modifier.width(8.dp))
+        Text("ดูเส้นทางส่งต่อ Nearby")
     }
     val profiles = outbox.filter { it.type == "USER" }
     val requests = outbox.filter { it.type != "USER" }

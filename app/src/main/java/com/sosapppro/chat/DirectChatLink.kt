@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
 class DirectChatLink(private val chat: DirectChatService,
     private val transmit: suspend (String, String) -> Unit,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
-    private val meshEnabled: suspend (String) -> Boolean = { false }) {
+    private val meshEnabled: suspend (String) -> Boolean = { false },
+    private val trace: com.sosapppro.relay.HopTraceService? = null) {
     private val challenges = ConcurrentHashMap<String, String>()
     private val bindings = ConcurrentHashMap<String, String>()
     private val attempts = ConcurrentHashMap<String, Long>()
@@ -103,6 +104,10 @@ class DirectChatLink(private val chat: DirectChatService,
                 batches.remove("$endpoint/${packet.body.id}")
             }
             if (ack != null && challenges[endpoint] == challenge) transmit(endpoint, ack.encode())
+            if (packet.body.type == "MESSAGE" && ack?.body?.type == "ACK") trace?.safely {
+                observed(packet.body.id, fingerprint(packet.encode().toByteArray()), packet.body.sender, packet.body.recipient, peer,
+                    System.currentTimeMillis() + com.sosapppro.relay.TRACE_LIFETIME)
+            }
         }
         return true
     }
@@ -128,7 +133,14 @@ class DirectChatLink(private val chat: DirectChatService,
                 // A connected recipient can resume media at its durable offset.
                 val media = message.media()
                 if (useMesh && media == null) continue
-                if (due("$endpoint/${message.id}", if (media != null) 3_000 else 10_000)) transmit(endpoint, message.payload)
+                if (due("$endpoint/${message.id}", if (media != null) 3_000 else 10_000)) {
+                    transmit(endpoint, message.payload)
+                    if (media == null) trace?.safely {
+                        val packet = wireJson.decodeFromString<DirectPacket>(message.payload)
+                        if (packet.body.type == "MESSAGE" && com.sosapppro.location.decodeLocation(packet.body.text) == null) originate("TEXT", message.id, fingerprint(packet.encode().toByteArray()), peer,
+                            System.currentTimeMillis() + com.sosapppro.relay.TRACE_LIFETIME)
+                    }
+                }
             }
             // Older Mesh-capable senders may need the receiver to request the next bytes.
             for (message in chat.dao.incompleteFiles(peer)) {

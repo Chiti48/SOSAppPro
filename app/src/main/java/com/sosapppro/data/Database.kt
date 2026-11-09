@@ -108,8 +108,9 @@ interface SosDao {
 @Database(entities = [UserEntity::class, MessageEntity::class, OutboxEntity::class, PeerReceipt::class,
     ChatRoomEntity::class, ChatMessageEntity::class, DirectRoom::class, DirectMessage::class, NearbyNode::class,
     MeshFrame::class, MeshPeerReceipt::class, MeshProgress::class, RescueCase::class, PeerKey::class,
-    HiddenSos::class], version = 8, exportSchema = true)
+    HiddenSos::class, com.sosapppro.relay.TraceEntity::class, com.sosapppro.relay.TraceObservation::class], version = 9, exportSchema = true)
 abstract class SosDatabase : RoomDatabase() {
+    abstract fun traceDao(): com.sosapppro.relay.TraceDao
     abstract fun dao(): SosDao
     abstract fun chatDao(): ChatDao
     abstract fun directDao(): DirectDao

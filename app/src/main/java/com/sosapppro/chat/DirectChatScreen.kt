@@ -42,6 +42,7 @@ internal fun DirectConversation(
 ) {
     val storedMessages by
             remember(chat, peer) { chat.dao.messages(peer) }.collectAsState(emptyList())
+    val hopTraces by remember(chat) { chat.hopTraces() }.collectAsState(emptyList())
     val progress by remember(chat, peer) { chat.deliveryProgress(peer) }.collectAsState(emptyList())
     val byMessage = remember(progress) { progress.associateBy { it.id } }
     val now by
@@ -114,6 +115,10 @@ internal fun DirectConversation(
                             else -> "รอเชื่อมต่อ"
                         }
                 )
+                if (message.mine && message.media() == null && decodeLocation(message.text) == null) {
+                    ChatHopBadge(hopTraces.filter { it.messageId == message.id && it.trace().root.category == "TEXT" },
+                        now, chat.nodeId, peer, name, message.delivered)
+                }
             }
         }
         ChatComposer(

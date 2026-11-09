@@ -52,9 +52,9 @@ class NearbyNetworkUiTest {
         compose.activityRule.scenario.onActivity { it.setTurnScreenOn(true); it.setShowWhenLocked(true) }
         compose.setContent { SosTheme { Column {
             NearbyNetworkCard(a.nodeId, "เครื่อง A", listOf(Peer("B", "เครื่อง B", true), Peer("D", "กำลังตรวจ", true)),
-                mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, ConnectionSearch.IDLE, { scans++ })
+                mapOf("B" to b.nodeId), emptyList(), reports, true, "กำลังค้นหาเครื่องเพิ่ม", now.value, ConnectionSearch.IDLE, scan = { scans++ })
         } } }
-        compose.onNodeWithText("เชื่อมต่ออยู่ 1 เครื่อง").assertIsDisplayed()
+        compose.onNodeWithText("เครือข่ายของคุณ", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("network-scan").performTouchInput { click() }
         assertEquals(1, scans)
         compose.onNodeWithTag("network-local").assertDoesNotExist()
